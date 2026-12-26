@@ -1,6 +1,8 @@
 from pathlib import Path
 import json
-cam,mic=json.loads(Path("../contracts/session.json").read_text())["devicePaths"]
+session=json.loads(Path("../contracts/session.json").read_text())
+paths=dict(zip(session["channels"],session["devicePaths"],strict=True))
+cam,mic=paths["camera"],paths["mic"]
 p=Path('scrcpy-5.2/app/src')
 def edit(f,a,b):
  x=p/f;t=x.read_text();assert t.count(a)==1,(a,t.count(a));x.write_text(t.replace(a,b))

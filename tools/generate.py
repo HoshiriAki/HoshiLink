@@ -3,7 +3,7 @@ from pathlib import Path
 import json,sys
 base=Path(__file__).resolve().parents[1]
 s=json.loads((base/'contracts/session.json').read_text())
-assert s['channels']==['camera','mic','speaker'] and len(s['devicePaths'])==3
+assert s['channels']==['camera','mic','speaker'] and len(s['devicePaths'])==len(s['channels'])==len(set(s['devicePaths']))
 assert all(x.startswith('/data/local/tmp/hoshilink-') and x.endswith('.jar') for x in s['devicePaths'])
 profiles=json.loads((base/'contracts/backends.json').read_text())
 ids=[b['id'] for b in profiles]

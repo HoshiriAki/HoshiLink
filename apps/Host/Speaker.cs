@@ -48,7 +48,7 @@ sealed partial class Session {
         if(access!="device")return access;
         token.ThrowIfCancellationRequested();
         var jar=Path.Combine(Wire.Root,"hoshilink-speaker.jar");
-        var remote=Contract.DevicePaths[2].Replace(".jar","-"+Guid.NewGuid().ToString("N")+".jar");
+        var remote=Contract.DevicePaths[Array.IndexOf(Contract.Channels,"speaker")].Replace(".jar","-"+Guid.NewGuid().ToString("N")+".jar");
         try{
             await Devices.Adb("-s",serial,"push",jar,remote);
             token.ThrowIfCancellationRequested();
