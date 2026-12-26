@@ -6,13 +6,22 @@ using Windows.Graphics;
 
 sealed class PanelApp : Application {
     static PanelApp? app;
+    static void Trace(string text){
+        if(Environment.GetEnvironmentVariable("HOSHILINK_UI_TEST")=="1")
+            File.AppendAllText(Path.Combine(AppContext.BaseDirectory,"activation.log"),text+Environment.NewLine);
+    }
     [STAThread]
     static void Main() {
+        Trace("Main");
+        AppDomain.CurrentDomain.UnhandledException+=(_,e)=>Trace(e.ExceptionObject.ToString()??"Unhandled");
         WinRT.ComWrappersSupport.InitializeComWrappers();
         Application.Start(_=>{
             SynchronizationContext.SetSynchronizationContext(
                 new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
+            Trace("Dispatcher");
             app=new PanelApp();
+            app.UnhandledException+=(_,e)=>Trace(e.Exception.ToString());
+            Trace("Application");
         });
     }
     Window? window;
@@ -25,14 +34,23 @@ sealed class PanelApp : Application {
     Device[] list=[];
     bool pending,closed;
     protected override void OnLaunched(LaunchActivatedEventArgs args){
-        Resources.MergedDictionaries.Add(new XamlControlsResources());
+        try {BuildWindow();}
+        catch(Exception ex){Trace(ex.ToString());throw;}
+    }
+    void BuildWindow(){
+        Trace("Resources");
+        Resources=new XamlControlsResources();
+        Trace("Controls");
         devices=new(){HorizontalAlignment=HorizontalAlignment.Stretch,PlaceholderText="请连接已授权的 USB 设备"};
         mode=new(){HorizontalAlignment=HorizontalAlignment.Stretch};
         status=new(){FontSize=17};video=new(){TextWrapping=TextWrapping.Wrap};
         details=new(){TextWrapping=TextWrapping.Wrap};
         message=new(){TextWrapping=TextWrapping.Wrap};
         timer=new(){Interval=TimeSpan.FromMilliseconds(500)};
-        window=new Window{Title="HoshiLink  ·  USB Audio & Camera",SystemBackdrop=new MicaBackdrop()};
+        Trace("Window");
+        window=new Window{Title="HoshiLink  ·  USB Audio & Camera"};
+        if(Microsoft.UI.Composition.SystemBackdrops.MicaController.IsSupported())window.SystemBackdrop=new MicaBackdrop();
+        Trace("Content");
         window.AppWindow.Resize(new SizeInt32(720,870));
         var page=new StackPanel{Spacing=10,Margin=new Thickness(32)};
         void Label(string text,double size=14)=>page.Children.Add(new TextBlock{Text=text,FontSize=size,TextWrapping=TextWrapping.Wrap});
@@ -87,6 +105,7 @@ sealed class PanelApp : Application {
         window.Content=new ScrollViewer{Content=page};
         window.Closed+=(_,_)=>{closed=true;timer.Stop();};
         window.Activate();
+        Trace("Activated");
         timer.Tick+=async(_,_)=>await Run("status");timer.Start();
         _=Run("devices");
     }

@@ -1,0 +1,21 @@
+name: Desktop startup
+on:
+  push:
+    branches: [ci/windows-p03b]
+    paths: ['apps/UI/**', 'tools/smoke.ps1']
+permissions:
+  contents: read
+jobs:
+  ui:
+    runs-on: windows-2025
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.405
+      - run: dotnet publish apps/UI -c Release -o dist
+      - run: dotnet publish apps/Host -r win-x64 --self-contained -o dist
+      - run: ./tools/smoke.ps1

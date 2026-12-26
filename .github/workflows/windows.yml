@@ -1,7 +1,7 @@
 name: Windows native
 on:
   push:
-    branches: [main, ci/windows-p03b]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,6 +33,11 @@ jobs:
           dotnet publish apps/Host -c Release -r win-x64 --self-contained -o work/host
           if ($LASTEXITCODE) { exit 1 }
           Copy-Item work/host/LinkHost.* dist
+      - name: WinUI window and pipe
+        id: window
+        timeout-minutes: 2
+        continue-on-error: true
+        run: ./tools/smoke.ps1
       - name: PCM sample integrity
         timeout-minutes: 4
         run: |
@@ -73,14 +78,13 @@ jobs:
             if ($s.State -ne 'Idle') { throw 'Named pipe startup failed' }
           } finally { .\LinkHost.exe quit }
           Set-Location ..
-      - name: WinUI window and pipe
-        if: always() && !cancelled() && hashFiles('dist/scrcpy-mf.exe') != ''
-        timeout-minutes: 2
-        run: ./tools/smoke.ps1
       - name: Hosted MF capability probe
         timeout-minutes: 2
         continue-on-error: true
         run: ./tools/mf-check.ps1
+      - name: Require native window
+        if: steps.window.outcome != 'success'
+        run: throw 'WinUI startup or shutdown failed'
       - name: Hash first-party binaries
         run: |
           Set-Location dist

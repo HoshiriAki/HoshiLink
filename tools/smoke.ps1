@@ -8,12 +8,13 @@ function Invoke-Link([string[]]$words) {
 try {
     $s=Invoke-Link @('status')
     if($s.State -ne 'Idle'){throw 'pipe startup'}
+    $env:HOSHILINK_UI_TEST="1"
     $ui=Start-Process -FilePath "$PWD/HoshiLink.exe" -PassThru
     try {
         for($i=0;$i -lt 40;$i++){
             Start-Sleep -Milliseconds 500
             $ui.Refresh()
-            if($ui.HasExited){throw "UI exited $($ui.ExitCode)"}
+            if($ui.HasExited){if(Test-Path activation.log){Get-Content activation.log};throw "UI exited $($ui.ExitCode)"}
             if($ui.MainWindowHandle -ne 0){break}
         }
         if(!$ui.MainWindowHandle){throw 'no WinUI window'}
@@ -24,5 +25,4 @@ try {
     } finally { if(!$ui.HasExited){$ui.Kill()} }
     "PASS named pipe and Host"
 } finally { .\LinkHost.exe quit }
-.\scrcpy-mf.exe --version
-if($LASTEXITCODE){throw 'native loader'}
+

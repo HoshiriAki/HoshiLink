@@ -1,4 +1,4 @@
-# Third-party inventory · P03a
+# Third-party inventory · P03b
 
 HoshiLink's original sources use Apache-2.0. The repository does not ship the third-party runtime files. The private hardware evaluation archive includes separate notices under Notices. No public binary release has been approved.
 
