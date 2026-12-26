@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "version": "0.4.0-lab.1",
+  "voiceSeconds": 12,
+  "spaceSeconds": 9,
+  "profiles": [
+    [
+      "mic-unprocessed",
+      "system",
+      0
+    ],
+    [
+      "mic",
+      "system",
+      0
+    ],
+    [
+      "mic-voice-recognition",
+      "system",
+      0
+    ],
+    [
+      "mic-voice-communication",
+      "system",
+      0
+    ],
+    [
+      "mic-unprocessed",
+      "front",
+      0.65
+    ],
+    [
+      "mic-unprocessed",
+      "back",
+      0.65
+    ]
+  ],
+  "gains": [
+    0,
+    6,
+    12
+  ],
+  "snr": [
+    0,
+    10,
+    20
+  ],
+  "bands": [
+    125,
+    250,
+    500,
+    1000,
+    2000,
+    4000,
+    8000,
+    12000
+  ]
+}

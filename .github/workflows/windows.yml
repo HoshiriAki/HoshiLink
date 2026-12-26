@@ -34,6 +34,9 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           Copy-Item work/host/LinkHost.* dist
           python tools/resources.py dist
+      - name: Mic Lab Windows x64
+        if: startsWith(github.event.head_commit.message, 'MicLab v0.4.0-lab.1 ')
+        run: dotnet publish lab -c Release -r win-x64 --self-contained -o work/HoshiLink-MicLab/Dependencies
       - name: PCM sample integrity
         timeout-minutes: 4
         run: |
@@ -48,6 +51,15 @@ jobs:
         run: python tools/windows.py
       - name: Android receiver and wire verification
         run: python tools/android.py
+      - name: Lab native engine and extracted portable verification
+        if: startsWith(github.event.head_commit.message, 'MicLab v0.4.0-lab.1 ')
+        run: python -u tools/miclab.py
+      - uses: actions/upload-artifact@v6
+        if: startsWith(github.event.head_commit.message, 'MicLab v0.4.0-lab.1 ')
+        with:
+          name: mic-lab
+          path: lab-release/*
+          if-no-files-found: error
       - name: WinUI window and pipe
         id: window
         timeout-minutes: 2
@@ -153,6 +165,29 @@ jobs:
           gh release view v0.3.5 --json url,assets,isPrerelease,targetCommitish
           mkdir remote
           gh release download v0.3.5 --dir remote
+          cmp SHA256SUMS.txt remote/SHA256SUMS.txt
+          cd remote
+          sha256sum -c SHA256SUMS.txt
+  lab-release:
+    needs: windows
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'MicLab v0.4.0-lab.1 ')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: mic-lab
+      - name: Publish and re-download Mic Lab
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          sha256sum -c SHA256SUMS.txt
+          gh release create v0.4.0-lab.1 --target "$GITHUB_SHA" --prerelease --title 'HoshiLink Mic Lab · A01/A02' --notes '独立 Windows x64 麦克风实验工具，保留 HoshiLink 0.3.5。解压后先读 GUIDE.md，双击 Start.cmd。Codex 本地执行说明见 CODEX.md。录音和分析均在本机，Summary.zip 不含声音。硬件及声学效果待实测。' HoshiLink-MicLab-*.zip SHA256SUMS.txt
+          gh release view v0.4.0-lab.1 --json url,assets,isPrerelease,targetCommitish
+          gh release download v0.4.0-lab.1 --dir remote
           cmp SHA256SUMS.txt remote/SHA256SUMS.txt
           cd remote
           sha256sum -c SHA256SUMS.txt
