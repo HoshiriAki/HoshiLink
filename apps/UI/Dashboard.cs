@@ -128,8 +128,8 @@ sealed partial class PanelApp {
         shell.RowDefinitions.Add(new(){Height=GridLength.Auto});
         shell.RowDefinitions.Add(new(){Height=new GridLength(1,GridUnitType.Star)});
         Grid.SetRow(content,1);shell.Children.Add(title);shell.Children.Add(content);
-        window.Content=shell;window.SetTitleBar(title);
         title.Loaded+=(_,_)=>Trace($"WinUI TitleBar={window.ExtendsContentIntoTitleBar}");
+        window.Content=shell;window.SetTitleBar(title);
         timer=new(){Interval=TimeSpan.FromMilliseconds(Contract.StatusMs)};
         timer.Tick+=(_,_)=>{if(!pending&&!command)_=Run(!devices.IsDropDownOpen&&Environment.TickCount64>=nextScan?"devices":"status");};
         window.Closed+=(_,_)=>{closed=true;timer.Stop();};
@@ -245,7 +245,7 @@ sealed partial class PanelApp {
             if(closed)return;
             if(cmd=="quit"&&reply.State!="Error"){window.Close();return;}
             if(reply.State=="Error"){
-                message.Text=reply.Detail;
+                Trace("Host error "+reply.Detail);message.Text=reply.Detail;
                 if(cmd=="devices"){Bind([]);sync.Text="设备刷新失败 · 将自动重试";}
                 return;
             }
@@ -258,7 +258,7 @@ sealed partial class PanelApp {
                 if(message.Text.StartsWith("Host:"))message.Text="";
             }
         }catch(Exception ex){
-            online=false;status.Text="等待后台连接";sync.Text="状态已过期 · 正在重试   "+ex.GetType().Name;
+            Trace(ex.ToString());online=false;status.Text="等待后台连接";sync.Text="状态已过期 · 正在重试   "+ex.GetType().Name;
             audio.Text=video.Text="状态未知";peak.Value=0;frames.Text=detail.Text="";
         }finally{pending=false;if(action||manual)command=false;if(!closed)Update();}
     }

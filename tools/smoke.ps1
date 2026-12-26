@@ -22,15 +22,18 @@ try {
             if($ui.MainWindowHandle -ne 0){break}
         }
         if(!$ui.MainWindowHandle){throw 'no WinUI window'}
-        Get-Content activation.log
-        if(!(Select-String -Path activation.log -SimpleMatch 'PMv2=True')){throw 'DPI awareness'}
-        if(!(Test-Path en-US/Microsoft.ui.xaml.dll.mui)){throw 'Language not found'}
-        if(!(Select-String -Path activation.log -SimpleMatch 'WinUI TitleBar=True')){throw 'TitleBar not loaded'}
-        for($k=0;$k -lt 40;$k++){
-            if(Select-String -Path activation.log -SimpleMatch 'Dashboard synced'){break}
+        # HWND creation precedes XAML Loaded and the async first device reply.
+        for($k=0;$k -lt 80;$k++){
+            $log=Get-Content activation.log -Raw
+            if($ui.HasExited){$log;throw "UI exited during startup $($ui.ExitCode)"}
+            if($log.Contains('WinUI TitleBar=True') -and $log.Contains('Dashboard synced')){break}
             Start-Sleep -Milliseconds 250
         }
-        if($k -eq 40){Get-Content activation.log;throw 'dashboard sync timeout'}
+        $log
+        if(!$log.Contains('PMv2=True')){throw 'DPI awareness'}
+        if(!(Test-Path en-US/Microsoft.ui.xaml.dll.mui)){throw 'Language not found'}
+        if(!$log.Contains('WinUI TitleBar=True')){throw 'TitleBar not loaded'}
+        if(!$log.Contains('Dashboard synced')){throw 'dashboard sync timeout'}
         "PASS dashboard device refresh and Host state"
         "PASS WinUI TitleBar"
         "PASS portable launcher, language, WinUI native window and PerMonitorV2"
