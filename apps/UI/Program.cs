@@ -97,9 +97,9 @@ sealed class PanelApp : Application {
                 cmd=$"mic {Contract.Sources[source.SelectedIndex]} {Contract.Buffers[buffer.SelectedIndex]} {Contract.Routes[route.SelectedIndex]} {list[devices.SelectedIndex].Id}";
             }
             if(cmd=="start"){
-                var m=Contract.Modes[mode.SelectedIndex];
-                if(m!="pattern"&&devices.SelectedIndex<0){message.Text="请先刷新并选择设备";return;}
-                cmd="start "+m+(m=="pattern"?"":" "+list[devices.SelectedIndex].Id);
+                var preset=Contract.Modes[mode.SelectedIndex];
+                if(preset!="pattern"&&devices.SelectedIndex<0){message.Text="请先刷新并选择设备";return;}
+                cmd="start "+preset+(preset=="pattern"?"":" "+list[devices.SelectedIndex].Id);
             }
             var reply=await Wire.Send(cmd);
             if(closed)return;
