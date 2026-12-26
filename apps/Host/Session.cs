@@ -1,17 +1,17 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
 
-sealed class Session {
+sealed partial class Session {
     public volatile string State="Idle", Detail="Ready";
     public long Generation;
     public Task Running=Task.CompletedTask;
     CancellationTokenSource? stop;
     public bool Busy=>!Running.IsCompleted;
-    public void Begin(string mode,string? serial){
+    public void Begin(string mode,string? serial,Mic? mic){
         if(Busy)throw new InvalidOperationException();
         stop?.Dispose();stop=new();
         Generation++;State="Starting";Detail=mode=="pattern"?"Pattern":"Camera "+mode;
-        Running=Run(mode,serial,stop.Token);
+        Running=Run(mode,serial,stop.Token,mic);
     }
     public async Task Stop(){
         if(!Busy){State="Idle";Detail="Stopped";return;}
@@ -75,7 +75,7 @@ sealed class Session {
             try{await Devices.Release(lease,lease.Generation);pending.Remove(lease);}catch{}
         }
     }
-    async Task Run(string mode,string? serial,CancellationToken token){
+    async Task Run(string mode,string? serial,CancellationToken token,Mic? mic){
         try{
             if(mode=="pattern"){
                 using var bars=Devices.Spawn("Pattern.exe",[],new(){["HOSHI_MAP"]=""});
@@ -85,28 +85,31 @@ sealed class Session {
                 return;
             }
             string map="Local\\HoshiLink-"+Guid.NewGuid().ToString("N");
-            using var broker=Devices.Spawn("Broker.exe",[],new(){["HOSHI_MAP"]=map});
+            using var broker=mic!=null?null:Devices.Spawn("Broker.exe",[],new(){["HOSHI_MAP"]=map});
             try{
-                if(await broker.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(12),token)!="ready")throw new IOException();
+                if(broker!=null && await broker.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(12),token)!="ready")throw new IOException();
                 for(int n=0;;n++){
                     token.ThrowIfCancellationRequested();
                     await Reconcile();
-                    State="Starting";Detail=$"Camera {mode} · attempt {n+1}";
+                    State="Starting";Detail=$"{mic?.Source??("Camera "+mode)} · attempt {n+1}";
                     string reason;
-                    try{reason=await Capture(broker,map,serial!,mode,token);}
-                    catch(IOException) when(!broker.HasExited){reason="transport error";}
-                    catch(TimeoutException) when(!broker.HasExited){reason="timeout";}
+                    try{
+                        reason=mic!=null?await Microphone(mic,serial!,token):await Capture(broker!,map,serial!,mode,token);
+                    }
+                    catch(IOException) when(broker?.HasExited!=true){reason="transport error";}
+                    catch(TimeoutException) when(broker?.HasExited!=true){reason="timeout";}
                     token.ThrowIfCancellationRequested();
-                    await Ask(broker,"clear",token);
+                    if(broker!=null)await Ask(broker,"clear",token);
+                    if(reason.StartsWith("Saved ")){Detail=reason;State="Idle";break;}
                     Detail=reason;
                     if(reason=="ended"){State="Idle";break;}
-                    if(reason=="unauthorized"||n>=Contract.RetrySeconds.Length||reason=="startup error"&&n==0){State="Failed";break;}
+                    if(mic?.Route=="sample"||reason.StartsWith("PCM error")||reason=="unauthorized"||n>=Contract.RetrySeconds.Length||reason=="startup error"&&n==0){State="Failed";break;}
                     State="Retry";Detail=reason+" · "+Contract.RetrySeconds[n]+"s";
                     await Task.Delay(TimeSpan.FromSeconds(Contract.RetrySeconds[n]),token);
                 }
-            }finally{await Close(broker,true);}
+            }finally{if(broker!=null)await Close(broker,true);}
         }catch(OperationCanceledException){State="Idle";Detail="Stopped";}
-        catch(Exception ex){State="Failed";Detail="Check registration and files · "+ex.GetType().Name;}
+        catch(Exception ex){State="Failed";Detail=(mic==null?"Check registration and files · ":"Microphone failed · ")+ex.GetType().Name;}
         finally{if(pending.Count!=0)Detail+=" · cleanup pending";}
     }
 }

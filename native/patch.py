@@ -53,7 +53,7 @@ for name in ['options.h','cli.c','scrcpy.c','adb/adb_tunnel.c']:
  f=p/name
  f.write_text('// Modified by HoshiLink for supervised MF output and tunnel ownership.\n'+f.read_text())
 edit('server.c','#define SC_DEVICE_SERVER_PATH "/data/local/tmp/scrcpy-server.jar"','''// Modified by HoshiLink to avoid replacing a parallel scrcpy server.
-#define SC_DEVICE_SERVER_PATH "/data/local/tmp/hoshilink-v52.jar"''')
+#define SC_DEVICE_SERVER_PATH "/data/local/tmp/hoshilink-p03a-v52.jar"''')
 edit('scrcpy.c','#include "scrcpy.h"','#include "scrcpy.h"\n#include <stdio.h>')
 edit('scrcpy.c','static uint32_t\nscrcpy_generate_scid(void) {','''static int SDLCALL
 hoshi_stop_thread(void *unused) {
@@ -71,3 +71,57 @@ edit('scrcpy.c','    ret = event_loop(s, options->window);','''    if (options->
         if (watcher) SDL_DetachThread(watcher);
     }
     ret = event_loop(s, options->window);''')
+
+# P03a audio-only worker uses the same ADB lease and EOF supervision.
+edit('scrcpy.c','if (options->virtual_camera && key)', 'if (key && (options->virtual_camera || SDL_getenv("HOSHI_MIC")))')
+edit('scrcpy.c','if (options->virtual_camera && SDL_getenv("HOSHI_MAP"))', 'if ((options->virtual_camera && SDL_getenv("HOSHI_MAP")) || SDL_getenv("HOSHI_MIC"))')
+edit('scrcpy.c','if (!SDL_Init(SDL_INIT_AUDIO))', 'if ((!SDL_getenv("HOSHI_MIC") || !strcmp(SDL_getenv("HOSHI_MIC"), "listen")) && !SDL_Init(SDL_INIT_AUDIO))')
+edit('audio_regulator.h','#define SC_AUDIO_REGULATOR_H','''#define SC_AUDIO_REGULATOR_H
+// Modified by HoshiLink for receiver-side diagnostics.''')
+edit('audio_regulator.h','    uint32_t underflow_report;', '''    uint32_t underflow_report;
+    uint64_t hl_silence, hl_skipped;''')
+edit('audio_regulator.c','#include "audio_regulator.h"','// Modified by HoshiLink to count inserted and skipped stereo frames.\n#include "audio_regulator.h"')
+edit('audio_regulator.c','    atomic_store_explicit(&ar->received, true,','''    ar->hl_silence += underflow;
+    ar->hl_skipped += skipped_samples;
+    atomic_store_explicit(&ar->received, true,''')
+edit('audio_regulator.c','    atomic_init(&ar->underflow, 0);', '''    ar->hl_silence = ar->hl_skipped = 0;
+    atomic_init(&ar->underflow, 0);''')
+edit('audio_player.c','#include "audio_player.h"','''// Modified by HoshiLink for pre-regulator PCM inspection and optional routing.
+#include "audio_player.h"
+#include "mic.h"
+static int hl_active, hl_render, hl_take, hl_finished;''')
+edit('audio_player.c','    bool ok = sc_audio_regulator_push(&ap->audioreg, frame);','''    if (hl_active) {
+        if (frame->format != AV_SAMPLE_FMT_S16 || frame->sample_rate != 48000 ||
+            frame->ch_layout.nb_channels != 2 || frame->nb_samples <= 0) {
+            puts("HLERR format"); return SC_SINK_KO;
+        }
+        hl_feed(&hl,(const int16_t*)frame->data[0],frame->nb_samples,frame->pts,hl_take);
+        if (!hl_render) {
+            hl_report(0);
+            if (hl_take && hl_saved==HL_LIMIT && !hl_finished) {
+                hl_finished=1;
+                puts(hl_save()?"HLSAVED":"HLERR write");
+                fflush(stdout);
+            }
+            return SC_SINK_OK;
+        }
+    }
+    bool ok = sc_audio_regulator_push(&ap->audioreg, frame);
+    if (hl_active) {
+        hl.silence=ap->audioreg.hl_silence;
+        hl.skipped=ap->audioreg.hl_skipped;
+        hl_report(ap->audioreg.compensation_active);
+    }''')
+edit('audio_player.c','    (void) session;','''    (void) session;
+    const char *mode=SDL_getenv("HOSHI_MIC");
+    hl_active=mode!=NULL;
+    hl_render=!mode || !strcmp(mode,"listen");
+    hl_take=mode && !strcmp(mode,"sample");
+    if(!hl_render)return true;''')
+edit('audio_player.c','    ap->device = SDL_GetAudioStreamDevice(ap->stream);','''    ap->device = SDL_GetAudioStreamDevice(ap->stream);
+    SDL_AudioSpec actual;
+    if (hl_active && SDL_GetAudioDeviceFormat(ap->device,&actual,&hl_period)) {
+        hl_hz=actual.freq;
+        hl_channels=actual.channels;
+    }''')
+edit('audio_player.c','    assert(ap->stream);','    if(!hl_render)return;\n    assert(ap->stream);')

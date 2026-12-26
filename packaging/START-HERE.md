@@ -1,30 +1,39 @@
-# HoshiLink v0.1 · P02 Windows 11 x64 实机验收
+# HoshiLink 0.2 · P03a 麦克风验收
 
-只测摄像头，默认 1920×1080、30 fps、H.264 24 Mbps、软件解码、NV12 输出。没有麦克风、联网服务或开机自启。使用 USB 调试，先在平板上确认信任这台电脑。程序未签名，请先核对 ZIP 的 SHA-256。完整解压到独立短路径，勿覆盖旧版。
+Windows 11 x64 · Android 11+ · USB 调试 · 不需要注册摄像头，也不安装音频驱动。包未签名，先核对下载摘要，完整解压到独立目录，勿覆盖 P02。为避免占用同一设备，测试前结束旧采集。推荐先插耳机、调低音量。先授权可信电脑，Android 11 启动时保持解锁。
 
-1. 退出旧版 Host 和其他相机采集程序。RC01 或 RC02 已完成注册的电脑先跳过注册。首次安装才用同一账户右键以管理员身份运行 01-Register.cmd。它复制 DLL 到 Program Files、创建 ProgramData 帧目录并注册系统 COM 类。遇到已有注册不会覆盖。其余步骤均用普通权限。
-2. 双击 02-Test.cmd，等到 PASS CLI, host, moving MF frames。脚本先校验文件，再启动动态彩条，用独立 MF 探针检查 60 帧和运动并停止。若系统策略禁止运行 ps1，保留策略，按下方手动验证。失败请记下阶段和错误码。
-3. 双击 HoshiLink.exe。选择已授权的平板、摄像头 ID 3，启动后等状态变为采集中。画面异常可先停止再选 1。VTube Studio 选择名称含 scrcpy MF 5.2 的设备。关闭设置页后采集继续，重开检查会话号。结束采集请点停止，或点退出后台。
-4. 连续运行至少 10 分钟，尤其记录前 90 秒。观察面捕和帧号。在一次独立测试中短暂拔线约 3 秒再接回同一设备。检查画面自动恢复、VTube Studio 是否需要重选相机，再测试恢复期间点击停止，确认不会自行重开。失败后如要重试需重新启动采集。
-5. 退出后台并关闭消费端后，检查 %ProgramData%\\ScrcpyMF52-Frames\\live.nv12 已消失，确认其他 ADB 连接仍可用。公开反馈只提供系统版本、设备型号、模式、时间、状态与错误码。勿提交序列号、完整 adb 输出和人脸画面。
+## 先听原音
 
-## PowerShell 手动路径
+1. 普通权限打开 HoshiLink.exe。选平板，保留「优先原音」和「仅看电平」，点启动麦克风。说话时 peak 和 RMS 应变化。此档不播放也不保存文件。停止采集后再切换模式。
+2. 选「保存 10 秒原音 WAV」。启动后前 2 秒安静，后 8 秒用平时语音的距离说话。收到 480000 帧后自动停止，显示 Saved。双击 03-Samples.cmd 查看本机样本分析并打开目录。该文件来自播放缓冲之前，默认不会上传。样本请自行管理。
+3. 对照「普通麦克风」「语音识别」「语音通话」。同一位置、音量、话术，每种至少两次。未处理请求可能被系统忽略或拒绝。无声或启动失败先试普通麦克风，检查系统麦克风开关及其他录音程序。程序不会偷偷切换输入源。
+4. First2sDbFS 是前两秒的均方根电平，安静时可估计背景声。Last8sDbFS 是后八秒，PeakDbFS 为全段峰值。FullScaleSamples 统计达到数字极值的样本，频繁出现应降低声压或拉远距离。IdenticalChannels 为 true 表示两路逐样本相同。数字静音用 -120 表示。
 
-逐条执行，彩条启动后等两秒。此路径不执行包内哈希校验。Probe 在彩条模式下应报告 PASS moving video through Windows MF。
+## 在语音应用中使用
+
+选择「输出到 Windows」，默认 33 ms 缓冲，另请求 5 ms 输出周期。请佩戴耳机，避免麦克风拾取自身播放。程序不会自动创建系统录音端点，不会更改默认设备。
+
+- 开始采集后，在 MIXLINE 中尝试添加正在播放音频的 scrcpy-mf.exe，把它单独送到可供录音使用的虚拟输出。不要混入桌面、游戏或队友的声音，关闭不需要的监听。若应用截取不可用，可将播放路径指定到已有虚拟音频线的播放端，再选其录音端。第三方路由不随包提供，兼容性待验证。
+- 先在 Windows 录音应用中选择对应录音端点，确认只有人声，再到语音程序或游戏中选择同一端点。听到本地回放只证明播放链路可用。
+- 观察 fill、skip 和 gaps 的增量。持续增加或有爆音，先试 36，再试 60 ms。24 ms 为实验档。所有毫秒设置都是请求值。output 是 SDL 报告的设备采样率、通道数和周期帧数，0 代表未取得。drift 代表当前是否启用时钟补偿。
+- 测试说话、静音、连续 10 分钟、短时拔插、恢复期停止、关闭界面后重开。记录输入、缓冲、实际路由、异常时间和计数，反馈时不要附录音和设备序列号。完整退出请点击「退出后台」。关闭设置窗口会保留采集。
+
+## 命令行
+
+在解压目录打开 PowerShell，以下命令逐条运行。启动后等几秒再查询。多设备时在 mic 命令最后追加 devices 显示的临时别名。
 
 ```powershell
-.\LinkHost.exe start pattern
-Start-Sleep 2
-.\Probe.exe
-.\LinkHost.exe stop
 .\LinkHost.exe devices
-.\LinkHost.exe start 3
+.\LinkHost.exe mic mic-unprocessed 33 meter
+.\LinkHost.exe status
+.\LinkHost.exe stop
+.\LinkHost.exe mic mic-unprocessed 33 listen
 .\LinkHost.exe status
 .\LinkHost.exe quit
 ```
 
-多设备需在 start 3 后加 devices 返回的 USB- 别名。status 会在后台不存在时启动空闲 Host。WinUI 无法打开时也可以按上述命令操作。采集期间相机访问权限需保持开启。
+第二个参数可用 mic-unprocessed、mic、mic-voice-recognition、mic-voice-communication。最后一项可用 meter、listen、sample。仅 listen 使用缓冲。分析单个样本可运行 .\LinkHost.exe analyze "完整文件路径"。
 
-## 回退
+## 退出与回退
 
-关闭面捕软件，执行 .\LinkHost.exe quit，退出界面。要切回原型请保留共用注册，直接启动旧版。彻底移除时，确认原型也不再使用该注册，再以管理员运行 99-Unregister.cmd，最后删除解压目录。若文件占用先重启再试。不要全局清理 ADB 映射。
+本版与 P02 分开控制后台，两版不要同时操作相机。结束本版后台后即可回到 P02。单独用麦克风无需运行 01、02 或 99 脚本。相机另见 CAMERA.md。通过麦克风验收不代表音视频并发已通过。

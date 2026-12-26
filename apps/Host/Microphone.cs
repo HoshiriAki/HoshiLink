@@ -1,0 +1,65 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+
+record Mic(string Source,int Buffer,string Route);
+sealed partial class Session {
+    async Task<string> Microphone(Mic mic,string serial,CancellationToken token){
+        var access=await Access(serial);
+        if(access!="device")return access;
+        string file="";
+        if(mic.Route=="sample"){
+            var folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HoshiLink","Samples");
+            Directory.CreateDirectory(folder);
+            file=Path.Combine(folder,$"{mic.Source}-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.wav");
+        }
+        token.ThrowIfCancellationRequested();
+        string id=RandomNumberGenerator.GetInt32(1,int.MaxValue).ToString("x8");
+        var lease=await Devices.Create(serial,Generation,"microphone",id);
+        try{
+            token.ThrowIfCancellationRequested();
+            using var p=Devices.Spawn("scrcpy-mf.exe",["-s",serial,"--force-adb-forward",
+                "--no-window","--no-video","--no-control","--require-audio","--audio-codec=raw",
+                "--audio-source="+mic.Source,"--audio-buffer="+mic.Buffer,"--audio-output-buffer="+Contract.OutputMs],
+                new(){["HOSHI_MIC"]=mic.Route,["HOSHI_SCID"]=id,["HOSHI_FORWARD"]=lease.Local[4..],
+                      ["HOSHI_WAV"]=file,["SDL_AUDIO_DRIVER"]="wasapi",["ADB"]=Path.Combine(Wire.Root,"adb.exe")});
+            try{
+                long last=Environment.TickCount64,check=last,frames=0;
+                var line=p.StandardOutput.ReadLineAsync(token).AsTask();
+                while(true){
+                    await Task.WhenAny(line,Task.Delay(Contract.PollMs,token));
+                    token.ThrowIfCancellationRequested();
+                    long now=Environment.TickCount64;
+                    if(line.IsCompleted){
+                        var data=await line;
+                        if(data==null)break;
+                        line=p.StandardOutput.ReadLineAsync(token).AsTask();
+                        if(data=="HLSAVED" && mic.Route=="sample")
+                            return File.Exists(file)&&new FileInfo(file).Length==1920044?"Saved "+Path.GetFileName(file):"PCM error · WAV length";
+                        if(data.StartsWith("HLERR "))return data=="HLERR write"?"PCM error · WAV write":"PCM error · format";
+                        var parts=data.Split(' ');
+                        if(parts.Length==12 && parts[0]=="HLPCM"){
+                            var v=parts.Skip(1).Select(long.Parse).ToArray();
+                            if(v[0]>frames){
+                                frames=v[0];last=now;
+                                var route=mic.Route=="listen"?$" · {mic.Buffer}+{Contract.OutputMs}ms target · output {v[8]}Hz/{v[9]}ch/{v[10]}f · fill {v[5]} skip {v[6]} drift {v[7]}":"";
+                                Detail=$"{mic.Source} · {mic.Route} · 48k S16LE ×2 · {frames/48000.0:F1}s · peak {v[1]/10.0:F1} RMS {v[2]/10.0:F1} dBFS · clips {v[3]} gaps {v[4]}{route}";
+                                State="Audio";
+                            }
+                        }
+                    }
+                    if(now-check>=1500){
+                        check=now;access=await Access(serial);if(access!="device")return access;
+                    }
+                    if(now-last>(frames==0?Contract.StartupMs:Contract.StallMs))return frames==0?"no PCM":"PCM stalled";
+                }
+                await p.WaitForExitAsync(token).WaitAsync(TimeSpan.FromSeconds(2),token);
+                access=await Access(serial);if(access!="device")return access;
+                if(mic.Route=="sample")return "PCM error · incomplete sample";
+                return p.ExitCode switch{0 when frames>0=>"ended",1 or 0=>"startup error",2=>"disconnected",_=>"worker crash"};
+            }finally{await Close(p,false);}
+        }finally{
+            try{await Devices.Release(lease,Generation);}
+            catch{pending.Add(lease);}
+        }
+    }
+}

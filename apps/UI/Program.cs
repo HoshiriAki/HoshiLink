@@ -17,7 +17,7 @@ sealed class PanelApp : Application {
     }
     Window? window;
     ComboBox devices=null!;
-    ComboBox mode=null!;
+    ComboBox mode=null!,source=null!,route=null!,buffer=null!;
     TextBlock status=null!;
     TextBlock details=null!;
     TextBlock message=null!;
@@ -31,10 +31,10 @@ sealed class PanelApp : Application {
         status=new(){FontSize=21};
         details=new(){TextWrapping=TextWrapping.Wrap};
         message=new(){TextWrapping=TextWrapping.Wrap};
-        timer=new(){Interval=TimeSpan.FromSeconds(2)};
-        window=new Window{Title="HoshiLink  ·  USB Camera",SystemBackdrop=new MicaBackdrop()};
-        window.AppWindow.Resize(new SizeInt32(660,780));
-        var page=new StackPanel{Spacing=16,Margin=new Thickness(32)};
+        timer=new(){Interval=TimeSpan.FromMilliseconds(500)};
+        window=new Window{Title="HoshiLink  ·  USB Audio & Camera",SystemBackdrop=new MicaBackdrop()};
+        window.AppWindow.Resize(new SizeInt32(720,870));
+        var page=new StackPanel{Spacing=10,Margin=new Thickness(32)};
         void Label(string text,double size=14)=>page.Children.Add(new TextBlock{Text=text,FontSize=size,TextWrapping=TextWrapping.Wrap});
         Button Action(string text,string cmd){
             var b=new Button{Content=text,MinWidth=86};
@@ -42,21 +42,45 @@ sealed class PanelApp : Application {
             return b;
         }
         Label("HoshiLink",34);
-        Label("USB  /  虚拟摄像头     ·     1080p    30 fps    NV12");
+        Label("USB  /  麦克风     ·     48 kHz    PCM 16-bit    双通道");
         page.Children.Add(new Border{Padding=new Thickness(18),CornerRadius=new CornerRadius(10),
             Background=new SolidColorBrush(Windows.UI.Color.FromArgb(30,62,143,210)),
             Child=new StackPanel{Spacing=6,Children={status,details}}});
         Label("Android 设备");
         page.Children.Add(devices);
+        ComboBox Choose(IEnumerable<string> items){
+            var c=new ComboBox{HorizontalAlignment=HorizontalAlignment.Stretch};
+            foreach(var label in items)c.Items.Add(label);
+            c.SelectedIndex=0;page.Children.Add(c);return c;
+        }
+        Label("麦克风输入请求   ·   Android 可能仍会处理音频");
+        source=Choose(Contract.Sources.Select(x=>x switch{
+            "mic-unprocessed"=>"优先原音   ·   请求未处理",
+            "mic"=>"普通麦克风","mic-voice-recognition"=>"语音识别","mic-voice-communication"=>"语音通话",_=>x}));
+        route=Choose(Contract.Routes.Select(x=>x switch{
+            "meter"=>"仅看电平   ·   不播放，不录音",
+            "listen"=>"输出到 Windows   ·   耳机 / MIXLINE，请勿外放",
+            "sample"=>"保存 10 秒原音 WAV   ·   不播放，完成后自动停止",_=>x}));
+        buffer=Choose(Contract.Buffers.Select(b=>$"播放缓冲目标   {b} ms   +   输出请求 {Contract.OutputMs} ms"+(b==24?"   ·   实验":"")));
+        buffer.IsEnabled=false;
+        route.SelectionChanged+=(_,_)=>buffer.IsEnabled=Contract.Routes[route.SelectedIndex]=="listen";
+        var audioRow=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};
+        audioRow.Children.Add(Action("启动麦克风","mic"));
+        audioRow.Children.Add(Action("停止采集","stop"));
+        audioRow.Children.Add(Action("刷新设备","devices"));
+        page.Children.Add(audioRow);
+        page.Children.Add(message);
+        Label(@"样本目录   %LOCALAPPDATA%\HoshiLink\Samples");
+        Label("虚拟摄像头   ·   1080p30    NV12    /    与麦克风二选一");
         foreach(var m in Contract.Modes)mode.Items.Add(m=="pattern"?"动态彩条  ·  无需连接平板":"摄像头 ID "+m);
         mode.SelectedIndex=0;page.Children.Add(mode);
         var row=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};
-        var start=Action("启动","start");
-        row.Children.Add(start);row.Children.Add(Action("停止","stop"));row.Children.Add(Action("刷新设备","devices"));
-        page.Children.Add(row);page.Children.Add(message);
-        Label("在面捕软件中选择 scrcpy MF 5.2。当前版本不采集声音。");
-        Label("关闭本窗口后采集会继续。重新打开可管理同一会话，或点击下方按钮停止采集并退出后台。");
-        page.Children.Add(Action("退出后台","quit"));
+        var start=Action("启动相机 / 彩条","start");
+        row.Children.Add(start);row.Children.Add(Action("退出后台","quit"));
+        page.Children.Add(row);
+        Label("在面捕软件中选择 scrcpy MF 5.2。相机模式不采音。");
+        Label("关闭本窗口后采集会继续。重新打开可管理同一会话，或点击退出后台按钮停止采集并退出后台。");
+
         window.Content=new ScrollViewer{Content=page};
         window.Closed+=(_,_)=>{closed=true;timer.Stop();};
         window.Activate();
@@ -64,9 +88,14 @@ sealed class PanelApp : Application {
         _=Run("devices");
     }
     async Task Run(string cmd){
-        if(pending||closed)return;
+        if(closed || (pending && cmd=="status"))return;
+        while(pending){await Task.Delay(40);if(closed)return;}
         pending=true;
         try{
+            if(cmd=="mic"){
+                if(devices.SelectedIndex<0){message.Text="请先刷新并选择设备";return;}
+                cmd=$"mic {Contract.Sources[source.SelectedIndex]} {Contract.Buffers[buffer.SelectedIndex]} {Contract.Routes[route.SelectedIndex]} {list[devices.SelectedIndex].Id}";
+            }
             if(cmd=="start"){
                 var m=Contract.Modes[mode.SelectedIndex];
                 if(m!="pattern"&&devices.SelectedIndex<0){message.Text="请先刷新并选择设备";return;}
@@ -82,7 +111,7 @@ sealed class PanelApp : Application {
                 foreach(var d in list)devices.Items.Add($"{d.Model}   ·   {d.Id}   ·   {d.State}");
                 devices.SelectedIndex=list.Length==1?0:Array.FindIndex(list,d=>d.Id==prior);
             }
-            status.Text=reply.State switch{"Idle"=>"待机","Live"=>"采集中","Retry"=>"正在恢复","Dark"=>"低亮度 · 仍在收帧","Starting"=>"正在启动","Pattern"=>"彩条测试","Failed"=>"采集中断",_=>reply.State};
+            status.Text=reply.State switch{"Audio"=>"麦克风采集中","Closing"=>"正在关闭","Idle"=>"待机","Live"=>"采集中","Retry"=>"正在恢复","Dark"=>"低亮度 · 仍在收帧","Starting"=>"正在启动","Pattern"=>"彩条测试","Failed"=>"采集中断",_=>reply.State};
             details.Text=$"会话 {reply.Generation}    {reply.Detail}";
             if(cmd=="quit"){timer.Stop();window?.Close();}
         }catch(Exception e){message.Text="连接异常 · "+e.GetType().Name;}

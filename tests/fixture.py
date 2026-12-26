@@ -27,6 +27,23 @@ elif name=='Broker.exe':
 elif name=='scrcpy-mf.exe':
     assert os.environ['HOSHI_SCID'] in P('links').read_text()
     assert os.environ['HOSHI_FORWARD']=='31020'
+    if "HOSHI_MIC" in os.environ:
+        assert {"--no-video","--no-window","--no-control","--require-audio","--audio-codec=raw","--audio-output-buffer=5"}<=set(args)
+        assert not any("camera" in x for x in args)
+        assert os.environ["SDL_AUDIO_DRIVER"]=="wasapi"
+        opts=dict(x[2:].split("=",1) for x in args if "=" in x)
+        route=os.environ['HOSHI_MIC']
+        P("request").write_text("mic "+opts["audio-source"]+" "+opts["audio-buffer"]+" "+route)
+        if route=="sample":
+            P(os.environ["HOSHI_WAV"]).write_bytes(P("ref.wav").read_bytes())
+            print("HLSAVED",flush=True)
+        elif P("mode").read_text()=="badmic":print("HLERR format",flush=True)
+        else:
+            i=0
+            while not P("mode").read_text().isnumeric():
+                if not i or P("mode").read_text()!="stallmic":
+                    i+=12000;print("HLPCM",i,"-60 -90 0 0 0 0 0 48000 2 240",flush=True)
+                time.sleep(.05)
     while True:
         mode=P('mode').read_text()
         if mode.isnumeric():sys.exit(int(mode))

@@ -1,6 +1,7 @@
 using System.IO.Pipes;
 using System.Text.Json;
 
+if(args is ["analyze",var path])return Measure.Analyze(path);
 bool harness=!OperatingSystem.IsWindows() && args.SequenceEqual(new[]{"simulate"});
 if(!harness&&(args.Length!=1||args[0]!="serve")){
     try{
@@ -20,9 +21,16 @@ async Task<Snapshot> Handle(string command){
     if(a.Length==0||!Contract.Commands.Contains(a[0]))return Reject("Unknown request");
     switch(a[0]){
         case "devices":return Reply(await Devices.List());
-        case "start":
+        case "start":case "mic":
             if(session.Busy)return Reject("Already running");
-            if(a.Length>3||a.Length<2||!Contract.Modes.Contains(a[1]))return Reject("start 3|1 [alias] or start pattern");
+            Mic? mic=null;
+            if(a[0]=="mic"){
+                if(a.Length is not (4 or 5) || !Contract.Sources.Contains(a[1]) ||
+                   !int.TryParse(a[2],out int ms) || !Contract.Buffers.Contains(ms) ||
+                   !Contract.Routes.Contains(a[3]))return Reject("mic SOURCE BUFFER ROUTE [alias]");
+                mic=new(a[1],ms,a[3]);
+                a=a.Length==5?["mic","audio",a[4]]:["mic","audio"];
+            }else if(a.Length>3||a.Length<2||!Contract.Modes.Contains(a[1]))return Reject("start 3|1 [alias] or start pattern");
             string? serial=null;
             if(a[1]!="pattern"){
                 var devices=await Devices.List();
@@ -30,7 +38,7 @@ async Task<Snapshot> Handle(string command){
                 if(chosen==null||chosen.State!="device")return Reject(chosen?.State??"Select one USB device");
                 serial=Devices.Serial(chosen.Id);
             }
-            session.Begin(a[1],serial);break;
+            session.Begin(a[1],serial,mic);break;
         case "quit":case "stop":
             await session.Stop();await session.Reconcile();exit=a[0]=="quit";break;
     }

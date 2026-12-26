@@ -1,9 +1,43 @@
 {
-  "protocol": 1,
-  "commands": ["devices","status","start","stop","quit"],
-  "modes": ["3","1","pattern"],
-  "retrySeconds": [2,3,5,8],
+  "protocol": 2,
+  "commands": [
+    "devices",
+    "status",
+    "start",
+    "stop",
+    "quit",
+    "mic"
+  ],
+  "modes": [
+    "3",
+    "1",
+    "pattern"
+  ],
+  "retrySeconds": [
+    2,
+    3,
+    5,
+    8
+  ],
   "startupMs": 20000,
   "stallMs": 4000,
-  "pollMs": 250
+  "pollMs": 250,
+  "sources": [
+    "mic-unprocessed",
+    "mic",
+    "mic-voice-recognition",
+    "mic-voice-communication"
+  ],
+  "buffers": [
+    33,
+    24,
+    36,
+    60
+  ],
+  "routes": [
+    "meter",
+    "listen",
+    "sample"
+  ],
+  "outputMs": 5
 }
