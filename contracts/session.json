@@ -47,5 +47,12 @@
   "devicePaths": [
     "/data/local/tmp/hoshilink-p03b-camera.jar",
     "/data/local/tmp/hoshilink-p03b-mic.jar"
-  ]
+  ],
+  "orientations": [
+    "0",
+    "flip0",
+    "180",
+    "flip180"
+  ],
+  "stableMs": 15000
 }

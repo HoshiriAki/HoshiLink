@@ -13,10 +13,10 @@ jobs:
       PYTHONUTF8: "1"
     steps:
       - run: git config --global core.autocrlf false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.405
       - name: Contracts and ownership
@@ -50,10 +50,12 @@ jobs:
         if: failure()
         run: Get-ChildItem dist/*.exe
       - name: Native dual session tests
+        # Test directory substitutes only device-side processes and the MF broker.
         if: always() && !cancelled() && hashFiles('work/host/LinkHost.exe') != ''
         timeout-minutes: 6
         run: python -u tests/dual.py work/host
       - name: Native pipes
+        # Includes cold launch from a redirected CLI and orderly quit.
         if: always() && !cancelled() && hashFiles('work/host/LinkHost.exe') != ''
         timeout-minutes: 2
         run: |
@@ -71,7 +73,7 @@ jobs:
         timeout-minutes: 2
         continue-on-error: true
         run: ./tools/mf-check.ps1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: HoshiLink-native-test-${{ github.sha }}
           path: |
@@ -85,18 +87,3 @@ jobs:
             dist/ScrcpySource.dll
             dist/scrcpy-mf.exe
           retention-days: 5
-  retire-stalled-probes:
-    if: github.ref == 'refs/heads/ci/windows-p03b'
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-    steps:
-      - name: Stop the two superseded IPC probes
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for run in 51909157727 51909297013; do
-            if [ "$(gh run view "$run" --repo HoshiriAki/HoshiLink --json status --jq .status)" = in_progress ]; then
-              gh run cancel "$run" --repo HoshiriAki/HoshiLink
-            fi
-          done

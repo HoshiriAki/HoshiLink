@@ -10,8 +10,11 @@ sealed partial class Session {
     public Task Running=Task.CompletedTask;
     CancellationTokenSource? stop;
     public bool Busy=>!Running.IsCompleted;
-    public void Begin(string mode,string? serial,Mic? mic){
+    string orientation="0";
+    long firstSample;
+    public void Begin(string mode,string? serial,Mic? mic,string transform){
         if(Busy)throw new InvalidOperationException();
+        orientation=transform;
         stop?.Dispose();stop=new();
         Generation++;Attempt=0;State="Starting";Detail=mic?.Source??(mode=="pattern"?"Pattern":"Camera "+mode);
         Running=Run(mode,serial,stop.Token,mic);
@@ -44,7 +47,7 @@ sealed partial class Session {
         var lease=await Devices.Create(serial,Generation,"camera",id);
         try{
             token.ThrowIfCancellationRequested();
-            using var p=Devices.Spawn("scrcpy-mf.exe",["-s",serial,"--virtual-camera","--force-adb-forward","--video-source=camera","--camera-id="+mode,"--camera-size=1920x1080","--camera-fps=30","--video-codec=h264","--video-bit-rate=24M","--stay-awake","--no-audio","--no-clipboard-autosync","--no-window"],
+            using var p=Devices.Spawn("scrcpy-mf.exe",["-s",serial,"--virtual-camera","--force-adb-forward","--video-source=camera","--capture-orientation="+orientation,"--camera-id="+mode,"--camera-size=1920x1080","--camera-fps=30","--video-codec=h264","--video-bit-rate=24M","--stay-awake","--no-audio","--no-clipboard-autosync","--no-window"],
                 new(){["HOSHI_MAP"]=map,["HOSHI_SCID"]=id,["HOSHI_FORWARD"]=lease.Local[4..],["ADB"]=Path.Combine(Wire.Root,"adb.exe")});
             try{
                 p.BeginOutputReadLine();
@@ -59,6 +62,7 @@ sealed partial class Session {
                     var fields=(await Ask(broker,"sample",token)).Split(' ');
                     int current=int.Parse(fields[0]);
                     if(current>0&&current!=seq){
+                        if(firstSample==0)firstSample=now;
                         last=now;seq=current;black=fields[1]=="1"?black+1:0;
                         State=black>=8?"Dark":"Live"; Detail=$"Camera {mode} · frame {seq/2}";
                     }
@@ -94,7 +98,7 @@ sealed partial class Session {
                 for(int n=0;;n++){
                     token.ThrowIfCancellationRequested();
                     await Reconcile();
-                    Attempt=n+1;State="Starting";Detail=$"{mic?.Source??("Camera "+mode)} · attempt {n+1}";
+                    firstSample=0;Attempt++;State="Starting";Detail=$"{mic?.Source??("Camera "+mode)} · attempt {Attempt}";
                     string reason;
                     try{
                         reason=mic!=null?await Microphone(mic,serial!,token):await Capture(broker!,map,serial!,mode,token);
@@ -104,9 +108,10 @@ sealed partial class Session {
                     token.ThrowIfCancellationRequested();
                     if(broker!=null)await Ask(broker,"clear",token);
                     if(reason.StartsWith("Saved ")){Detail=reason;State="Idle";break;}
+                    if(firstSample!=0 && Environment.TickCount64-firstSample>=Contract.StableMs)n=0;
                     Detail=reason;
                     if(reason=="ended"){State="Idle";break;}
-                    if(mic?.Route=="sample"||reason.StartsWith("PCM error")||reason=="unauthorized"||n>=Contract.RetrySeconds.Length||reason=="startup error"&&n==0){State="Failed";break;}
+                    if(mic?.Route=="sample"||reason.StartsWith("PCM error")||reason=="unauthorized"||n>=Contract.RetrySeconds.Length||reason=="startup error"&&Attempt==1){State="Failed";break;}
                     State="Retry";Detail=reason+" · "+Contract.RetrySeconds[n]+"s";
                     await Task.Delay(TimeSpan.FromSeconds(Contract.RetrySeconds[n]),token);
                 }

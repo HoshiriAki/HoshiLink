@@ -22,6 +22,7 @@ with scratch() as temp:
     def send(cmd):
         if win:
             r=subprocess.run([str(folder/'LinkHost.exe'),*cmd.split()],capture_output=True,timeout=25)
+            assert r.stdout, (cmd,r.returncode,r.stderr)
             return json.loads(r.stdout)
         print(cmd,file=host.stdin,flush=True)
         return json.loads(host.stdout.readline())
@@ -45,8 +46,11 @@ with scratch() as temp:
         return x
     try:
         wait('Idle','Idle')
+        assert send('start 3 --orientation=90')['State']=='Error'
+        transforms=iter(json.loads((root/'contracts/session.json').read_text())['orientations'])
         for order in [('camera','mic'),('mic','camera')]:
             for first in order:
+                start['camera']='start 3 --orientation='+next(transforms)
                 x=both(order)
                 assert send('stop typo')['State']=='Error'
                 assert send(start[first])['State']=='Error'

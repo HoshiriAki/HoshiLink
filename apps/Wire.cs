@@ -31,8 +31,8 @@ static class Wire {
                 Process.Start(new ProcessStartInfo(Path.Combine(Root,OperatingSystem.IsWindows()?"LinkHost.exe":"LinkHost"),"serve"){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,WorkingDirectory=Root})!.Dispose();
                 continue;
             }
-            using var w=new StreamWriter(pipe){AutoFlush=true};
-            using var r=new StreamReader(pipe);
+            using var w=new StreamWriter(pipe,leaveOpen:true){AutoFlush=true};
+            using var r=new StreamReader(pipe,leaveOpen:true);
             await w.WriteLineAsync(command);
             return JsonSerializer.Deserialize<Snapshot>(await r.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(15))??"")!;
         }

@@ -14,4 +14,6 @@ internal static class Contract
     public const int OutputMs = 5;
     public static readonly string[] Channels = ["camera", "mic"];
     public static readonly string[] DevicePaths = ["/data/local/tmp/hoshilink-p03b-camera.jar", "/data/local/tmp/hoshilink-p03b-mic.jar"];
+    public static readonly string[] Orientations = ["0", "flip0", "180", "flip180"];
+    public const int StableMs = 15000;
 }

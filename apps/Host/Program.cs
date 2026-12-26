@@ -10,7 +10,7 @@ if(!harness&&(args.Length!=1||args[0]!="serve")){
         return reply.State is "Failed" or "Error"?1:0;
     }catch(Exception ex){Console.Error.WriteLine(ex.GetType().Name);return 2;}
 }
-using var mutex=new Mutex(false,Wire.Name+".owner",out bool first);
+using var mutex=new Mutex(false,Wire.Name+".owner"+(harness?"."+Environment.ProcessId:""),out bool first);
 if(!first)return 0;
 var camera=new Session();
 var audio=new Session();
@@ -31,6 +31,11 @@ async Task<Snapshot> Handle(string command){
         case "devices":return Reply(await Devices.List());
         case "start":case "mic":
             if(session.Busy)return Reject("Already running");
+            string orientation=Contract.Orientations[0];
+            if(a[0]=="start" && a.Length>=3 && a[^1].StartsWith("--orientation=")){
+                orientation=a[^1].Split('=',2)[1];a=a[..^1];
+                if(!Contract.Orientations.Contains(orientation) || a[1]=="pattern")return Reject("Invalid landscape orientation");
+            }
             Mic? mic=null;
             if(a[0]=="mic"){
                 if(a.Length is not (4 or 5) || !Contract.Sources.Contains(a[1]) ||
@@ -46,7 +51,7 @@ async Task<Snapshot> Handle(string command){
                 if(chosen==null||chosen.State!="device")return Reject(chosen?.State??"Select one USB device");
                 serial=Devices.Serial(chosen.Id);
             }
-            session.Begin(a[1],serial,mic);last=session;return Reply(null,session);
+            session.Begin(a[1],serial,mic,orientation);last=session;return Reply(null,session);
         case "status":case "quit":case "stop":
             if(a.Length>2 || a.Length==2 && (a[0]=="quit"||!Contract.Channels.Contains(a[1])))
                 return Reject("status [camera|mic], stop [camera|mic], quit");
@@ -74,7 +79,7 @@ try{
     using var p=new NamedPipeServerStream(Wire.Name,PipeDirection.InOut,1,PipeTransmissionMode.Byte,PipeOptions.Asynchronous|PipeOptions.CurrentUserOnly);
     await p.WaitForConnectionAsync();
     try{
-        using var r=new StreamReader(p);using var w=new StreamWriter(p){AutoFlush=true};
+        using var r=new StreamReader(p,leaveOpen:true);using var w=new StreamWriter(p,leaveOpen:true){AutoFlush=true};
         var input=await r.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(3));
         if(input==null)continue;
         Snapshot result;

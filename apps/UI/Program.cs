@@ -17,7 +17,7 @@ sealed class PanelApp : Application {
     }
     Window? window;
     ComboBox devices=null!;
-    ComboBox mode=null!,source=null!,route=null!,buffer=null!;
+    ComboBox orient=null!,mode=null!,source=null!,route=null!,buffer=null!;
     TextBlock status=null!,video=null!;
     TextBlock details=null!;
     TextBlock message=null!;
@@ -74,6 +74,9 @@ sealed class PanelApp : Application {
         Label("虚拟摄像头   ·   1080p30    NV12    /    可与麦克风同时运行");
         foreach(var m in Contract.Modes)mode.Items.Add(m=="pattern"?"动态彩条  ·  无需连接平板":"摄像头 ID "+m);
         mode.SelectedIndex=0;page.Children.Add(mode);
+        orient=Choose(Contract.Orientations.Select(x=>x switch{
+            "0"=>"保持原方向","flip0"=>"左右镜像","180"=>"旋转 180°","flip180"=>"上下翻转",_=>x}));
+        mode.SelectionChanged+=(_,_)=>orient.IsEnabled=mode.SelectedIndex>=0 && Contract.Modes[mode.SelectedIndex]!="pattern";
         var row=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};
         var start=Action("启动相机 / 彩条","start");
         row.Children.Add(start);row.Children.Add(Action("停止相机","stop camera"));row.Children.Add(Action("退出后台","quit"));
@@ -99,7 +102,7 @@ sealed class PanelApp : Application {
             if(cmd=="start"){
                 var preset=Contract.Modes[mode.SelectedIndex];
                 if(preset!="pattern"&&devices.SelectedIndex<0){message.Text="请先刷新并选择设备";return;}
-                cmd="start "+preset+(preset=="pattern"?"":" "+list[devices.SelectedIndex].Id);
+                cmd="start "+preset+(preset=="pattern"?"":" "+list[devices.SelectedIndex].Id+" --orientation="+Contract.Orientations[orient.SelectedIndex]);
             }
             var reply=await Wire.Send(cmd);
             if(closed)return;
