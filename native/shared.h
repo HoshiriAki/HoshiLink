@@ -9,6 +9,7 @@ typedef struct {
   volatile LONG seq;
   DWORD stamp;
   BYTE data[LEN];
+  DWORD preferred,activeWidth,activeHeight;
 } Frame;
 static HANDLE frameFile(BOOL write) {
   WCHAR path[MAX_PATH];

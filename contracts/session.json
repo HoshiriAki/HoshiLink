@@ -1,5 +1,8 @@
 {
-  "protocol": 8,
+  "protocol": 9,
+  "videoSizes": ["1920x1080","1280x720","960x540","640x360","1440x1080","960x720","640x480"],
+  "videoFps": [30,24,20,15],
+  "videoPixels": ["NV12","YUY2","RGB32"],
   "usbProbeMs": 1800,
   "commands": [
     "devices",
@@ -64,7 +67,10 @@
   "stableMs": 15000,
   "pcmHz": 48000,
   "fadeFrames": 96,
-  "queueMs": 160,
+  "queueMs": 520,
+  "burstMs": 240,
+  "burstGapMs": 120,
+  "burstReleaseMs": 3000,
   "highWaterMs": 65,
   "checkHz": 997,
   "checkSeconds": 6,

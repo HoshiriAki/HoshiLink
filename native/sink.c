@@ -5,6 +5,7 @@
 #include <mfapi.h>
 #include <windows.h>
 #include "shared.h"
+#include <stdlib.h>
 // Windows SDK IMFVirtualCamera inherits IMFAttributes. MinGW lacks
 // mfvirtualcamera.h.
 typedef struct Camera Camera;
@@ -103,6 +104,9 @@ static bool startvc(struct sc_frame_sink *s, const AVCodecContext *c,
     CloseHandle(mapping);
   if (!frame)
     goto systemerr;
+  char mode[16];
+  DWORD mlen=GetEnvironmentVariableA("HOSHI_PROFILE",mode,sizeof(mode));
+  if(mlen && mlen<sizeof(mode))frame->preferred=(DWORD)atoi(mode);
   dll =
       LoadLibraryExW(L"mfsensorgroup.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
   if (!dll)
@@ -137,6 +141,7 @@ static enum sc_sink_result sendframe(struct sc_frame_sink *s,
     return SC_SINK_KO;
   }
   InterlockedIncrement(&frame->seq);
+  frame->activeWidth=WIDTH;frame->activeHeight=HEIGHT;
   BYTE *p = frame->data;
   if(f->width!=WIDTH||f->height!=HEIGHT){
     // Keep the MF media type and preserve the input aspect ratio.
@@ -145,6 +150,7 @@ static enum sc_sink_result sendframe(struct sc_frame_sink *s,
     else w=(f->width*HEIGHT/f->height)&~1;
     if(w<2)w=2;
     if(h<2)h=2;
+    frame->activeWidth=w;frame->activeHeight=h;
     int dx=((WIDTH-w)/2)&~1,dy=((HEIGHT-h)/2)&~1,cols[WIDTH];
     for(int x=0;x<w;x++)cols[x]=x*f->width/w;
     memset(p,16,YLEN);memset(p+YLEN,128,YLEN/2);

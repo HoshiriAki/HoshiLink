@@ -38,7 +38,7 @@ sealed partial class Session {
                 bool virtualMic=mic.Route=="auto"||Contract.Backends.Contains(mic.Route);
                 string active=mic.Route,bound=mic.Route;
                 long last=Environment.TickCount64,report=last,previous=last,frames=0;
-                string rejected="";
+                string rejected="",protection="";
                 var line=p.StandardOutput.ReadLineAsync(token).AsTask();
                 while(true){
                     await Task.WhenAny(line,Task.Delay(Contract.PollMs,token));
@@ -56,6 +56,11 @@ sealed partial class Session {
                             if(index<0 || (mic.Route!="auto" && idBound!=mic.Route))return "PCM error · backend";
                             bound=idBound;
                             active=rejected+$"{mic.Route} → {Contract.Labels[index]} · capture {hz}Hz/{channels}ch";
+                            continue;
+                        }
+                        if(data.Split(' ') is ["HLBURST",var state,var ms,var gap]){
+                            protection=state=="1"?" · 突发保护 "+ms+" ms":state=="2"?" · 恢复低延迟":"";
+                            Log.Event($"mic guard={state} target_ms={ms} native_gap_ms={gap}");
                             continue;
                         }
                         if(data.StartsWith("HLREJECT ")){rejected+=data[9..]+" ";continue;}
@@ -76,7 +81,7 @@ sealed partial class Session {
                                 if(firstSample==0)firstSample=now;
                                 frames=v[0];last=now;
                                 var route=virtualMic||mic.Route=="listen"?$" · {mic.Buffer}+{Contract.OutputMs}ms target · output {v[8]}Hz/{v[9]}ch/{v[10]}f · silence {v[5]} skip {v[6]} drift {v[7]}":"";
-                                Detail=$"{mic.Source} · {active} · 48k S16LE ×2 · {frames/48000.0:F1}s · peak {v[1]/10.0:F1} RMS {v[2]/10.0:F1} dBFS · clips {v[3]} gaps {v[4]}{route}";
+                                Detail=$"{mic.Source} · {active} · 48k S16LE ×2 · {frames/48000.0:F1}s · peak {v[1]/10.0:F1} RMS {v[2]/10.0:F1} dBFS · clips {v[3]} gaps {v[4]}{route}{protection}";
                                 meter=new(bound,!haveOutput?v[1]/10.0:peak,v[5],v[6],v[4],rms,v[1]/10d,limited,automatic,direction);
                                 State="Audio";
                             }

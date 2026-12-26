@@ -332,9 +332,19 @@ int hl_submit(const int16_t *data,unsigned frames,uint64_t *silence,uint64_t *sk
     struct engine *e=&worker;
     if(InterlockedCompareExchange(&e->dead,0,0))return 0;
     EnterCriticalSection(&e->lock);
+    unsigned was=e->queue.burst;
+    ULONGLONG now=GetTickCount64(),gap=now-e->queue.submitted;
+    observe_delivery(&e->queue,now);
+    unsigned state=e->queue.burst,target=e->queue.target/HL_MS;
     push(&e->queue,data,frames);
     *silence=e->queue.silence;*skipped=e->queue.skips;*adjust=e->queue.adjust;*period=e->period;
-    LeaveCriticalSection(&e->lock);return 1;
+    LeaveCriticalSection(&e->lock);
+    static unsigned last;
+    if(state!=last||was!=state){
+        printf("HLBURST %u %u %llu\n",state,target,(unsigned long long)gap);
+        fflush(stdout);last=state;
+    }
+    return 1;
 }
 int hl_check(const char *mode){
     if(strcmp(mode,"steam")&&strcmp(mode,"cable"))return 2;

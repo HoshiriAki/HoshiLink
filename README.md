@@ -4,9 +4,9 @@ Use an Android device as a webcam, microphone, extra display or speaker for Wind
 
 HoshiLink 是一个个人开源项目，目标是让闲置的 Android 手机和平板承担电脑外设的工作。你可以只开麦克风进行语音通话，也可以把前置摄像头交给面捕软件，或将电脑音频回传到平板扬声器。扩展桌面暂缓。
 
-**[0.3.3 · Windows 11 x64 预览下载](https://github.com/HoshiriAki/HoshiLink/releases/tag/v0.3.3)**
+**[0.3.4 · Windows 11 x64 预览下载](https://github.com/HoshiriAki/HoshiLink/releases/tag/v0.3.4)**
 
-0.3.3 增加熄屏 CPU 唤醒请求、单设备共享监测、诊断日志、相机预览开关和仅平板输出。提供实时增益、可选 RNNoise 降噪与自适应音量、实验性拾音方向、托盘、相机扫描和预览。Android 端由程序随会话启动，无需安装 APK。
+0.3.4 更新相机 DLL，支持客户端选择分辨率、帧率和像素格式，并增加音频突发保护。[升级和重注册说明](packaging/START-HERE.md)。已有功能包括熄屏 CPU 唤醒请求、单设备共享监测、诊断日志、相机预览开关和仅平板输出。提供实时增益、可选 RNNoise 降噪与自适应音量、实验性拾音方向、托盘、相机扫描和预览。Android 端由程序随会话启动，无需安装 APK。
 
 新增 [USB 平板扬声器](docs/P04.md)，可将选定电脑播放设备的全部声音回传到 Android，支持独立音量、静音、跟随默认输出和三路并发。电脑端仍可能出声。只在用户开启时传输。 现可分别启停 USB 麦克风和虚拟摄像头，或在同一台设备上同时开启。[虚拟麦克风](docs/AudioBackends.md)优先 Steam Streaming Microphone，备选 VB-CABLE，支持手动锁定。驱动按原厂许可单独安装。原生 WASAPI 事件输出和配对录音自检见 [验收指南](packaging/START-HERE.md)。
 

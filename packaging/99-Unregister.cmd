@@ -7,7 +7,7 @@ set "F=%ProgramData%\ScrcpyMF52-Frames"
 set "K=HKLM\SOFTWARE\Classes\CLSID\{C83EB462-5CCA-4312-8991-7BB46E130C92}"
 if /i not "%PROCESSOR_ARCHITECTURE%"=="AMD64" goto fail
 if exist "%F%\live.nv12" goto fail
-powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; $k=Get-Item -LiteralPath ('Registry::HKEY_LOCAL_MACHINE'+$env:K.Substring(4)+'\InprocServer32'); if($k.GetValue('') -ne ($env:D+'\ScrcpySource.dll')){throw 'Registration mismatch'}; if((Get-FileHash -LiteralPath ($env:D+'\ScrcpySource.dll')).Hash -ne '910683f7e70810928117f0a37293086c83c2ce7fde4532c90641daf223e34c27'){throw 'DLL mismatch'}" || goto fail
+powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; $k=Get-Item -LiteralPath ('Registry::HKEY_LOCAL_MACHINE'+$env:K.Substring(4)+'\InprocServer32'); if($k.GetValue('') -ne ($env:D+'\ScrcpySource.dll')){throw 'Registration mismatch'}; if((Get-FileHash -LiteralPath ($env:D+'\ScrcpySource.dll')).Hash -notin @('910683f7e70810928117f0a37293086c83c2ce7fde4532c90641daf223e34c27','f1ca1339f164f58f943b1df0fae1a669a297db2732af6285b44424d6e06d136d')){throw 'DLL mismatch'}" || goto fail
 del "%D%\ScrcpySource.dll"
 if exist "%D%\ScrcpySource.dll" goto fail
 reg delete "%K%" /f /reg:64 || goto fail

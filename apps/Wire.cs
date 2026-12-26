@@ -5,7 +5,15 @@ using System.Security.Principal;
 
 record Device(string Id,string Model,string State);
 record Lens(string Id,string Facing,string[] Sizes,int[] Fps);
-record Capture(string Size="1920x1080",int Fps=30);
+record Capture(string Size="1920x1080",int Fps=30,int Profile=0){
+    public static int Count=>Contract.VideoSizes.Length*Contract.VideoFps.Length*Contract.VideoPixels.Length;
+    public static int Index(int size,int fps,int pixel)=>(size*Contract.VideoFps.Length+fps)*Contract.VideoPixels.Length+pixel;
+    public static int Match(string size,int fps)=>Index(Math.Max(0,Array.IndexOf(Contract.VideoSizes,size)),Math.Max(0,Array.IndexOf(Contract.VideoFps,fps)),0);
+    public static string Describe(int id){
+        int n=id/Contract.VideoPixels.Length;
+        return $"{Contract.VideoSizes[n/Contract.VideoFps.Length]} · {Contract.VideoFps[n%Contract.VideoFps.Length]} fps · {Contract.VideoPixels[id%Contract.VideoPixels.Length]}";
+    }
+}
 record Settings(string? DeviceId,string Mode,string Orientation,string? Source,string? Route,int Buffer,Capture Camera,string Direction,bool Solo=false);
 record Levels(string Route,double Peak,long Silent,long Skipped,long Gaps,double Rms=-120,double Raw=-120,long Limited=0,double AutoDb=0,string Direction="");
 record ChannelState(string State,long Generation,string Detail,int Attempt,Settings? Config=null,Levels? Meter=null,int Volume=0,int Voice=12,string? Map=null);

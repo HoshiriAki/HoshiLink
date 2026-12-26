@@ -100,7 +100,7 @@ sealed partial class Session {
     async Task Run(string mode,string? serial,CancellationToken token,Mic? mic,Output? speaker){
         try{
             if(mode=="pattern"){
-                using var bars=Devices.Spawn("Pattern.exe",[],new(){["HOSHI_MAP"]=""});
+                using var bars=Devices.Spawn("Pattern.exe",[],new(){["HOSHI_MAP"]="",["HOSHI_PROFILE"]=format.Profile.ToString()});
                 try{bars.BeginOutputReadLine();State="Pattern";Detail="Open Probe.exe";
                     await bars.WaitForExitAsync(token);State="Failed";Detail="Pattern exited "+bars.ExitCode;}
                 finally{await Close(bars,false);}
@@ -108,7 +108,7 @@ sealed partial class Session {
             }
             string map="Local\\HoshiLink-"+Guid.NewGuid().ToString("N");
             preview=map;
-            using var broker=mic!=null||speaker!=null?null:Devices.Spawn("Broker.exe",[],new(){["HOSHI_MAP"]=map});
+            using var broker=mic!=null||speaker!=null?null:Devices.Spawn("Broker.exe",[],new(){["HOSHI_MAP"]=map,["HOSHI_PROFILE"]=format.Profile.ToString()});
             try{
                 if(broker!=null && await broker.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(12),token)!="ready")throw new IOException();
                 for(int n=0;;n++){
@@ -117,7 +117,7 @@ sealed partial class Session {
                     firstSample=0;Attempt++;State="Starting";Detail=$"{mic?.Source??(speaker!=null?"Speaker":"Camera "+mode)} · attempt {Attempt}";
                     string reason;
                     string channel=mic!=null?"mic":speaker!=null?"speaker":"camera";
-                    Log.Event($"{channel} gen={Generation} attempt={Attempt} start solo={speaker?.Solo} voice={voice}");
+                    Log.Event($"{channel} gen={Generation} attempt={Attempt} start profile={format.Profile} solo={speaker?.Solo} voice={voice}");
                     watch=UsbWatch.Join(serial!);
                     try{
                         reason=speaker!=null?await Downlink(speaker,serial!,token):mic!=null?await Microphone(mic,serial!,token):await Capture(broker!,map,serial!,mode,token);

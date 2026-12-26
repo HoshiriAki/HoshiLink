@@ -20,7 +20,7 @@ if(!harness&&(args.Length!=1||args[0]!="serve")){
 }
 using var mutex=new Mutex(false,Wire.Name+".owner"+(harness?"."+Environment.ProcessId:""),out bool first);
 if(!first)return 0;
-Log.Event("host start 0.3.3");
+Log.Event("host start 0.3.4");
 var camera=new Session();
 var audio=new Session();
 var speaker=new Session();
@@ -57,6 +57,11 @@ async Task<Snapshot> Handle(string command){
             speaker.SetVolume(level);return Reply(null,speaker);
         case "start":case "mic":case "speaker":
             if(session.Busy)return Reject("Already running");
+            int profile=-1;
+            if(a[0]=="start"&&a.Length>=3&&a[^1].StartsWith("--profile=")){
+                if(!int.TryParse(a[^1][10..],out profile)||profile<0||profile>=Capture.Count)return Reject("无效虚拟输出");
+                a=a[..^1];
+            }
             string orientation=Contract.Orientations[0];
             if(a[0]=="start" && a.Length>=3 && a[^1].StartsWith("--orientation=")){
                 orientation=a[^1].Split('=',2)[1];a=a[..^1];
@@ -74,6 +79,7 @@ async Task<Snapshot> Handle(string command){
                     !options.Any(x=>x.Id==a[1]&&x.Sizes.Contains(a[3])&&x.Fps.Contains(rate)))return Reject("请重新扫描相机");
                 capture=new(a[3],rate);a=a[..3];
             }
+            capture=capture with{Profile=profile>=0?profile:Capture.Match(capture.Size,capture.Fps)};
             Mic? mic=null;
             Output? output=null;
             if(a[0]=="speaker"){

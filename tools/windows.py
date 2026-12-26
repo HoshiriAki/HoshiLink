@@ -50,6 +50,8 @@ run(*zig,'-I.','-std=c++17','-nostdlib++','-fno-exceptions','-fno-rtti','-s',
 run(*zig,'-s','launch.c','launch.rc','-Wl,--subsystem,windows','-luser32','-o',out/'Launch.exe')
 run(*zig,'-I.','-ISDL-release-3.4.22/include','../tests/cable.c','-o','selector.exe')
 run(str(P('selector.exe').resolve()))
+run(*zig,'-I.','../tests/burst.c','-o','burst-test.exe')
+run(str(P('burst-test.exe').resolve()))
 # Same production decoder objects. Replace only the final endpoint for synthetic CI audio.
 assert sources[-1]==P('wasapi.c')
 fake=P('obj/wire.o')

@@ -8,6 +8,7 @@
  "targets": [
   ["Broker.exe","broker.c","-lmfplat -lole32"],
   ["Pattern.exe","pattern.c","-lmfplat -lole32"],
+  ["Formats.exe","formats.cpp","-lstrmiids -lole32 -loleaut32 -luuid"],
   ["Probe.exe","probe.cpp","-lmfplat -lmf -lmfreadwrite -lole32 -luuid"],
   ["ScrcpySource.dll","camera.cpp","-shared -lmfplat -lole32 -luuid"]
  ]

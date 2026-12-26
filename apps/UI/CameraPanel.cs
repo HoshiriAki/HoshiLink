@@ -10,6 +10,14 @@ sealed partial class PanelApp {
     string? scanned;
     bool rescan;
     ComboBox resolution=null!,rate=null!;
+    ComboBox virtualSize=null!,virtualFps=null!,virtualPixel=null!;
+    int Preferred=>Capture.Index(Math.Max(0,virtualSize.SelectedIndex),Math.Max(0,virtualFps.SelectedIndex),Math.Max(0,virtualPixel.SelectedIndex));
+    void Profile(int id){
+        virtualPixel.SelectedIndex=id%Contract.VideoPixels.Length;
+        id/=Contract.VideoPixels.Length;
+        virtualFps.SelectedIndex=id%Contract.VideoFps.Length;
+        virtualSize.SelectedIndex=id/Contract.VideoFps.Length;
+    }
     Image preview=null!;
     ToggleSwitch showPreview=null!;
     Button detect=null!;
@@ -44,6 +52,17 @@ sealed partial class PanelApp {
     }
     StackPanel CameraPanel(){
         resolution=Choice("采集分辨率",["1920x1080"]);rate=Choice("帧率",["30"]);
+        virtualSize=Choice("首选输出分辨率",Contract.VideoSizes);
+        virtualFps=Choice("输出帧率",Contract.VideoFps.Select(n=>n.ToString()));
+        virtualPixel=Choice("输出格式",Contract.VideoPixels);
+        resolution.SelectionChanged+=(_,_)=>{
+            if(!runningCam&&resolution.SelectedItem is string size)
+                virtualSize.SelectedIndex=Math.Max(0,Array.IndexOf(Contract.VideoSizes,size));
+        };
+        rate.SelectionChanged+=(_,_)=>{
+            if(!runningCam&&int.TryParse(rate.SelectedItem?.ToString(),out int fps))
+                virtualFps.SelectedIndex=Math.Max(0,Array.IndexOf(Contract.VideoFps,fps));
+        };
         detect=ActionButton("扫描镜头",()=>rescan=true);
         preview=new Image{Stretch=Stretch.Uniform,MaxHeight=230};
         var area=new Border{Background=new SolidColorBrush(Windows.UI.Color.FromArgb(255,17,23,32)),CornerRadius=new(8),
@@ -53,7 +72,8 @@ sealed partial class PanelApp {
             area.Visibility=showPreview.IsOn?Visibility.Visible:Visibility.Collapsed;
             if(!showPreview.IsOn)Preview(null);
         };
-        return Stack(showPreview,area,Row(mode,detect),Row(resolution,rate),orient);
+        return Stack(showPreview,area,Row(mode,detect),Row(resolution,rate),orient,Row(virtualSize,virtualFps),virtualPixel,
+            Text("OBS 和 VTube Studio 可另选输出格式。建议先试 1280×720 / 30 fps / YUY2。",12,.8));
     }
     void Preview(string? name){
         if(name!=null&&!showPreview.IsOn)return;

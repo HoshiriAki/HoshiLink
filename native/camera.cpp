@@ -97,11 +97,44 @@ struct Guard {
   Guard(SRWLOCK *p) : l(p) { AcquireSRWLockExclusive(l); }
   ~Guard() { ReleaseSRWLockExclusive(l); }
 };
+#include "profiles.h"
 struct Stream : IMFMediaStream {
   IMFMediaSource *parent = nullptr;
   Ptr<IMFStreamDescriptor> desc;
   Frame *frame = nullptr;
   LONGLONG next = 0;
+  Mode mode=modes[0];
+  BYTE snapshot[LEN];
+  HRESULT select(IMFPresentationDescriptor *pd) {
+    Ptr<IMFStreamDescriptor> sd;
+    BOOL chosen=FALSE;
+    TRY(pd->GetStreamDescriptorByIndex(0,&chosen,sd.out()));
+    DWORD id;
+    TRY(sd->GetStreamIdentifier(&id));
+    if(!chosen||id!=0)return MF_E_INVALIDREQUEST;
+    Ptr<IMFMediaTypeHandler> handler;
+    Ptr<IMFMediaType> mt;
+    TRY(sd->GetMediaTypeHandler(handler.out()));
+    TRY(handler->GetCurrentMediaType(mt.out()));
+    GUID subtype,major;
+    UINT64 size,rate;
+    TRY(mt->GetGUID(MF_MT_MAJOR_TYPE,&major));
+    TRY(mt->GetGUID(MF_MT_SUBTYPE,&subtype));
+    TRY(mt->GetUINT64(MF_MT_FRAME_SIZE,&size));
+    TRY(mt->GetUINT64(MF_MT_FRAME_RATE,&rate));
+    for(const Mode &m:modes){
+      if(major!=MFMediaType_Video||m.subtype()!=subtype||m.size()!=size||
+         !(DWORD)rate||(rate>>32)!=m.fps*(UINT64)(DWORD)rate)continue;
+      Ptr<IMFMediaTypeHandler> target;
+      TRY(desc->GetMediaTypeHandler(target.out()));
+      Ptr<IMFMediaType> canonical;
+      TRY(m.create(canonical.out()));
+      TRY(target->SetCurrentMediaType(canonical.p));
+      Guard guard(&lock);mode=m;next=0;
+      return S_OK;
+    }
+    return MF_E_INVALIDMEDIATYPE;
+  }
   LONG state = 0;
   SRWLOCK lock = SRWLOCK_INIT;
   ~Stream() {
@@ -137,15 +170,16 @@ struct Stream : IMFMediaStream {
     if (state != MF_STREAM_STATE_RUNNING)
       return MF_E_INVALIDREQUEST;
     LONGLONG now = MFGetSystemTime();
-    if (next > now && next - now < 500000)
+    LONGLONG duration=10000000/mode.fps;
+    if (next > now && next - now <= duration)
       Sleep((DWORD)((next - now) / 10000));
     now = MFGetSystemTime();
-    next = (next > now - 333333 ? next : now) + 333333;
+    next = (next > now - duration ? next : now) + duration;
     Ptr<IMFSample> s;
     Ptr<IMFMediaBuffer> b;
     BYTE *p;
     TRY(MFCreateSample(s.out()));
-    TRY(MFCreateMemoryBuffer(LEN, b.out()));
+    TRY(MFCreateMemoryBuffer(mode.bytes(), b.out()));
     TRY(b->Lock(&p, nullptr, nullptr));
     if (!frame) {
       HANDLE h = frameFile(FALSE);
@@ -169,9 +203,12 @@ struct Stream : IMFMediaStream {
           Sleep(1);
           continue;
         }
-        memcpy(p, frame->data, LEN);
+        DWORD w=frame->activeWidth,h=frame->activeHeight;
+        bool direct=mode.pixel==0 && mode.w==WIDTH && mode.h==HEIGHT;
+        memcpy(direct?p:snapshot, frame->data, LEN);
         MemoryBarrier();
         if (seq == frame->seq) {
+          if(!direct)mode.convert(p,snapshot,w,h);
           ok = true;
           break;
         }
@@ -182,14 +219,13 @@ struct Stream : IMFMediaStream {
       }
     }
     if (!ok) {
-      memset(p, 16, YLEN);
-      memset(p + YLEN, 128, LEN - YLEN);
+      mode.black(p);
     }
     TRY(b->Unlock());
-    TRY(b->SetCurrentLength(LEN));
+    TRY(b->SetCurrentLength(mode.bytes()));
     TRY(s->AddBuffer(b.p));
     TRY(s->SetSampleTime(now));
-    TRY(s->SetSampleDuration(333333));
+    TRY(s->SetSampleDuration(duration));
     if (token)
       TRY(s->SetUnknown(MFSampleExtension_Token, token));
     return q->QueueEventParamUnk(MEMediaSample, GUID_NULL, S_OK, s.p);
@@ -259,23 +295,20 @@ struct Source final : IMFMediaSourceEx,
     TRY(sa->SetUINT32(streamid, 0));
     TRY(sa->SetUINT32(shared, 1));
     TRY(sa->SetUINT32(color, 1));
-    Ptr<IMFMediaType> mt;
-    TRY(MFCreateMediaType(mt.out()));
-    TRY(mt->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video));
-    TRY(mt->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_NV12));
-    TRY(mt->SetUINT64(MF_MT_FRAME_SIZE, ((UINT64)WIDTH << 32) | HEIGHT));
-    TRY(mt->SetUINT64(MF_MT_FRAME_RATE, ((UINT64)30 << 32) | 1));
-    TRY(mt->SetUINT64(MF_MT_PIXEL_ASPECT_RATIO, (1ULL << 32) | 1));
-    TRY(mt->SetUINT32(MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive));
-    TRY(mt->SetUINT32(MF_MT_DEFAULT_STRIDE, WIDTH));
-    TRY(mt->SetUINT32(MF_MT_SAMPLE_SIZE, LEN));
-    TRY(mt->SetUINT32(MF_MT_FIXED_SIZE_SAMPLES, 1));
-    TRY(mt->SetUINT32(MF_MT_ALL_SAMPLES_INDEPENDENT, 1));
-    TRY(MFCreateStreamDescriptor(0, 1, &mt.p, stream.desc.out()));
+    DWORD first=preferredMode();
+    Ptr<IMFMediaType> types[ARRAYSIZE(modes)];
+    IMFMediaType *list[ARRAYSIZE(modes)];
+    for(unsigned i=0;i<ARRAYSIZE(modes);i++){
+      unsigned index=i==0?first:i==first?0:i;
+      TRY(modes[index].create(types[i].out()));
+      list[i]=types[i].p;
+    }
+    stream.mode=modes[first];
+    TRY(MFCreateStreamDescriptor(0,ARRAYSIZE(modes),list,stream.desc.out()));
     TRY(sa->CopyAllItems(stream.desc.p));
     Ptr<IMFMediaTypeHandler> mh;
     TRY(stream.desc->GetMediaTypeHandler(mh.out()));
-    TRY(mh->SetCurrentMediaType(mt.p));
+    TRY(mh->SetCurrentMediaType(list[0]));
     TRY(MFCreatePresentationDescriptor(1, &stream.desc.p, pd.out()));
     return pd->SelectStream(0);
   }
@@ -318,6 +351,7 @@ struct Source final : IMFMediaSourceEx,
       return E_POINTER;
     if (g && *g != GUID_NULL)
       return MF_E_UNSUPPORTED_TIME_FORMAT;
+    TRY(stream.select(d));
     TRY(stream.SetStreamState(MF_STREAM_STATE_RUNNING));
     TRY(q->QueueEventParamUnk(started ? MEUpdatedStream : MENewStream,
                               GUID_NULL, S_OK, &stream));

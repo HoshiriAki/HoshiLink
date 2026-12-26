@@ -50,8 +50,10 @@ with scratch() as temp:
         usb=send("devices")["Devices"][0]["Id"]
         assert send("cameras "+usb)["Lenses"][0]["Sizes"]==["1280x720"]
         assert send("start 4 "+usb+" 1280x720 120 --orientation=0")["State"]=="Error"
-        assert send("start 4 "+usb+" 1280x720 24 --orientation=0")["State"]=="Starting"
+        assert send("start 4 "+usb+" 1280x720 24 --orientation=0 --profile=84")["State"]=="Error"
+        assert send("start 4 "+usb+" 1280x720 24 --orientation=0 --profile=13")["State"]=="Starting"
         assert wait("Live","Idle")["Camera"]["Config"]["Camera"]["Fps"]==24
+        assert send("status")["Camera"]["Config"]["Camera"]["Profile"]==13
         send("stop camera")
         assert send("mic mic 33 meter "+usb+" front 800")["State"]=="Starting"
         assert wait("Idle","Audio")["Mic"]["Config"]["Direction"]=="front"
