@@ -33,15 +33,19 @@ with tempfile.TemporaryDirectory() as temp,socket.socket() as sock:
 
     # A dummy SDL driver has no matching endpoints. The production client must not
     # substitute its default output even if a playback device exists.
-    env.update(HOSHI_MIC='cable',SDL_AUDIO_DRIVER='dummy')
-    proc=subprocess.Popen(proc.args,cwd=tmp,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE)
-    try:
-        conn,_=sock.accept()
-        with conn:
-            conn.sendall(b'\0'+b'Tablet'.ljust(64,b'\0')+b'\0raw'+struct.pack('>QI',0,len(chunk))+chunk)
-            time.sleep(1)
-        out,_=proc.communicate(timeout=12)
-        assert b'HLERR cable' in out and b'HLPCM' not in out,out
-        print('PASS missing VB-CABLE, no default output fallback')
-    finally:
-        if proc.poll() is None:proc.kill();proc.wait()
+    probe=subprocess.check_output([dist/'scrcpy-mf.exe','--hl-audio-probe'],env=dict(env,SDL_AUDIO_DRIVER='dummy'))
+    for key in (b'steam',b'cable'):assert b'HLPAIR '+key+b' 0 0 ' in probe,probe
+    print('PASS standalone endpoint probe without device or Host')
+    for route in ['auto','steam','cable']:
+        env.update(HOSHI_MIC=route,SDL_AUDIO_DRIVER='dummy')
+        proc=subprocess.Popen(proc.args,cwd=tmp,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE)
+        try:
+            conn,_=sock.accept()
+            with conn:
+                conn.sendall(b'\0'+b'Tablet'.ljust(64,b'\0')+b'\0raw'+struct.pack('>QI',0,len(chunk))+chunk)
+                time.sleep(1)
+            out,_=proc.communicate(timeout=12)
+            assert b'HLERR endpoint unavailable' in out and b'HLPCM' not in out,out
+            print('PASS missing endpoint, no speaker fallback',route)
+        finally:
+            if proc.poll() is None:proc.kill();proc.wait()

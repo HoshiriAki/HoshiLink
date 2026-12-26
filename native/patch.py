@@ -80,7 +80,7 @@ edit('scrcpy.c','    ret = event_loop(s, options->window);','''    if (options->
 # P03a audio-only worker uses the same ADB lease and EOF supervision.
 edit('scrcpy.c','if (options->virtual_camera && key)', 'if (key && (options->virtual_camera || SDL_getenv("HOSHI_MIC")))')
 edit('scrcpy.c','if (options->virtual_camera && SDL_getenv("HOSHI_MAP"))', 'if ((options->virtual_camera && SDL_getenv("HOSHI_MAP")) || SDL_getenv("HOSHI_MIC"))')
-edit('scrcpy.c','if (!SDL_Init(SDL_INIT_AUDIO))', 'if ((!SDL_getenv("HOSHI_MIC") || !strcmp(SDL_getenv("HOSHI_MIC"), "listen") || !strcmp(SDL_getenv("HOSHI_MIC"), "cable")) && !SDL_Init(SDL_INIT_AUDIO))')
+edit('scrcpy.c','if (!SDL_Init(SDL_INIT_AUDIO))', 'if ((!SDL_getenv("HOSHI_MIC") || (strcmp(SDL_getenv("HOSHI_MIC"), "meter") && strcmp(SDL_getenv("HOSHI_MIC"), "sample"))) && !SDL_Init(SDL_INIT_AUDIO))')
 edit('audio_regulator.h','#define SC_AUDIO_REGULATOR_H','''#define SC_AUDIO_REGULATOR_H
 // Modified by HoshiLink for receiver-side diagnostics.''')
 edit('audio_regulator.h','    uint32_t underflow_report;', '''    uint32_t underflow_report;
@@ -120,7 +120,7 @@ edit('audio_player.c','    bool ok = sc_audio_regulator_push(&ap->audioreg, fram
 edit('audio_player.c','    (void) session;','''    (void) session;
     const char *mode=SDL_getenv("HOSHI_MIC");
     hl_active=mode!=NULL;
-    hl_render=!mode || !strcmp(mode,"listen") || !strcmp(mode,"cable");
+    hl_render=!mode || (strcmp(mode,"meter") && strcmp(mode,"sample"));
     hl_take=mode && !strcmp(mode,"sample");
     if(!hl_render)return true;''')
 edit('audio_player.c','    ap->device = SDL_GetAudioStreamDevice(ap->stream);','''    ap->device = SDL_GetAudioStreamDevice(ap->stream);
@@ -130,30 +130,41 @@ edit('audio_player.c','    ap->device = SDL_GetAudioStreamDevice(ap->stream);','
         hl_channels=actual.channels;
     }''')
 edit('audio_player.c','    assert(ap->stream);','    if(!hl_render)return;\n    assert(ap->stream);')
-# Bind both endpoints by their exact WASAPI friendly names. No speaker fallback.
-edit('audio_player.c','#include "mic.h"','''#include "mic.h"
-#include "cable.h"
-static SDL_AudioDeviceID hl_pinned;
-static Uint64 hl_check_at;''')
-edit('audio_player.c','    ap->stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,','''    SDL_AudioDeviceID target = SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK;
-    hl_pinned = 0;
-    if (mode && !strcmp(mode, "cable")) {
-        target = hl_pinned = hl_cable();
-        if (!target) {
-            hl_cable_error();
+# Reuse the normal SDL regulator and callback for every playback backend.
+edit('main.c','#include "common.h"','#include "common.h"\n#include "cable.h"')
+edit('main.c','    printf("scrcpy " SCRCPY_VERSION','''    if (argc == 2 && !strcmp(argv[1], "--hl-audio-probe")) {
+        if (!SDL_Init(SDL_INIT_AUDIO)) return 1;
+        hl_probe();
+        SDL_Quit();
+        return 0;
+    }
+    printf("scrcpy " SCRCPY_VERSION''')
+edit('audio_player.c','#define SC_SDL_SAMPLE_FMT SDL_AUDIO_F32LE','''#define SC_SDL_SAMPLE_FMT SDL_AUDIO_F32LE
+static void SDLCALL sc_audio_player_stream_callback(void *, SDL_AudioStream *, int, int);
+#include "output.h"''')
+edit('audio_player.c','            LOGW("Audio stream error:', '''            atomic_store(&hl_write_failed,true);
+            LOGW("Audio stream error:''')
+edit('audio_player.c','    size_t len = additional_amount;', '''    atomic_fetch_add(&hl_pulls,1);
+    size_t len = additional_amount;''')
+edit('audio_player.c','        hl_feed(&hl,','''        if (!hl_healthy()) {
+            hl_failed("lost"); return SC_SINK_KO;
+        }
+        hl_feed(&hl,''')
+edit('audio_player.c','    ap->stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,','''    struct hl_open_ctx ctx_out={ap,&spec};
+    if (mode && strcmp(mode,"listen")) {
+        hl_bound=hl_select(mode,hl_try_output,&ctx_out);
+        if (!hl_bound.backend) {
+            hl_failed("unavailable");
             free(ap->aout_buffer);
             sc_audio_regulator_destroy(&ap->audioreg);
             return false;
         }
+        SDL_AudioSpec actual={0},capture={0};
+        SDL_GetAudioDeviceFormat(ap->device,&actual,&hl_period);
+        SDL_GetAudioDeviceFormat(hl_bound.recording,&capture,NULL);
+        hl_hz=actual.freq; hl_channels=actual.channels;
+        printf("HLBOUND %s %d %d\\n",hl_bound.backend->id,capture.freq,capture.channels);
+        fflush(stdout);
+        return true;
     }
-    ap->stream = SDL_OpenAudioDeviceStream(target,''')
-edit('audio_player.c','    if (!ap->stream) {','''    if (!ap->stream) {
-        if (hl_pinned) hl_cable_error();''')
-edit('audio_player.c','        hl_feed(&hl,','''        if (hl_pinned && SDL_GetTicks() >= hl_check_at) {
-            hl_check_at = SDL_GetTicks() + 1000;
-            if (hl_cable() != hl_pinned) {
-                hl_cable_error();
-                return SC_SINK_KO;
-            }
-        }
-        hl_feed(&hl,''')
+    ap->stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,''')

@@ -13,3 +13,7 @@ HoshiLink's original sources use Apache-2.0. The repository does not ship the th
 [VB-CABLE](https://vb-audio.com/Cable/) by Vincent Burel (www.vb-cable.com) is third-party donationware. Contributions are welcome. The hardware kit may carry the **unaltered** VBCABLE_Driver_Pack46.zip separately under Drivers. Its readme.txt governs use and permits redistribution as is. The installer is not integrated or automatically invoked. No VB-CABLE binary is part of the Apache-licensed source. Check the vendor's licensing terms for professional or multi-PC use.
 
 [Original archive](https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack46.zip) SHA-256 `bc44e8974191a5a2427d6c979e2dab08dbb09925f3f435dfa2f0ba3e45b6eb90`.
+
+## Audio interoperability research (0.2.3)
+
+[Apollo microphone fork](https://github.com/logabell/apollo-microphone/tree/997940627f8942f8091610280ceffead55bbf0ce) was studied as an interoperability reference (GPLv3 license text). No Apollo source, libraries, binaries or Valve drivers are shipped. Steam Streaming Microphone is an optional, separately installed endpoint. See the [audit](docs/AudioBackends.md).

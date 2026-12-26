@@ -1,0 +1,24 @@
+# 0.2.3 · 虚拟麦克风后端审计与复验
+
+## 上游对照
+
+本次核对 [logabell/apollo-microphone](https://github.com/logabell/apollo-microphone/tree/997940627f8942f8091610280ceffead55bbf0ce) 的固定快照 997940627f8942f8091610280ceffead55bbf0ce。
+
+| 文件 | 核对结果 | HoshiLink 的选择 |
+|---|---|---|
+| [LICENSE](https://github.com/logabell/apollo-microphone/blob/997940627f8942f8091610280ceffead55bbf0ce/LICENSE) | GPL v3 正文 | 只研究行为，独立实现，未复制、编译、链接或分发该分支代码 |
+| docs/remote_microphone.md、src/platform/windows/apollo_vmic.cpp | 解码后送到 Steam 麦克风的播放侧，游戏读取同一驱动的录音侧 | 只使用用户已有的 Windows 端点。未取得 Valve 驱动再分发授权，不打包驱动，不接入 Steam 账号或串流协议 |
+| src/platform/windows/mic_write.cpp 第 163–223、305–325、350–480 行 | 枚举两侧、区分共享浮点混音格式与设备格式。可调用 SetDeviceFormat，目标为双声道 48 kHz、32 位。共享模式请求缓冲时长 100 ms | 不写系统配置。复用 SDL3 WASAPI 和 scrcpy 音频调节器，按实际设备周期运行。当前识别依据为 SDL 端点显示名称和方向，不核验厂商身份，手工改名可能影响匹配 |
+| 同文件第 780–920 行 | 渲染线程按可写空间填充，部分设备失效路径终止循环，不能仅凭辅助重建函数断言所有故障都能恢复 | 复用 Host 的麦克风会话重试，重建工作进程和 SDL 环境，USB 采集也会短暂中断。摄像头独立运行 |
+
+## 设计边界
+
+- contracts/backends.json 按顺序定义候选，tools/generate.py 同步 C 与 C#，契约版本 4。auto 优先尝试 Steam，其次 VB-CABLE。手动只尝试指定项。播放和录音设备必须各自唯一。Steam Streaming Speakers 不参与，允许 Steam 麦克风设备名带本地化角色前缀。VB-CABLE 仅匹配标准端点。无虚拟设备时不会打开默认播放设备。
+- 端点探测仅枚举。启动时重新检查，只有打开并恢复输出才报告 HLBOUND。每 500 ms 复查两个 ID，渲染回调停滞约 2 秒或写入失败触发恢复。Host 按 2、3、5、8 秒重试。保持当前可用链路直到下一次重建，避免中途抢回。若 Steam 仍能打开却持续无声，无法由上游电平判断，手动选 VB-CABLE。切换后需要消费端另选输入。
+- USB 用 48 kHz 双声道 S16LE RAW，无新增 Opus、声道折叠或增强。WAV 在调节前取得。输出经过浮点转换、缓冲和必要的时钟补偿，Windows 还可能重采样。33 ms 目标与 5 ms 请求不等于实测延迟。24 ms 用于低延迟试验。建议设备两端都使用 48 kHz。
+- 只读探测命令为 Dependencies/LinkHost.exe backends。无须连接平板。输出分别列出两端是否唯一、采样率和声道。0 表示未取得。可以在启动前、禁用端点后与恢复后分别比较。程序不会调整录音权限、默认设备或格式。
+- WinUI 3 TitleBar 独占顶部一行，系统负责拖动与窗口控制，内容独立滚动。Windows 冒烟测试检查控件 Loaded、扩展标题栏、DPI、窗口关闭和后台留存。实际主题切换、拖动、贴靠与多显示器仍需桌面验证。
+
+## 自动化与硬件
+
+tests/cable.c 使用模拟 SDL 表和渲染回调计数运行原生选择及健康检查。tests/loopback.py 使用正式客户端与本地协议对端验证 WAV 和缺失设备的拒绝路径。tests/dual.py 用正式 Host 与替代进程注入故障。它们不证明真实端点可收音。按 packaging/START-HERE.md 验证 Steam 单独、VB-CABLE 单独、并存和两个都不可用四种情况，另记录持续时间、设备格式、断音、恢复后游戏输入，以及缩放和标题栏交互。

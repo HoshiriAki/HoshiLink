@@ -22,3 +22,5 @@ obj/
 /native/SDL-*
 /native/ffmpeg-*
 /native/scrcpy-*
+
+__pycache__/

@@ -74,6 +74,23 @@ with scratch() as temp:
         wait('Retry','Retry');resume('unplug');wait('Live','Audio')
         drop('revoked');wait('Failed','Failed');resume('revoked');assert not links()
         print('PASS unplug, other device ignored, recovery, revoke',flush=True)
+        start['mic']='mic mic-unprocessed 33 auto'
+        x=both(start);assert 'Steam Streaming Microphone' in x['Mic']['Detail']
+        drop('no.steam');wait('Live','Retry')
+        y=wait('Live','Audio');same(x,y,'Camera')
+        assert 'VB-CABLE' in y['Mic']['Detail']
+        resume('no.steam');time.sleep(.6)
+        assert 'VB-CABLE' in wait('Live','Audio')['Mic']['Detail']
+        send('stop mic');wait('Live','Idle')
+        assert send('mic mic 24 steam')['State']=='Starting'
+        x=wait('Live','Audio');drop('no.steam');wait('Live','Retry')
+        time.sleep(2.6)
+        assert send('status mic')['State'] in ('Starting','Retry')
+        resume('no.steam')
+        y=wait('Live','Audio');same(x,y,'Camera')
+        assert 'Steam Streaming Microphone' in y['Mic']['Detail']
+        print('PASS auto Steam to VB-CABLE, sticky session, manual Steam recovery and camera continuity',flush=True)
+        send('stop');wait('Idle','Idle')
         both(start);drop('mic.fail');wait('Live','Retry');send('stop mic');resume('mic.fail')
         time.sleep(2.2);wait('Live','Idle')
         send('quit');assert host.wait(timeout=10)==0 and not links()

@@ -77,7 +77,15 @@ int main(int argc,char **argv){
     int mic=getenv("HOSHI_MIC")!=NULL,ok=0;
     for(int i=1;i<argc;i++)if(!strcmp(argv[i],mic?"--no-video":"--no-audio"))ok=1;
     if(!ok)return 1;
+    const char *route=getenv("HOSHI_MIC");
+    int automatic=mic&&!strcmp(route,"auto");
+    int steam=mic&&(automatic||!strcmp(route,"steam"))&&!exists("no.steam");
+    if(mic&&(automatic||!strcmp(route,"steam"))){
+        if(!steam&&!automatic){puts("HLERR endpoint unavailable");return 1;}
+        printf("HLBOUND %s 48000 2\n",steam?"steam":"cable");
+    }
     for(int i=1;;i++){
+        if(steam&&exists("no.steam")){puts("HLERR endpoint lost");return 1;}
 #ifdef _WIN32
         DWORD bytes=0;
         if(!PeekNamedPipe(GetStdHandle(STD_INPUT_HANDLE),NULL,0,NULL,&bytes,NULL)||bytes)return 0;

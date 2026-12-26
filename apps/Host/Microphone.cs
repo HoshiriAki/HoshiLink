@@ -23,6 +23,8 @@ sealed partial class Session {
                 new(){["HOSHI_MIC"]=mic.Route,["HOSHI_SCID"]=id,["HOSHI_FORWARD"]=lease.Local[4..],
                       ["HOSHI_WAV"]=file,["SDL_AUDIO_DRIVER"]="wasapi",["ADB"]=Path.Combine(Wire.Root,"adb.exe")});
             try{
+                bool virtualMic=mic.Route=="auto"||Contract.Backends.Contains(mic.Route);
+                string active=mic.Route;
                 long last=Environment.TickCount64,check=last,frames=0;
                 var line=p.StandardOutput.ReadLineAsync(token).AsTask();
                 while(true){
@@ -35,7 +37,13 @@ sealed partial class Session {
                         line=p.StandardOutput.ReadLineAsync(token).AsTask();
                         if(data=="HLSAVED" && mic.Route=="sample")
                             return File.Exists(file)&&new FileInfo(file).Length==1920044?"Saved "+Path.GetFileName(file):"PCM error · WAV length";
-                        if(data=="HLERR cable")return "PCM error · VB-CABLE 未就绪，请检查 CABLE Input 和 CABLE Output";
+                        if(data.StartsWith("HLBOUND ") && data.Split(' ') is [_,var idBound,var hz,var channels]){
+                            var index=Array.IndexOf(Contract.Backends,idBound);
+                            if(index<0 || (mic.Route!="auto" && idBound!=mic.Route))return "PCM error · backend";
+                            active=$"{mic.Route} → {Contract.Labels[index]} · capture {hz}Hz/{channels}ch";
+                            continue;
+                        }
+                        if(data.StartsWith("HLERR endpoint"))return active+" · 虚拟麦克风不可用，请检查播放和录音端点";
                         if(data.StartsWith("HLERR "))return data=="HLERR write"?"PCM error · WAV write":"PCM error · format";
                         var parts=data.Split(' ');
                         if(parts.Length==12 && parts[0]=="HLPCM"){
@@ -43,8 +51,8 @@ sealed partial class Session {
                             if(v[0]>frames){
                                 if(firstSample==0)firstSample=now;
                                 frames=v[0];last=now;
-                                var route=mic.Route is "listen" or "cable"?$" · {mic.Buffer}+{Contract.OutputMs}ms target · output {v[8]}Hz/{v[9]}ch/{v[10]}f · fill {v[5]} skip {v[6]} drift {v[7]}":"";
-                                Detail=$"{mic.Source} · {mic.Route} · 48k S16LE ×2 · {frames/48000.0:F1}s · peak {v[1]/10.0:F1} RMS {v[2]/10.0:F1} dBFS · clips {v[3]} gaps {v[4]}{route}";
+                                var route=virtualMic||mic.Route=="listen"?$" · {mic.Buffer}+{Contract.OutputMs}ms target · output {v[8]}Hz/{v[9]}ch/{v[10]}f · fill {v[5]} skip {v[6]} drift {v[7]}":"";
+                                Detail=$"{mic.Source} · {active} · 48k S16LE ×2 · {frames/48000.0:F1}s · peak {v[1]/10.0:F1} RMS {v[2]/10.0:F1} dBFS · clips {v[3]} gaps {v[4]}{route}";
                                 State="Audio";
                             }
                         }
@@ -57,6 +65,7 @@ sealed partial class Session {
                 await p.WaitForExitAsync(token).WaitAsync(TimeSpan.FromSeconds(2),token);
                 access=await Access(serial);if(access!="device")return access;
                 if(mic.Route=="sample")return "PCM error · incomplete sample";
+                if(virtualMic && frames==0)return active+" · 音频输出启动失败";
                 return p.ExitCode switch{0 when frames>0=>"ended",1 or 0=>"startup error",2=>"disconnected",_=>"worker crash"};
             }finally{await Close(p,false);}
         }finally{

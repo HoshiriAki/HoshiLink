@@ -1,12 +1,21 @@
-# HoshiLink 0.2.2 · Windows 11 x64
+# HoshiLink 0.2.3 · Windows 11 x64
 
-先从旧版退出后台。将整个文件夹解压到可写的新目录，双击根目录的 HoshiLink.exe。普通采集不用管理员权限。默认只看电平，不会播放或保存录音。
+先在旧版点击「退出后台」。只关闭窗口会继续采集。新版使用独立的 v4 通信协议。完整解压到可写的新目录，普通权限运行 HoshiLink.exe。默认选择自动路由，只有点击启动麦克风后才采集。
 
-## 游戏语音，免 MIXLINE
+## 游戏语音
+
+1. 打开 HoshiLink，查看两组端点的检测结果。检测不启动录音。Steam 需启用播放侧「扬声器 (Steam Streaming Microphone)」和录音侧「麦克风 (Steam Streaming Microphone)」。不要选 Steam Streaming Speakers。驱动由 Steam 提供，本包不含 Valve 文件。若没有该设备，可按下面说明使用 VB-CABLE。
+2. 连接平板并授权 USB 调试。选择平板、优先原音、自动选择、33 ms，启动麦克风。观察实际路由和电平。若平板不支持原音请求，停止后改试普通麦克风。
+3. 状态显示 Steam 时，在 Windows 录音机和游戏中选择 Microphone (Steam Streaming Microphone)。显示 VB-CABLE 时选择 CABLE Output。请把电脑和游戏的播放输出保留为耳机或音箱。优先将两端均设为 48 kHz。未实测前先用录音机复听，再上游戏。
+4. 手动选择前先停止麦克风。自动模式在启动或重连时优先 Steam，若端点不完整、重名、打不开或无法恢复播放则尝试 VB-CABLE。两者都不可用时停止重试后报错。手动模式不会换驱动。虚拟路由不回退到扬声器。
+5. 若有两个驱动，可暂时禁用当前 Steam 端点，观察切换时摄像头是否继续出帧。后端变化后需在游戏中重新选择输入。重新启用 Steam 不会打断正常的 VB-CABLE，停止再启动可重新优选。实际录音质量和延迟请以录音端复听为准。尝试 24 ms 时检查声音是否断续。
+6. 试用标题栏的拖动、双击最大化、最小化、贴靠、深浅主题与跨屏缩放。关闭窗口会保留后台。
+
+## VB-CABLE 备选
 
 1. 若系统已有可用的 VB-CABLE，跳过安装。否则单独解压 Drivers 下的 VBCABLE_Driver_Pack46.zip，阅读原包 readme.txt，同意后右键以管理员身份运行 VBCABLE_Setup_x64.exe，按提示安装并重启。该第三方驱动会留在系统中。移除时使用原厂安装程序卸载并重启。删除便携版不会卸载驱动。
 2. 在 Windows 声音设置中确认日常默认播放设备仍是耳机或音箱。保留 CABLE Input 和 CABLE Output 的默认名称并启用两者，支持时都设为双声道 48 kHz。不要将系统或游戏播放输出设为 CABLE Input，否则其他人可能听到你的电脑声音。
-3. 连接平板并授权 USB 调试。选择平板、优先原音、虚拟麦克风、33 ms，点击启动麦克风。在 Windows 录音机里选择 CABLE Output (VB-Audio Virtual Cable) 录音复听，确认后在游戏里选择相同的输入。若只支持默认通信设备，手动在 Windows 选择该录音端点。启动前后检查游戏的播放设备。
+3. 连接平板并授权 USB 调试。选择平板、优先原音、仅 VB-CABLE、33 ms，点击启动麦克风。在 Windows 录音机里选择 CABLE Output (VB-Audio Virtual Cable) 录音复听，确认后在游戏里选择相同的输入。若只支持默认通信设备，手动在 Windows 选择该录音端点。启动前后检查游戏的播放设备。
 4. 本模式直接写入 CABLE Input，排除 16 声道端点。端点缺失、重名或改名时停止，绝不改投扬声器。若电平不动，先停麦再试普通麦克风。电平来自送入驱动前的 PCM，仍须用录音机确认下游。
 5. VB-CABLE 由 Vincent Burel 提供，是独立的捐赠软件，官网 www.vb-cable.com。可以不安装，继续使用电平、WAV 或 Windows 播放模式。
 

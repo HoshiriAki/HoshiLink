@@ -39,7 +39,8 @@ sealed partial class PanelApp : Application, IXamlMetadataProvider {
     ComboBox orient=null!,mode=null!,source=null!,route=null!,buffer=null!;
     TextBlock status=null!,video=null!;
     TextBlock details=null!;
-    TextBlock message=null!;
+    TextBlock message=null!,availability=null!;
+    bool scanning;
     DispatcherTimer timer=null!;
     Device[] list=[];
     bool pending,closed;
@@ -60,16 +61,19 @@ sealed partial class PanelApp : Application, IXamlMetadataProvider {
         Trace("Window");
         window=new Window{Title="HoshiLink  ·  USB Audio & Camera"};
         if(Microsoft.UI.Composition.SystemBackdrops.MicaController.IsSupported())window.SystemBackdrop=new MicaBackdrop();
+        window.ExtendsContentIntoTitleBar=true;
+        var title=new TitleBar{Title="HoshiLink",Subtitle="USB Audio & Camera",
+            IconSource=new FontIconSource{Glyph="\uE720"}};
         Trace("Content");
         Trace(Desktop.Fit(window));
-        var page=new StackPanel{Spacing=10,Margin=new Thickness(32)};
+        var page=new StackPanel{Spacing=10,Margin=new Thickness(28,12,28,24)};
         void Label(string text,double size=14)=>page.Children.Add(new TextBlock{Text=text,FontSize=size,TextWrapping=TextWrapping.Wrap});
         Button Action(string text,string cmd){
             var b=new Button{Content=text,MinWidth=86};
             b.Click+=async(_,_)=>await Run(cmd);
             return b;
         }
-        Label("HoshiLink",34);
+        Label("设备与采集",26);
         Label("USB  /  麦克风     ·     48 kHz    PCM 16-bit    双通道");
         page.Children.Add(new Border{Padding=new Thickness(18),CornerRadius=new CornerRadius(10),
             Background=new SolidColorBrush(Windows.UI.Color.FromArgb(30,62,143,210)),
@@ -86,14 +90,17 @@ sealed partial class PanelApp : Application, IXamlMetadataProvider {
             "mic-unprocessed"=>"优先原音   ·   请求未处理",
             "mic"=>"普通麦克风","mic-voice-recognition"=>"语音识别","mic-voice-communication"=>"语音通话",_=>x}));
         route=Choose(Contract.Routes.Select(x=>x switch{
+            "auto"=>"自动选择   ·   Steam 优先，VB-CABLE 备选",
+            "steam"=>"仅 Steam Streaming Microphone",
             "meter"=>"仅看电平   ·   不播放，不录音",
             "cable"=>"虚拟麦克风   ·   VB-CABLE → CABLE Output",
             "listen"=>"输出到 Windows   ·   耳机 / MIXLINE，请勿外放",
             "sample"=>"保存 10 秒原音 WAV   ·   不播放，完成后自动停止",_=>x}));
         buffer=Choose(Contract.Buffers.Select(b=>$"播放缓冲目标   {b} ms   +   输出请求 {Contract.OutputMs} ms"+(b==24?"   ·   实验":"")));
-        buffer.IsEnabled=false;
-        var help=new StackPanel{Spacing=6,Visibility=Visibility.Collapsed};
-        help.Children.Add(new TextBlock{Text="首次使用请单独解压驱动包，运行 VBCABLE_Setup_x64.exe。重启后在游戏中选择 CABLE Output。",TextWrapping=TextWrapping.Wrap});
+        availability=new TextBlock{TextWrapping=TextWrapping.Wrap};
+        page.Children.Add(availability);
+        var help=new StackPanel{Spacing=6};
+        help.Children.Add(new TextBlock{Text="游戏输入选择 Steam Streaming Microphone。若切换到 VB-CABLE，请改选 CABLE Output。安装说明见 START-HERE.md。",TextWrapping=TextWrapping.Wrap});
         var driver=new Button{Content="打开驱动文件夹"};
         driver.Click+=(_,_)=>{
             var path=Path.GetFullPath(@"..\Drivers",AppContext.BaseDirectory);
@@ -101,11 +108,15 @@ sealed partial class PanelApp : Application, IXamlMetadataProvider {
             else message.Text="未找到 Drivers，请查看使用说明";
         };
         help.Children.Add(driver);page.Children.Add(help);
-        route.SelectionChanged+=(_,_ )=>{
+        void AdaptRoute(){
             var selected=route.SelectedIndex<0?"":Contract.Routes[route.SelectedIndex];
-            buffer.IsEnabled=selected is "listen" or "cable";
-            help.Visibility=selected=="cable"?Visibility.Visible:Visibility.Collapsed;
-        };
+            var paired=selected=="auto"||Contract.Backends.Contains(selected);
+            buffer.IsEnabled=paired||selected=="listen";
+            help.Visibility=availability.Visibility=paired?Visibility.Visible:Visibility.Collapsed;
+            driver.Visibility=selected=="steam"?Visibility.Collapsed:Visibility.Visible;
+        }
+        route.SelectionChanged+=(_,_)=>AdaptRoute();
+        AdaptRoute();
         var audioRow=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};
         audioRow.Children.Add(Action("启动麦克风","mic"));
         audioRow.Children.Add(Action("停止麦克风","stop mic"));
@@ -130,14 +141,40 @@ sealed partial class PanelApp : Application, IXamlMetadataProvider {
             var direction=e.NewSize.Width<410?Orientation.Vertical:Orientation.Horizontal;
             row.Orientation=audioRow.Orientation=direction;
         };
-        window.Content=new ScrollViewer{Content=page,HorizontalScrollMode=ScrollMode.Disabled};
+        var content=new ScrollViewer{Content=page,HorizontalScrollMode=ScrollMode.Disabled};
+        var shell=new Grid();
+        shell.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+        shell.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});
+        Grid.SetRow(content,1);
+        shell.Children.Add(title);shell.Children.Add(content);
+        window.Content=shell;
+        window.SetTitleBar(title);
+        title.Loaded+=(_,_)=>Trace($"WinUI TitleBar={window.ExtendsContentIntoTitleBar}");
         window.Closed+=(_,_)=>{closed=true;timer.Stop();};
         window.Activate();
         Trace("Activated");
         timer.Tick+=async(_,_)=>await Run("status");timer.Start();
         _=Run("devices");
     }
+    async Task Scan(){
+        if(scanning)return;
+        scanning=true;
+        availability.Text="正在检测虚拟麦克风…";
+        try{
+            var pairs=await Endpoint.Scan();
+            if(closed)return;
+            availability.Text=string.Join("     ",pairs.Select((x,i)=>{
+                var info=(x.Playback,x.Recording) switch {
+                    (true,true)=>$"已检测 · {x.RenderHz}/{x.CaptureHz} Hz",
+                    (true,false)=>"缺少唯一录音端",
+                    (false,true)=>"缺少唯一播放端",_=>"未检测到唯一设备对"};
+                return (x.Id=="steam"?"Steam":Contract.Labels[i])+"  "+info;
+            }));
+        }catch{if(!closed)availability.Text="无法检测音频端点，请检查 Windows 音频服务并刷新。";}
+        finally{scanning=false;}
+    }
     async Task Run(string cmd){
+        if(cmd is "devices" or "mic")_=Scan();
         if(closed || (pending && cmd=="status"))return;
         while(pending){await Task.Delay(40);if(closed)return;}
         pending=true;

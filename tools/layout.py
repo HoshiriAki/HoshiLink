@@ -21,5 +21,6 @@ def stage(src,d):
         shutil.copy2(f,d/dst/f.name)
     shutil.copy2(root/'packaging/START-HERE.md',d/'START-HERE.md')
     (d/'Docs/START-HERE.md').unlink()
+    shutil.copy2(root/'docs/AudioBackends.md',d/'Docs/AudioBackends.md')
     return deps
 if __name__=='__main__':stage(Path(sys.argv[1]),Path(sys.argv[2]))

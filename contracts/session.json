@@ -1,5 +1,5 @@
 {
-  "protocol": 3,
+  "protocol": 4,
   "commands": [
     "devices",
     "status",
@@ -36,7 +36,6 @@
   ],
   "routes": [
     "meter",
-    "cable",
     "listen",
     "sample"
   ],

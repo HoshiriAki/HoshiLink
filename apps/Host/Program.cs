@@ -1,6 +1,10 @@
 using System.IO.Pipes;
 using System.Text.Json;
 
+if(args is ["backends"]){
+    try{Console.WriteLine(JsonSerializer.Serialize(await Endpoint.Scan()));return 0;}
+    catch(Exception e){Console.Error.WriteLine(e.Message);return 2;}
+}
 if(args is ["analyze",var path])return Measure.Analyze(path);
 bool harness=!OperatingSystem.IsWindows() && args.SequenceEqual(new[]{"simulate"});
 if(!harness&&(args.Length!=1||args[0]!="serve")){

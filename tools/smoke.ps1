@@ -25,6 +25,8 @@ try {
         Get-Content activation.log
         if(!(Select-String -Path activation.log -SimpleMatch 'PMv2=True')){throw 'DPI awareness'}
         if(!(Test-Path en-US/Microsoft.ui.xaml.dll.mui)){throw 'Language not found'}
+        if(!(Select-String -Path activation.log -SimpleMatch 'WinUI TitleBar=True')){throw 'TitleBar not loaded'}
+        "PASS WinUI TitleBar"
         "PASS portable launcher, language, WinUI native window and PerMonitorV2"
         $null=$ui.CloseMainWindow()
         if(!$ui.WaitForExit(8000)){throw 'window close timeout'}

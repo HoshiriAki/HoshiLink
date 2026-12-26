@@ -1,0 +1,4 @@
+[
+  {"id":"steam", "label":"Steam Streaming Microphone", "render":"Steam Streaming Microphone", "capture":"Steam Streaming Microphone", "interfaceSuffix":true},
+  {"id":"cable", "label":"VB-CABLE", "render":"CABLE Input (VB-Audio Virtual Cable)", "capture":"CABLE Output (VB-Audio Virtual Cable)", "interfaceSuffix":false}
+]
