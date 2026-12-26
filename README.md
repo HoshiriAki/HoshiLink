@@ -1,2 +1,29 @@
 # HoshiLink
-A USB bridge for Android and Windows 11. Planned features include webcam, microphone, extended display, audio playback and touch input.
+
+Use an Android device as a webcam, microphone, extra display or speaker for Windows over one USB cable.
+
+HoshiLink 是一个个人开源项目，目标是让闲置的 Android 手机和平板承担电脑外设的工作。你可以只开麦克风进行语音通话，也可以把前置摄像头交给面捕软件，同时将平板屏幕用作第二块桌面。
+
+**当前阶段 · P01 完成，尚无可安装版本。** 本仓库提供源码复用审计、依赖快照和开发路线。摄像头原型曾在 Windows 上出帧，也出现过 Android 相机断开。新版恢复逻辑、实际延迟及多路并发仍待验证。
+
+[项目跟踪 #1](https://github.com/HoshiriAki/HoshiLink/issues/1) · [P02 任务 #2](https://github.com/HoshiriAki/HoshiLink/issues/2) · [开发路线](docs/ROADMAP.md) · [源码与许可审计](docs/P01.md)
+
+## 计划支持
+
+| 方向 | 功能 | 首个验收目标 |
+| --- | --- | --- |
+| Android → Windows | 麦克风 | 仅开启音频，测量 PCM 采集质量和语音延迟 |
+| Android → Windows | 摄像头 | 原生 Media Foundation 虚拟摄像头，验证面捕和断开恢复 |
+| Windows → Android | 扬声器 | 转发选定播放源，避免将麦克风回送给自己 |
+| Windows → Android | 扩展桌面 | Windows 识别独立显示器，支持跨屏拖动和拔线恢复 |
+| Android → Windows | 触摸与手写 | 先支持触摸，另行验证压感和倾斜 |
+
+首期面向 Windows 11 x64 和支持 USB 调试的 Android 设备。优先在本地运行，按需启用采集。WinUI 3 提供设置界面，后台进程管理设备和各路媒体。相机注册和扩展屏驱动可能需要管理员权限。
+
+## 参与开发
+
+从 [P02](https://github.com/HoshiriAki/HoshiLink/issues/2) 的 ADB 多会话测试开始。审计清单见 [p01.lock.json](docs/p01.lock.json)，有对应源码快照和实验包时可运行 [离线校验脚本](tools/check_p01.py)。公开反馈可附系统版本、设备型号、复现步骤和经过脱敏的错误码。请勿上传人脸视频、录音、设备序列号或完整系统日志。
+
+## 许可与致谢
+
+原创内容采用 [Apache License 2.0](LICENSE)。感谢 [scrcpy](https://github.com/Genymobile/scrcpy)、[TabletMonitor](https://github.com/hpixsel/TabletMonitor) 和 [AudioShare](https://github.com/ysbing/AudioShare)。第三方组件保留各自许可，当前未随仓库分发。
