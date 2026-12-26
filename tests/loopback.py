@@ -31,13 +31,12 @@ with tempfile.TemporaryDirectory() as temp,socket.socket() as sock:
     finally:
         if proc.poll() is None:proc.kill();proc.wait()
 
-    # A dummy SDL driver has no matching endpoints. The production client must not
-    # substitute its default output even if a playback device exists.
-    probe=subprocess.check_output([dist/'scrcpy-mf.exe','--hl-audio-probe'],env=dict(env,SDL_AUDIO_DRIVER='dummy'))
+    # Hosted Windows runner has no Steam or VB endpoints. Never feed a real device in CI.
+    probe=subprocess.check_output([dist/'scrcpy-mf.exe','--hl-audio-probe'],env=dict(env))
     for key in (b'steam',b'cable'):assert b'HLPAIR '+key+b' 0 0 ' in probe,probe
     print('PASS standalone endpoint probe without device or Host')
     for route in ['auto','steam','cable']:
-        env.update(HOSHI_MIC=route,SDL_AUDIO_DRIVER='dummy')
+        env.update(HOSHI_MIC=route)
         proc=subprocess.Popen(proc.args,cwd=tmp,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE)
         try:
             conn,_=sock.accept()
@@ -49,3 +48,22 @@ with tempfile.TemporaryDirectory() as temp,socket.socket() as sock:
             print('PASS missing endpoint, no speaker fallback',route)
         finally:
             if proc.poll() is None:proc.kill();proc.wait()
+
+    import math
+    env['HOSHI_MIC']='auto'
+    env['PATH']=str(dist)+os.pathsep+os.environ['PATH']
+    proc=subprocess.Popen([root/'work/quality-wire.exe',*proc.args[1:]],cwd=tmp,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE)
+    try:
+        conn,_=sock.accept()
+        with conn:
+            conn.sendall(b'\0'+b'Tablet'.ljust(64,b'\0')+b'\0raw')
+            for i in range(410):
+                samples=[round(4096*math.sin(2*math.pi*997*k/48000)) if 24000<=k<120000 else 0 for k in range(i*480,(i+1)*480)]
+                chunk=struct.pack('<960h',*(v for x in samples for v in (x,x)))
+                conn.sendall(struct.pack('>QI',i*10000,len(chunk))+chunk)
+            time.sleep(.6)
+        out,_=proc.communicate(timeout=12)
+        assert b'HLQUALITY PASS' in out,out[-800:]
+        print('PASS 997 Hz through RAW socket, production decoder, event FIFO and test sink')
+    finally:
+        if proc.poll() is None:proc.kill();proc.wait()

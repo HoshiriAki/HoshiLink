@@ -28,14 +28,14 @@ for dest,src,flags in spec['targets']:
     extra=['-std=c++17','-nostdlib++','-fno-exceptions','-fno-rtti'] if src.endswith('cpp') else inc+[win/'SDL3.dll']
     run(*zig,*extra,'-s',src,'-o',out/dest,*flags.split())
 app=P('scrcpy-5.2/app')
-sources=[app/x for x in re.findall("'(src/[^']*\\.c)'",app.joinpath('meson.build').read_text().split('windows.compile_resources',1)[0])]+[P('sink.c')]
+sources=[app/x for x in re.findall("'(src/[^']*\\.c)'",app.joinpath('meson.build').read_text().split('windows.compile_resources',1)[0])]+[P('sink.c'),P('wasapi.c')]
 P('obj').mkdir(exist_ok=True)
 def build(f):
     o=P('obj')/(f.as_posix().replace('/','_')+'.o')
     run(*zig,'-DNDEBUG','-D_GNU_SOURCE',*inc,'-c',f,'-o',o)
     return o
 with concurrent.futures.ThreadPoolExecutor(3) as pool:objects=list(pool.map(build,sources))
-run(*zig,'-s',*objects,*libs,'-lws2_32','-lshell32','-lole32','-lmfplat','-o',out/'scrcpy-mf.exe')
+run(*zig,'-s',*objects,*libs,'-lws2_32','-lshell32','-lole32','-lmfplat','-lavrt','-luuid','-o',out/'scrcpy-mf.exe')
 run(sys.executable,'test.py')
 print('PASS native targets',len(objects),'objects')
 run(*zig,'-I.','-std=c++17','-nostdlib++','-fno-exceptions','-fno-rtti','-s',
@@ -43,3 +43,8 @@ run(*zig,'-I.','-std=c++17','-nostdlib++','-fno-exceptions','-fno-rtti','-s',
 run(*zig,'-s','launch.c','-Wl,--subsystem,windows','-luser32','-o',out/'Launch.exe')
 run(*zig,'-I.','-ISDL-release-3.4.22/include','../tests/cable.c','-o','selector.exe')
 run(str(P('selector.exe').resolve()))
+# Same production decoder objects. Replace only the final endpoint for synthetic CI audio.
+assert sources[-1]==P('wasapi.c')
+fake=P('obj/wire.o')
+run(*zig,*inc,'-c','../tests/wire.c','-o',fake)
+run(*zig,'-s',*objects[:-1],fake,*libs,'-lws2_32','-lshell32','-lole32','-lmfplat','-o',root/'work/quality-wire.exe')

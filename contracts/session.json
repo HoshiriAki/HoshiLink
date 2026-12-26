@@ -1,5 +1,5 @@
 {
-  "protocol": 4,
+  "protocol": 5,
   "commands": [
     "devices",
     "status",
@@ -54,5 +54,10 @@
     "180",
     "flip180"
   ],
-  "stableMs": 15000
+  "stableMs": 15000,
+  "pcmHz": 48000,
+  "fadeFrames": 96,
+  "queueMs": 160,
+  "highWaterMs": 65,
+  "checkHz": 997
 }

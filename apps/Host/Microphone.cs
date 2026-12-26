@@ -21,11 +21,12 @@ sealed partial class Session {
                 "--no-window","--no-video","--no-control","--require-audio","--audio-codec=raw",
                 "--audio-source="+mic.Source,"--audio-buffer="+mic.Buffer,"--audio-output-buffer="+Contract.OutputMs],
                 new(){["HOSHI_MIC"]=mic.Route,["HOSHI_SCID"]=id,["HOSHI_FORWARD"]=lease.Local[4..],
-                      ["HOSHI_WAV"]=file,["SDL_AUDIO_DRIVER"]="wasapi",["ADB"]=Path.Combine(Wire.Root,"adb.exe")});
+                      ["HOSHI_WAV"]=file,["ADB"]=Path.Combine(Wire.Root,"adb.exe")});
             try{
                 bool virtualMic=mic.Route=="auto"||Contract.Backends.Contains(mic.Route);
                 string active=mic.Route;
                 long last=Environment.TickCount64,check=last,frames=0;
+                string rejected="";
                 var line=p.StandardOutput.ReadLineAsync(token).AsTask();
                 while(true){
                     await Task.WhenAny(line,Task.Delay(Contract.PollMs,token));
@@ -40,10 +41,11 @@ sealed partial class Session {
                         if(data.StartsWith("HLBOUND ") && data.Split(' ') is [_,var idBound,var hz,var channels]){
                             var index=Array.IndexOf(Contract.Backends,idBound);
                             if(index<0 || (mic.Route!="auto" && idBound!=mic.Route))return "PCM error · backend";
-                            active=$"{mic.Route} → {Contract.Labels[index]} · capture {hz}Hz/{channels}ch";
+                            active=rejected+$"{mic.Route} → {Contract.Labels[index]} · capture {hz}Hz/{channels}ch";
                             continue;
                         }
-                        if(data.StartsWith("HLERR endpoint"))return active+" · 虚拟麦克风不可用，请检查播放和录音端点";
+                        if(data.StartsWith("HLREJECT ")){rejected+=data[9..]+" ";continue;}
+                        if(data.StartsWith("HLERR endpoint"))return active+" · WASAPI 请检查两端 48k 双声道与位深 "+rejected+data[6..];
                         if(data.StartsWith("HLERR "))return data=="HLERR write"?"PCM error · WAV write":"PCM error · format";
                         var parts=data.Split(' ');
                         if(parts.Length==12 && parts[0]=="HLPCM"){
@@ -51,7 +53,7 @@ sealed partial class Session {
                             if(v[0]>frames){
                                 if(firstSample==0)firstSample=now;
                                 frames=v[0];last=now;
-                                var route=virtualMic||mic.Route=="listen"?$" · {mic.Buffer}+{Contract.OutputMs}ms target · output {v[8]}Hz/{v[9]}ch/{v[10]}f · fill {v[5]} skip {v[6]} drift {v[7]}":"";
+                                var route=virtualMic||mic.Route=="listen"?$" · {mic.Buffer}+{Contract.OutputMs}ms target · output {v[8]}Hz/{v[9]}ch/{v[10]}f · silence {v[5]} skip {v[6]} drift {v[7]}":"";
                                 Detail=$"{mic.Source} · {active} · 48k S16LE ×2 · {frames/48000.0:F1}s · peak {v[1]/10.0:F1} RMS {v[2]/10.0:F1} dBFS · clips {v[3]} gaps {v[4]}{route}";
                                 State="Audio";
                             }

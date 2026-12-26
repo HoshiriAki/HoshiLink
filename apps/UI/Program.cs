@@ -96,11 +96,11 @@ sealed partial class PanelApp : Application, IXamlMetadataProvider {
             "cable"=>"虚拟麦克风   ·   VB-CABLE → CABLE Output",
             "listen"=>"输出到 Windows   ·   耳机 / MIXLINE，请勿外放",
             "sample"=>"保存 10 秒原音 WAV   ·   不播放，完成后自动停止",_=>x}));
-        buffer=Choose(Contract.Buffers.Select(b=>$"播放缓冲目标   {b} ms   +   输出请求 {Contract.OutputMs} ms"+(b==24?"   ·   实验":"")));
+        buffer=Choose(Contract.Buffers.Select(b=>$"WASAPI 缓冲目标   {b} ms   +   周期请求 {Contract.OutputMs} ms"+(b==24?"   ·   实验":"")));
         availability=new TextBlock{TextWrapping=TextWrapping.Wrap};
         page.Children.Add(availability);
         var help=new StackPanel{Spacing=6};
-        help.Children.Add(new TextBlock{Text="游戏输入选择 Steam Streaming Microphone。若切换到 VB-CABLE，请改选 CABLE Output。安装说明见 START-HERE.md。",TextWrapping=TextWrapping.Wrap});
+        help.Children.Add(new TextBlock{Text="原生 WASAPI · 两端均需 48 kHz 双声道。先关麦，运行 Tools/05-AudioCheck.cmd 检测变调与断音。",TextWrapping=TextWrapping.Wrap});
         var driver=new Button{Content="打开驱动文件夹"};
         driver.Click+=(_,_)=>{
             var path=Path.GetFullPath(@"..\Drivers",AppContext.BaseDirectory);
@@ -165,9 +165,9 @@ sealed partial class PanelApp : Application, IXamlMetadataProvider {
             if(closed)return;
             availability.Text=string.Join("     ",pairs.Select((x,i)=>{
                 var info=(x.Playback,x.Recording) switch {
-                    (true,true)=>$"已检测 · {x.RenderHz}/{x.CaptureHz} Hz",
-                    (true,false)=>"缺少唯一录音端",
-                    (false,true)=>"缺少唯一播放端",_=>"未检测到唯一设备对"};
+                    (true,true)=>$"播放 {x.RenderHz} Hz × {x.RenderChannels} · {x.RenderBits} bit，录音 {x.CaptureHz} Hz × {x.CaptureChannels} · {x.CaptureBits} bit",
+                    (true,false)=>"录音端缺失或重名",
+                    (false,true)=>"播放端缺失或重名",_=>"未检测到唯一设备对"};
                 return (x.Id=="steam"?"Steam":Contract.Labels[i])+"  "+info;
             }));
         }catch{if(!closed)availability.Text="无法检测音频端点，请检查 Windows 音频服务并刷新。";}

@@ -30,7 +30,6 @@ elif name=='scrcpy-mf.exe':
     if "HOSHI_MIC" in os.environ:
         assert {"--no-video","--no-window","--no-control","--require-audio","--audio-codec=raw","--audio-output-buffer=5"}<=set(args)
         assert not any("camera" in x for x in args)
-        assert os.environ["SDL_AUDIO_DRIVER"]=="wasapi"
         opts=dict(x[2:].split("=",1) for x in args if "=" in x)
         route=os.environ['HOSHI_MIC']
         P("request").write_text("mic "+opts["audio-source"]+" "+opts["audio-buffer"]+" "+route)

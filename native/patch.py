@@ -80,91 +80,45 @@ edit('scrcpy.c','    ret = event_loop(s, options->window);','''    if (options->
 # P03a audio-only worker uses the same ADB lease and EOF supervision.
 edit('scrcpy.c','if (options->virtual_camera && key)', 'if (key && (options->virtual_camera || SDL_getenv("HOSHI_MIC")))')
 edit('scrcpy.c','if (options->virtual_camera && SDL_getenv("HOSHI_MAP"))', 'if ((options->virtual_camera && SDL_getenv("HOSHI_MAP")) || SDL_getenv("HOSHI_MIC"))')
-edit('scrcpy.c','if (!SDL_Init(SDL_INIT_AUDIO))', 'if ((!SDL_getenv("HOSHI_MIC") || (strcmp(SDL_getenv("HOSHI_MIC"), "meter") && strcmp(SDL_getenv("HOSHI_MIC"), "sample"))) && !SDL_Init(SDL_INIT_AUDIO))')
-edit('audio_regulator.h','#define SC_AUDIO_REGULATOR_H','''#define SC_AUDIO_REGULATOR_H
-// Modified by HoshiLink for receiver-side diagnostics.''')
-edit('audio_regulator.h','    uint32_t underflow_report;', '''    uint32_t underflow_report;
-    uint64_t hl_silence, hl_skipped;''')
-edit('audio_regulator.c','#include "audio_regulator.h"','// Modified by HoshiLink to count inserted and skipped stereo frames.\n#include "audio_regulator.h"')
-edit('audio_regulator.c','    atomic_store_explicit(&ar->received, true,','''    ar->hl_silence += underflow;
-    ar->hl_skipped += skipped_samples;
-    atomic_store_explicit(&ar->received, true,''')
-edit('audio_regulator.c','    atomic_init(&ar->underflow, 0);', '''    ar->hl_silence = ar->hl_skipped = 0;
-    atomic_init(&ar->underflow, 0);''')
-edit('audio_player.c','#include "audio_player.h"','''// Modified by HoshiLink for pre-regulator PCM inspection and optional routing.
+# HoshiLink PCM paths never start SDL audio or the upstream drift regulator.
+edit('scrcpy.c','if (!SDL_Init(SDL_INIT_AUDIO))','if (!SDL_getenv("HOSHI_MIC") && !SDL_Init(SDL_INIT_AUDIO))')
+edit('main.c','#include "common.h"','#include "common.h"\n#include "output.h"')
+edit('main.c','    printf("scrcpy " SCRCPY_VERSION','''    if (argc==2 && !strcmp(argv[1],"--hl-audio-probe")) return hl_probe();
+    if (argc==3 && !strcmp(argv[1],"--hl-audio-check")) return hl_check(argv[2]);
+    printf("scrcpy " SCRCPY_VERSION''')
+edit('audio_player.c','#include "audio_player.h"','''// HoshiLink: preserve decoded RAW before optional native output.
 #include "audio_player.h"
 #include "mic.h"
-static int hl_active, hl_render, hl_take, hl_finished;''')
-edit('audio_player.c','    bool ok = sc_audio_regulator_push(&ap->audioreg, frame);','''    if (hl_active) {
-        if (frame->format != AV_SAMPLE_FMT_S16 || frame->sample_rate != 48000 ||
-            frame->ch_layout.nb_channels != 2 || frame->nb_samples <= 0) {
-            puts("HLERR format"); return SC_SINK_KO;
-        }
-        hl_feed(&hl,(const int16_t*)frame->data[0],frame->nb_samples,frame->pts,hl_take);
-        if (!hl_render) {
-            hl_report(0);
-            if (hl_take && hl_saved==HL_LIMIT && !hl_finished) {
-                hl_finished=1;
-                puts(hl_save()?"HLSAVED":"HLERR write");
-                fflush(stdout);
-            }
-            return SC_SINK_OK;
-        }
-    }
-    bool ok = sc_audio_regulator_push(&ap->audioreg, frame);
-    if (hl_active) {
-        hl.silence=ap->audioreg.hl_silence;
-        hl.skipped=ap->audioreg.hl_skipped;
-        hl_report(ap->audioreg.compensation_active);
-    }''')
+#include "output.h"
+static int hl_active,hl_render,hl_take,hl_finished;''')
 edit('audio_player.c','    (void) session;','''    (void) session;
     const char *mode=SDL_getenv("HOSHI_MIC");
     hl_active=mode!=NULL;
-    hl_render=!mode || (strcmp(mode,"meter") && strcmp(mode,"sample"));
-    hl_take=mode && !strcmp(mode,"sample");
-    if(!hl_render)return true;''')
-edit('audio_player.c','    ap->device = SDL_GetAudioStreamDevice(ap->stream);','''    ap->device = SDL_GetAudioStreamDevice(ap->stream);
-    SDL_AudioSpec actual;
-    if (hl_active && SDL_GetAudioDeviceFormat(ap->device,&actual,&hl_period)) {
-        hl_hz=actual.freq;
-        hl_channels=actual.channels;
+    if(hl_active){
+        hl_take=!strcmp(mode,"sample");
+        hl_render=!hl_take && strcmp(mode,"meter");
+        if(!hl_render)return true;
+        hl_hz=48000;hl_channels=2;
+        unsigned ms=(unsigned)(DOWNCAST(sink)->target_buffering_delay*1000/SC_TICK_FREQ);
+        return hl_start(mode,ms)!=0;
     }''')
-edit('audio_player.c','    assert(ap->stream);','    if(!hl_render)return;\n    assert(ap->stream);')
-# Reuse the normal SDL regulator and callback for every playback backend.
-edit('main.c','#include "common.h"','#include "common.h"\n#include "cable.h"')
-edit('main.c','    printf("scrcpy " SCRCPY_VERSION','''    if (argc == 2 && !strcmp(argv[1], "--hl-audio-probe")) {
-        if (!SDL_Init(SDL_INIT_AUDIO)) return 1;
-        hl_probe();
-        SDL_Quit();
-        return 0;
-    }
-    printf("scrcpy " SCRCPY_VERSION''')
-edit('audio_player.c','#define SC_SDL_SAMPLE_FMT SDL_AUDIO_F32LE','''#define SC_SDL_SAMPLE_FMT SDL_AUDIO_F32LE
-static void SDLCALL sc_audio_player_stream_callback(void *, SDL_AudioStream *, int, int);
-#include "output.h"''')
-edit('audio_player.c','            LOGW("Audio stream error:', '''            atomic_store(&hl_write_failed,true);
-            LOGW("Audio stream error:''')
-edit('audio_player.c','    size_t len = additional_amount;', '''    atomic_fetch_add(&hl_pulls,1);
-    size_t len = additional_amount;''')
-edit('audio_player.c','        hl_feed(&hl,','''        if (!hl_healthy()) {
-            hl_failed("lost"); return SC_SINK_KO;
+edit('audio_player.c','    bool ok = sc_audio_regulator_push(&ap->audioreg, frame);','''    if (hl_active) {
+        if(frame->format!=AV_SAMPLE_FMT_S16 || frame->sample_rate!=48000 ||
+           frame->ch_layout.nb_channels!=2 || frame->nb_samples<=0){
+            puts("HLERR format");return SC_SINK_KO;
         }
-        hl_feed(&hl,''')
-edit('audio_player.c','    ap->stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,','''    struct hl_open_ctx ctx_out={ap,&spec};
-    if (mode && strcmp(mode,"listen")) {
-        hl_bound=hl_select(mode,hl_try_output,&ctx_out);
-        if (!hl_bound.backend) {
-            hl_failed("unavailable");
-            free(ap->aout_buffer);
-            sc_audio_regulator_destroy(&ap->audioreg);
-            return false;
+        const int16_t *pcm=(const int16_t*)frame->data[0];
+        hl_feed(&hl,pcm,frame->nb_samples,frame->pts,hl_take);
+        int adjustment=0;
+        if(hl_render && !hl_submit(pcm,frame->nb_samples,&hl.silence,&hl.skipped,&hl_period,&adjustment))
+            return SC_SINK_KO;
+        hl_report(adjustment);
+        if(hl_take && hl_saved==HL_LIMIT && !hl_finished){
+            hl_finished=1;
+            puts(hl_save()?"HLSAVED":"HLERR write");
+            fflush(stdout);
         }
-        SDL_AudioSpec actual={0},capture={0};
-        SDL_GetAudioDeviceFormat(ap->device,&actual,&hl_period);
-        SDL_GetAudioDeviceFormat(hl_bound.recording,&capture,NULL);
-        hl_hz=actual.freq; hl_channels=actual.channels;
-        printf("HLBOUND %s %d %d\\n",hl_bound.backend->id,capture.freq,capture.channels);
-        fflush(stdout);
-        return true;
+        return SC_SINK_OK;
     }
-    ap->stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,''')
+    bool ok = sc_audio_regulator_push(&ap->audioreg, frame);''')
+edit('audio_player.c','    assert(ap->stream);','    if(hl_active){if(hl_render)hl_stop();return;}\n    assert(ap->stream);')

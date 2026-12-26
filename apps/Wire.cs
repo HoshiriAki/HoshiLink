@@ -39,12 +39,11 @@ static class Wire {
     }
 }
 
-record Endpoint(string Id,bool Playback,bool Recording,int RenderHz,int RenderChannels,int CaptureHz,int CaptureChannels){
+record Endpoint(string Id,bool Playback,bool Recording,int RenderHz,int RenderChannels,int CaptureHz,int CaptureChannels,int RenderBits,int CaptureBits){
     public static async Task<Endpoint[]> Scan(){
         var info=new ProcessStartInfo(Path.Combine(Wire.Root,"scrcpy-mf.exe"),"--hl-audio-probe"){
             WorkingDirectory=Wire.Root,UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true
         };
-        info.Environment["SDL_AUDIO_DRIVER"]="wasapi";
         using var p=Process.Start(info)!;
         var output=p.StandardOutput.ReadToEndAsync();
         try{await p.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));}
@@ -52,8 +51,8 @@ record Endpoint(string Id,bool Playback,bool Recording,int RenderHz,int RenderCh
         if(p.ExitCode!=0)throw new IOException("WASAPI probe");
         var found=new List<Endpoint>();
         foreach(var line in (await output).Split('\n')){
-            if(line.Trim().Split(' ') is ["HLPAIR",var id,var play,var rec,var hz,var ch,var rhz,var rch])
-                found.Add(new(id,play=="1",rec=="1",int.Parse(hz),int.Parse(ch),int.Parse(rhz),int.Parse(rch)));
+            if(line.Trim().Split(' ') is ["HLPAIR",var id,var play,var rec,var hz,var ch,var rhz,var rch,var bits,var rbits])
+                found.Add(new(id,play=="1",rec=="1",int.Parse(hz),int.Parse(ch),int.Parse(rhz),int.Parse(rch),int.Parse(bits),int.Parse(rbits)));
         }
         if(!found.Select(x=>x.Id).SequenceEqual(Contract.Backends))throw new IOException("Backend contract");
         return found.ToArray();

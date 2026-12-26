@@ -1,0 +1,336 @@
+// SPDX-License-Identifier: Apache-2.0
+// One worker owns COM, endpoint references, audio clients and event handles.
+#define COBJMACROS
+#define WIN32_LEAN_AND_MEAN
+#define INITGUID
+#include <windows.h>
+#include <mmdeviceapi.h>
+#include <audioclient.h>
+#include <functiondiscoverykeys_devpkey.h>
+#include <avrt.h>
+#include "output.h"
+#include "cable.h"
+#include "queue.h"
+#include "quality.h"
+
+#define DROP(T,x) do{if(x){T##_Release(x);(x)=NULL;}}while(0)
+#define MAX_ENDPOINTS 128
+static const GUID float_guid={3,0,0x10,{0x80,0,0,0xaa,0,0x38,0x9b,0x71}};
+struct endpoints {
+    unsigned n;
+    struct hl_item items[MAX_ENDPOINTS];
+    IMMDevice *devices[MAX_ENDPOINTS+1];
+    char names[MAX_ENDPOINTS][512];
+};
+struct engine {
+    const char *mode;
+    unsigned ms;
+    HANDLE ready,stop,thread;
+    LONG dead;
+    CRITICAL_SECTION lock;
+    struct fifo queue;
+    unsigned period;
+    int check;
+};
+static struct engine worker;
+struct stream {
+    struct engine *e;
+    struct endpoints *list;
+    IMMDevice *sink,*source;
+    IAudioClient *out,*in;
+    IAudioRenderClient *render;
+    IAudioCaptureClient *capture;
+    HANDLE event;
+    UINT32 capacity;
+    HRESULT error;
+};
+static void release_list(struct endpoints *l){
+    for(unsigned i=1;i<=l->n;i++)DROP(IMMDevice,l->devices[i]);
+    l->n=0;
+}
+static int enumerate(IMMDeviceEnumerator *enumerator,struct endpoints *l){
+    for(int in=0;in<=1;in++){
+        IMMDeviceCollection *all=NULL;
+        UINT count=0;
+        if(FAILED(IMMDeviceEnumerator_EnumAudioEndpoints(enumerator,in?eCapture:eRender,DEVICE_STATE_ACTIVE,&all)))return 0;
+        if(FAILED(IMMDeviceCollection_GetCount(all,&count))||count>MAX_ENDPOINTS-l->n){
+            DROP(IMMDeviceCollection,all);return 0;
+        }
+        for(UINT i=0;i<count;i++){
+            IMMDevice *dev=NULL;IPropertyStore *props=NULL;PROPVARIANT v={0};
+            unsigned j=l->n;
+            if(SUCCEEDED(IMMDeviceCollection_Item(all,i,&dev)) &&
+               SUCCEEDED(IMMDevice_OpenPropertyStore(dev,STGM_READ,&props)) &&
+               SUCCEEDED(IPropertyStore_GetValue(props,&PKEY_Device_FriendlyName,&v)) &&
+               v.vt==VT_LPWSTR && WideCharToMultiByte(CP_UTF8,0,v.pwszVal,-1,l->names[j],512,NULL,NULL)){
+                l->items[j]=(struct hl_item){j+1,in,l->names[j]};
+                l->devices[++l->n]=dev;dev=NULL;
+            }
+            PropVariantClear(&v);DROP(IPropertyStore,props);DROP(IMMDevice,dev);
+        }
+        DROP(IMMDeviceCollection,all);
+    }
+    return 1;
+}
+struct format {unsigned hz,ch,bits;int fp;};
+static struct format decode(const WAVEFORMATEX *w){
+    if(!w)return (struct format){0};
+    int fp=w->wFormatTag==WAVE_FORMAT_IEEE_FLOAT;
+    if(w->wFormatTag==WAVE_FORMAT_EXTENSIBLE && w->cbSize>=22)
+        fp=IsEqualGUID(&((const WAVEFORMATEXTENSIBLE *)w)->SubFormat,&float_guid);
+    return (struct format){w->nSamplesPerSec,w->nChannels,w->wBitsPerSample,fp};
+}
+static struct format device_format(IMMDevice *d){
+    struct format f={0};IPropertyStore *s=NULL;PROPVARIANT v={0};
+    if(d && SUCCEEDED(IMMDevice_OpenPropertyStore(d,STGM_READ,&s)) &&
+        SUCCEEDED(IPropertyStore_GetValue(s,&PKEY_AudioEngine_DeviceFormat,&v)) &&
+        v.vt==VT_BLOB && v.blob.cbSize>=sizeof(WAVEFORMATEX)){
+        WAVEFORMATEX *w=(void*)v.blob.pBlobData;
+        if(sizeof(*w)+w->cbSize<=v.blob.cbSize)f=decode(w);
+    }
+    PropVariantClear(&v);DROP(IPropertyStore,s);return f;
+}
+static HRESULT activate(IMMDevice *d,IAudioClient **a){
+    return IMMDevice_Activate(d,&IID_IAudioClient,CLSCTX_ALL,NULL,(void**)a);
+}
+static struct format mix(IMMDevice *d){
+    IAudioClient *a=NULL;WAVEFORMATEX *w=NULL;
+    if(d && SUCCEEDED(activate(d,&a)))IAudioClient_GetMixFormat(a,&w);
+    struct format f=decode(w);
+    CoTaskMemFree(w);DROP(IAudioClient,a);return f;
+}
+static int compatible(struct format f){
+    return f.hz==HL_PCMHZ && f.ch==2 && f.bits==32 && f.fp;
+}
+static int configured(struct format a,struct format b){
+    return (!a.hz||(a.hz==HL_PCMHZ&&a.ch==2)) &&
+           (!b.hz||(b.hz==HL_PCMHZ&&b.ch==2)) &&
+           (!a.bits||!b.bits||a.bits==b.bits);
+}
+static void close_stream(struct stream *s){
+    if(s->out)IAudioClient_Stop(s->out);
+    if(s->in)IAudioClient_Stop(s->in);
+    DROP(IAudioCaptureClient,s->capture);DROP(IAudioClient,s->in);
+    DROP(IAudioRenderClient,s->render);DROP(IAudioClient,s->out);
+    if(s->event)CloseHandle(s->event);
+    s->event=NULL;
+}
+static HRESULT init_render(struct stream *s){
+    WAVEFORMATEXTENSIBLE wave={0};
+    wave.Format=(WAVEFORMATEX){WAVE_FORMAT_EXTENSIBLE,2,HL_PCMHZ,HL_PCMHZ*8,8,32,22};
+    wave.Samples.wValidBitsPerSample=32;
+    wave.dwChannelMask=3;wave.SubFormat=float_guid;
+    WAVEFORMATEX *fmt=&wave.Format;
+    DWORD flags=AUDCLNT_STREAMFLAGS_EVENTCALLBACK|AUDCLNT_STREAMFLAGS_NOPERSIST;
+    HRESULT hr=activate(s->sink,&s->out);
+    if(FAILED(hr))return hr;
+    IAudioClient3 *client=NULL;
+    if(SUCCEEDED(IAudioClient_QueryInterface(s->out,&IID_IAudioClient3,(void**)&client))){
+        UINT32 def,unit,minp,maxp;
+        hr=IAudioClient3_GetSharedModeEnginePeriod(client,fmt,&def,&unit,&minp,&maxp);
+        if(SUCCEEDED(hr)&&unit){
+            UINT32 p=(HL_OUTPUTMS*HL_MS+unit-1)/unit*unit;
+            if(p<minp)p=minp;
+            if(p>maxp)p=maxp;
+            hr=IAudioClient3_InitializeSharedAudioStream(client,flags,p,fmt,NULL);
+            if(SUCCEEDED(hr)){s->e->period=p;DROP(IAudioClient3,client);return S_OK;}
+        }
+        DROP(IAudioClient3,client);DROP(IAudioClient,s->out);
+        hr=activate(s->sink,&s->out);if(FAILED(hr))return hr;
+    }
+    REFERENCE_TIME period=0;
+    IAudioClient_GetDevicePeriod(s->out,&period,NULL);
+    s->e->period=(unsigned)((period*HL_PCMHZ+5000000)/10000000);
+    // Only explicit headphone/listen mode may request Windows conversion.
+    if(!s->source)flags|=AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM|AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
+    return IAudioClient_Initialize(s->out,AUDCLNT_SHAREMODE_SHARED,flags,0,0,fmt,NULL);
+}
+#define TRY(expr) do { s->error=(expr); if(FAILED(s->error))goto failed; } while(0)
+static int open_stream(struct hl_pair p,void *ctx){
+    struct stream *s=ctx;
+    const char *id=p.backend?p.backend->id:"listen";
+    s->sink=s->list->devices[p.playback];s->source=s->list->devices[p.recording];
+    if(s->source){
+        struct format a=mix(s->sink),b=mix(s->source),c=device_format(s->sink),d=device_format(s->source);
+        if(!compatible(a)||!compatible(b)||!configured(c,d)){
+            printf("HLREJECT %s format %u/%u/%u %u/%u/%u mix=%u/%u,%u/%u\n",id,c.hz,c.ch,c.bits,d.hz,d.ch,d.bits,a.hz,a.ch,b.hz,b.ch);
+            return 0;
+        }
+    }
+    TRY(init_render(s));
+    s->event=CreateEventW(NULL,FALSE,FALSE,NULL);
+    if(!s->event){s->error=HRESULT_FROM_WIN32(GetLastError());goto failed;}
+    TRY(IAudioClient_SetEventHandle(s->out,s->event));
+    TRY(IAudioClient_GetBufferSize(s->out,&s->capacity));
+    if(!s->capacity||s->capacity>CAP/2){s->error=E_INVALIDARG;goto failed;}
+    TRY(IAudioClient_GetService(s->out,&IID_IAudioRenderClient,(void**)&s->render));
+    BYTE *data=NULL;
+    TRY(IAudioRenderClient_GetBuffer(s->render,s->capacity,&data));
+    TRY(IAudioRenderClient_ReleaseBuffer(s->render,s->capacity,AUDCLNT_BUFFERFLAGS_SILENT));
+    if(s->e->check){
+        WAVEFORMATEX *w=NULL;
+        TRY(activate(s->source,&s->in));
+        TRY(IAudioClient_GetMixFormat(s->in,&w));
+        HRESULT hr=compatible(decode(w))?IAudioClient_Initialize(s->in,AUDCLNT_SHAREMODE_SHARED,AUDCLNT_STREAMFLAGS_NOPERSIST,1000000,0,w,NULL):E_INVALIDARG;
+        CoTaskMemFree(w);TRY(hr);
+        TRY(IAudioClient_GetService(s->in,&IID_IAudioCaptureClient,(void**)&s->capture));
+        TRY(IAudioClient_Start(s->in));
+    }
+    TRY(IAudioClient_Start(s->out));
+    if(s->source)printf("HLBOUND %s 48000 2\n",id);
+    printf("HLCLOCK %s period=%u buffer=%u\n",id,s->e->period,s->capacity);
+    fflush(stdout);return 1;
+failed:
+    printf("HLREJECT %s 0x%08lx\n",id,(unsigned long)s->error);
+    close_stream(s);return 0;
+}
+static int active(IMMDevice *d){
+    DWORD v=0;return SUCCEEDED(IMMDevice_GetState(d,&v))&&v==DEVICE_STATE_ACTIVE;
+}
+static int pump(struct stream *s){
+    struct engine *e=s->e;
+    HANDLE events[]={e->stop,s->event};
+    ULONGLONG next=GetTickCount64()+500,start=GetTickCount64();
+    float *recorded=e->check?calloc(CHECK_LEN*2,sizeof(float)):NULL;
+    unsigned captured=0,generated=0,discontinuities=0;
+    if(e->check&&!recorded)return 0;
+    int ok=0;
+    for(;;){
+        DWORD event=WaitForMultipleObjects(2,events,FALSE,1500);
+        if(event==WAIT_OBJECT_0){ok=1;break;}
+        if(event!=WAIT_OBJECT_0+1){s->error=HRESULT_FROM_WIN32(ERROR_TIMEOUT);break;}
+        ULONGLONG now=GetTickCount64();
+        if(now>=next){
+            if(!active(s->sink)||(s->source&&!active(s->source))){s->error=AUDCLNT_E_DEVICE_INVALIDATED;break;}
+            next=now+500;
+        }
+        UINT32 padding=0;
+        TRY(IAudioClient_GetCurrentPadding(s->out,&padding));
+        if(padding<s->capacity){
+            UINT32 n=s->capacity-padding;BYTE *data=NULL;
+            TRY(IAudioRenderClient_GetBuffer(s->render,n,&data));
+            EnterCriticalSection(&e->lock);
+            if(e->check){
+                int16_t tone[960];
+                while(e->queue.size<(e->queue.target>n?e->queue.target:n)){
+                    reference(tone,generated,480);generated+=480;push(&e->queue,tone,480);
+                }
+            }
+            pull(&e->queue,(float*)data,n);
+            LeaveCriticalSection(&e->lock);
+            TRY(IAudioRenderClient_ReleaseBuffer(s->render,n,0));
+        }
+        if(!e->check)continue;
+        UINT32 avail=0;
+        TRY(IAudioCaptureClient_GetNextPacketSize(s->capture,&avail));
+        while(avail && captured<CHECK_LEN){
+            BYTE *data=NULL;UINT32 n=0;DWORD flags=0;
+            TRY(IAudioCaptureClient_GetBuffer(s->capture,&data,&n,&flags,NULL,NULL));
+            if(!n)break;
+            if(captured && (flags&AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY))discontinuities++;
+            unsigned take=n<CHECK_LEN-captured?n:CHECK_LEN-captured;
+            if(!(flags&AUDCLNT_BUFFERFLAGS_SILENT)){
+                float *samp=(float*)data;
+                for(unsigned i=0;i<take;i++){
+                    recorded[captured+i]=samp[2*i];recorded[CHECK_LEN+captured+i]=samp[2*i+1];
+                }
+            }
+            captured+=take;
+            TRY(IAudioCaptureClient_ReleaseBuffer(s->capture,n));
+            TRY(IAudioCaptureClient_GetNextPacketSize(s->capture,&avail));
+        }
+        if(captured==CHECK_LEN || now-start>6000){
+            printf("capture frames=%u discontinuities=%u\n",captured,discontinuities);
+            int left=assess(recorded,captured),right=assess(recorded+CHECK_LEN,captured);
+            ok=left && right && captured==CHECK_LEN && !discontinuities;
+            break;
+        }
+    }
+failed:
+    if(recorded){SecureZeroMemory(recorded,CHECK_LEN*2*sizeof(float));free(recorded);}
+    return ok;
+}
+static int execute(struct engine *e,int probe){
+    HRESULT hr=CoInitializeEx(NULL,COINIT_MULTITHREADED);
+    if(FAILED(hr))return 0;
+    IMMDeviceEnumerator *en=NULL;
+    struct endpoints *l=calloc(1,sizeof(*l));
+    struct stream s={.e=e,.list=l};
+    int ok=0;
+    if(!l || FAILED(CoCreateInstance(&CLSID_MMDeviceEnumerator,NULL,CLSCTX_ALL,&IID_IMMDeviceEnumerator,(void**)&en)))goto done;
+    if(!strcmp(e->mode,"listen")&&!e->check){
+        if(FAILED(IMMDeviceEnumerator_GetDefaultAudioEndpoint(en,eRender,eConsole,&l->devices[1])))goto done;
+        l->n=1;
+        if(!open_stream((struct hl_pair){NULL,1,0},&s))goto done;
+    }else{
+        if(!enumerate(en,l))goto done;
+        if(probe){
+            for(unsigned i=0;i<sizeof(hl_backends)/sizeof(*hl_backends);i++){
+                struct hl_pair p=hl_find(&hl_backends[i],l->items,l->n);
+                struct format a=device_format(l->devices[p.playback]),b=device_format(l->devices[p.recording]);
+                printf("HLPAIR %s %d %d %u %u %u %u %u %u\n",p.backend->id,!!p.playback,!!p.recording,
+                       a.hz,a.ch,b.hz,b.ch,a.bits,b.bits);
+            }
+            ok=1;goto done;
+        }
+        if(!hl_select(e->mode,l->items,l->n,open_stream,&s).backend)goto done;
+    }
+    DWORD task=0;HANDLE priority=AvSetMmThreadCharacteristicsW(L"Audio",&task);
+    SetEvent(e->ready);
+    ok=pump(&s);
+    if(priority)AvRevertMmThreadCharacteristics(priority);
+done:
+    if(!ok && !probe){
+        if(e->check && !FAILED(s.error))puts("FAIL verify the endpoint pair, 48 kHz stereo, levels and return metrics");
+        else printf("HLERR endpoint unavailable 0x%08lx\n",(unsigned long)s.error);
+    }
+    fflush(stdout);
+    close_stream(&s);
+    if(l){release_list(l);free(l);}
+    DROP(IMMDeviceEnumerator,en);CoUninitialize();return ok;
+}
+static DWORD WINAPI run_output(void *arg){
+    struct engine *e=arg;
+    int ok=execute(e,0);
+    InterlockedExchange(&e->dead,1);SetEvent(e->ready);
+    return !ok;
+}
+int hl_probe(void){struct engine e={.mode="auto"};return execute(&e,1)?0:1;}
+void hl_stop(void){
+    struct engine *e=&worker;
+    if(e->thread){SetEvent(e->stop);WaitForSingleObject(e->thread,INFINITE);CloseHandle(e->thread);}
+    if(e->ready)CloseHandle(e->ready);
+    if(e->stop)CloseHandle(e->stop);
+    DeleteCriticalSection(&e->lock);
+    SecureZeroMemory(e,sizeof(*e));
+}
+int hl_start(const char *mode,unsigned ms){
+    struct engine *e=&worker;
+    e->mode=mode;e->ms=ms;
+    InitializeCriticalSection(&e->lock);
+    init_fifo(&e->queue,ms);
+    e->stop=CreateEventW(NULL,TRUE,FALSE,NULL);e->ready=CreateEventW(NULL,TRUE,FALSE,NULL);
+    if(e->stop&&e->ready)e->thread=CreateThread(NULL,0,run_output,e,0,NULL);
+    if(!e->thread || WaitForSingleObject(e->ready,10000)!=WAIT_OBJECT_0 || InterlockedCompareExchange(&e->dead,0,0)){
+        hl_stop();return 0;
+    }
+    return 1;
+}
+int hl_submit(const int16_t *data,unsigned frames,uint64_t *silence,uint64_t *skipped,int *period,int *adjust){
+    struct engine *e=&worker;
+    if(InterlockedCompareExchange(&e->dead,0,0))return 0;
+    EnterCriticalSection(&e->lock);
+    push(&e->queue,data,frames);
+    *silence=e->queue.silence;*skipped=e->queue.skips;*adjust=e->queue.adjust;*period=e->period;
+    LeaveCriticalSection(&e->lock);return 1;
+}
+int hl_check(const char *mode){
+    if(strcmp(mode,"steam")&&strcmp(mode,"cable"))return 2;
+    struct engine e={.mode=mode,.check=1};
+    InitializeCriticalSection(&e.lock);init_fifo(&e.queue,33);
+    e.stop=CreateEventW(NULL,TRUE,FALSE,NULL);e.ready=CreateEventW(NULL,TRUE,FALSE,NULL);
+    int ok=e.stop&&e.ready&&execute(&e,0);
+    if(e.stop)CloseHandle(e.stop);
+    if(e.ready)CloseHandle(e.ready);
+    DeleteCriticalSection(&e.lock);return ok?0:1;
+}
