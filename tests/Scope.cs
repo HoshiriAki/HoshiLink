@@ -13,3 +13,11 @@ foreach (var device in new[]{"one","two"}){
     count++;
 }
 Console.WriteLine($"PASS {count} exact-match ownership checks");
+var a1=new Device("a","A","device");
+var b1=new Device("b","B","device");
+var locked=a1 with{State="unauthorized"};
+if(Selection.Pick([locked,b1],null,false)!=1||Selection.Pick([a1,b1],null,false)!=-1||
+   Selection.Pick([b1],"a",true)!=-1||Selection.Pick([b1,a1],"a",true)!=1||
+   Selection.Pick([b1],"a",false)!=0||Selection.Pick([locked],null,false)!=-1)
+    throw new Exception("device policy");
+Console.WriteLine("PASS USB selection, authorization, pinning and reorder");

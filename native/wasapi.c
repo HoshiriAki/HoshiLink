@@ -30,7 +30,8 @@ struct engine {
     CRITICAL_SECTION lock;
     struct fifo queue;
     unsigned period;
-    int check;
+    int check,warning;
+    unsigned seconds;
 };
 static struct engine worker;
 struct stream {
@@ -40,7 +41,7 @@ struct stream {
     IAudioClient *out,*in;
     IAudioRenderClient *render;
     IAudioCaptureClient *capture;
-    HANDLE event;
+    HANDLE event,input_event;
     UINT32 capacity;
     HRESULT error;
 };
@@ -112,6 +113,8 @@ static void close_stream(struct stream *s){
     if(s->in)IAudioClient_Stop(s->in);
     DROP(IAudioCaptureClient,s->capture);DROP(IAudioClient,s->in);
     DROP(IAudioRenderClient,s->render);DROP(IAudioClient,s->out);
+    if(s->input_event)CloseHandle(s->input_event);
+    s->input_event=NULL;
     if(s->event)CloseHandle(s->event);
     s->event=NULL;
 }
@@ -171,9 +174,13 @@ static int open_stream(struct hl_pair p,void *ctx){
         WAVEFORMATEX *w=NULL;
         TRY(activate(s->source,&s->in));
         TRY(IAudioClient_GetMixFormat(s->in,&w));
-        HRESULT hr=compatible(decode(w))?IAudioClient_Initialize(s->in,AUDCLNT_SHAREMODE_SHARED,AUDCLNT_STREAMFLAGS_NOPERSIST,1000000,0,w,NULL):E_INVALIDARG;
+        HRESULT hr=compatible(decode(w))?IAudioClient_Initialize(s->in,AUDCLNT_SHAREMODE_SHARED,AUDCLNT_STREAMFLAGS_NOPERSIST|(s->e->check==2?AUDCLNT_STREAMFLAGS_EVENTCALLBACK:0),1000000,0,w,NULL):E_INVALIDARG;
         CoTaskMemFree(w);TRY(hr);
-        TRY(IAudioClient_GetService(s->in,&IID_IAudioCaptureClient,(void**)&s->capture));
+        if(s->e->check==2){
+            s->input_event=CreateEventW(NULL,FALSE,FALSE,NULL);
+            if(!s->input_event){s->error=E_FAIL;goto failed;}
+            TRY(IAudioClient_SetEventHandle(s->in,s->input_event));
+        }else TRY(IAudioClient_GetService(s->in,&IID_IAudioCaptureClient,(void**)&s->capture));
         TRY(IAudioClient_Start(s->in));
     }
     TRY(IAudioClient_Start(s->out));
@@ -187,13 +194,12 @@ failed:
 static int active(IMMDevice *d){
     DWORD v=0;return SUCCEEDED(IMMDevice_GetState(d,&v))&&v==DEVICE_STATE_ACTIVE;
 }
-static int pump(struct stream *s){
+#include "return.h"
+static int pump(struct stream *s,struct reader *r,HANDLE reader_thread){
     struct engine *e=s->e;
     HANDLE events[]={e->stop,s->event};
     ULONGLONG next=GetTickCount64()+500,start=GetTickCount64();
-    float *recorded=e->check?calloc(CHECK_LEN*2,sizeof(float)):NULL;
-    unsigned captured=0,generated=0,discontinuities=0;
-    if(e->check&&!recorded)return 0;
+    unsigned generated=0;
     int ok=0;
     for(;;){
         DWORD event=WaitForMultipleObjects(2,events,FALSE,1500);
@@ -213,7 +219,10 @@ static int pump(struct stream *s){
             if(e->check){
                 int16_t tone[960];
                 while(e->queue.size<(e->queue.target>n?e->queue.target:n)){
-                    reference(tone,generated,480);generated+=480;push(&e->queue,tone,480);
+                    if(e->check==2 && generated>=3*HL_PCMHZ){
+                        for(unsigned k=0;k<480;k++)tone[2*k]=tone[2*k+1]=code_sample(generated-3*HL_PCMHZ+k);
+                    }else reference(tone,generated,480);
+                    generated+=480;push(&e->queue,tone,480);
                 }
             }
             pull(&e->queue,(float*)data,n);
@@ -221,34 +230,37 @@ static int pump(struct stream *s){
             TRY(IAudioRenderClient_ReleaseBuffer(s->render,n,0));
         }
         if(!e->check)continue;
-        UINT32 avail=0;
-        TRY(IAudioCaptureClient_GetNextPacketSize(s->capture,&avail));
-        while(avail && captured<CHECK_LEN){
-            BYTE *data=NULL;UINT32 n=0;DWORD flags=0;
-            TRY(IAudioCaptureClient_GetBuffer(s->capture,&data,&n,&flags,NULL,NULL));
-            if(!n)break;
-            if(captured && (flags&AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY))discontinuities++;
-            unsigned take=n<CHECK_LEN-captured?n:CHECK_LEN-captured;
-            if(!(flags&AUDCLNT_BUFFERFLAGS_SILENT)){
-                float *samp=(float*)data;
-                for(unsigned i=0;i<take;i++){
-                    recorded[captured+i]=samp[2*i];recorded[CHECK_LEN+captured+i]=samp[2*i+1];
-                }
-            }
-            captured+=take;
-            TRY(IAudioCaptureClient_ReleaseBuffer(s->capture,n));
-            TRY(IAudioCaptureClient_GetNextPacketSize(s->capture,&avail));
+        if(reader_thread){
+            if(WaitForSingleObject(reader_thread,0)==WAIT_OBJECT_0){ok=1;break;}
+        }else{
+            TRY(drain(r,s->capture));
+            if(r->total==r->len){ok=1;break;}
         }
-        if(captured==CHECK_LEN || now-start>6000){
-            printf("capture frames=%u discontinuities=%u\n",captured,discontinuities);
-            int left=assess(recorded,captured),right=assess(recorded+CHECK_LEN,captured);
-            ok=left && right && captured==CHECK_LEN && !discontinuities;
-            break;
-        }
+        if(now-start>e->seconds*1000+2000){s->error=HRESULT_FROM_WIN32(ERROR_TIMEOUT);break;}
     }
 failed:
-    if(recorded){SecureZeroMemory(recorded,CHECK_LEN*2*sizeof(float));free(recorded);}
     return ok;
+}
+static int check_return(struct stream *s){
+    struct reader r={.s=s,.len=s->e->seconds*HL_PCMHZ,.limit=s->e->seconds*2000};
+    QueryPerformanceFrequency(&r.frequency);
+    r.pcm=calloc(r.len*2,sizeof(float));r.packets=calloc(r.limit,sizeof(struct packet));
+    int ok=0;HANDLE thread=NULL;
+    if(!r.pcm||!r.packets){s->error=E_OUTOFMEMORY;goto done;}
+    if(s->e->check==2){
+        thread=CreateThread(NULL,0,receive,&r,0,NULL);
+        if(!thread){s->error=HRESULT_FROM_WIN32(GetLastError());goto done;}
+    }
+    ok=pump(s,&r,thread);
+    if(thread){
+        SetEvent(s->e->stop);WaitForSingleObject(thread,INFINITE);CloseHandle(thread);
+        if(FAILED(r.result)){s->error=r.result;ok=0;}
+    }
+    IAudioClient_Stop(s->out);IAudioClient_Stop(s->in);
+    if(!report_return(&r))ok=0;
+done:
+    if(r.pcm){SecureZeroMemory(r.pcm,r.len*2*sizeof(float));free(r.pcm);}
+    free(r.packets);return ok;
 }
 static int execute(struct engine *e,int probe){
     HRESULT hr=CoInitializeEx(NULL,COINIT_MULTITHREADED);
@@ -277,7 +289,7 @@ static int execute(struct engine *e,int probe){
     }
     DWORD task=0;HANDLE priority=AvSetMmThreadCharacteristicsW(L"Audio",&task);
     SetEvent(e->ready);
-    ok=pump(&s);
+    ok=e->check?check_return(&s):pump(&s,NULL,NULL);
     if(priority)AvRevertMmThreadCharacteristics(priority);
 done:
     if(!ok && !probe){
@@ -326,11 +338,15 @@ int hl_submit(const int16_t *data,unsigned frames,uint64_t *silence,uint64_t *sk
 }
 int hl_check(const char *mode){
     if(strcmp(mode,"steam")&&strcmp(mode,"cable"))return 2;
-    struct engine e={.mode=mode,.check=1};
+    const char *kind=getenv("HOSHILINK_CHECK");
+    int legacy=kind&&!strcmp(kind,"baseline");
+    unsigned sec=legacy?4:kind&&!strcmp(kind,"long")?HL_SOAKSECONDS:HL_CHECKSECONDS;
+    printf("RETURN %s seconds=%u jitter_us=%u\n",legacy?"render-paced":"capture-event",sec,HL_JITTERUS);
+    struct engine e={.mode=mode,.check=legacy?1:2,.seconds=sec};
     InitializeCriticalSection(&e.lock);init_fifo(&e.queue,33);
     e.stop=CreateEventW(NULL,TRUE,FALSE,NULL);e.ready=CreateEventW(NULL,TRUE,FALSE,NULL);
     int ok=e.stop&&e.ready&&execute(&e,0);
     if(e.stop)CloseHandle(e.stop);
     if(e.ready)CloseHandle(e.ready);
-    DeleteCriticalSection(&e.lock);return ok?0:1;
+    DeleteCriticalSection(&e.lock);return !ok?1:e.warning?3:0;
 }

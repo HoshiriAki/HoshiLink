@@ -21,6 +21,11 @@ internal static class Contract
     public const int QueueMs = 160;
     public const int HighWaterMs = 65;
     public const int CheckHz = 997;
+    public const int CheckSeconds = 6;
+    public const int SoakSeconds = 60;
+    public const int JitterUs = 2000;
+    public const int RefreshMs = 4000;
+    public const int StatusMs = 500;
     public static readonly string[] Backends = ["steam", "cable"];
     public static readonly string[] Labels = ["Steam Streaming Microphone", "VB-CABLE"];
 }

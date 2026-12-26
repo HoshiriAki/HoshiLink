@@ -5,7 +5,9 @@ sealed partial class Session {
     public volatile string State="Idle", Detail="Ready";
     public long Generation;
     public volatile int Attempt;
-    public ChannelState View()=>new(Busy && (State is "Failed" or "Idle")?"Closing":State,Generation,Detail,Attempt);
+    Settings? config;
+    volatile Levels? meter;
+    public ChannelState View()=>new(Busy && (State is "Failed" or "Idle")?"Closing":State,Generation,Detail,Attempt,config,State=="Audio"?meter:null);
     public async Task Shutdown(){await Stop();await Reconcile();}
     public Task Running=Task.CompletedTask;
     CancellationTokenSource? stop;
@@ -15,6 +17,8 @@ sealed partial class Session {
     public void Begin(string mode,string? serial,Mic? mic,string transform){
         if(Busy)throw new InvalidOperationException();
         orientation=transform;
+        config=new(serial==null?null:Devices.Alias(serial),mode,transform,mic?.Source,mic?.Route,mic?.Buffer??0);
+        meter=null;
         stop?.Dispose();stop=new();
         Generation++;Attempt=0;State="Starting";Detail=mic?.Source??(mode=="pattern"?"Pattern":"Camera "+mode);
         Running=Run(mode,serial,stop.Token,mic);

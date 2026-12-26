@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: Apache-2.0
+// Only the diagnostic process owns a return reader. All samples stay in memory.
+#include "timing.h"
+struct reader {
+    struct stream *s;
+    float *pcm;
+    struct packet *packets;
+    unsigned count,total,len,limit;
+    LARGE_INTEGER frequency;
+    HRESULT result;
+};
+static HRESULT drain(struct reader *r,IAudioCaptureClient *client){
+    while(r->total<r->len){
+        UINT32 n=0;DWORD f=0;BYTE *data=NULL;
+        UINT64 pos=0,qpc=0;
+        HRESULT hr=IAudioCaptureClient_GetBuffer(client,&data,&n,&f,&pos,&qpc);
+        if(hr==AUDCLNT_S_BUFFER_EMPTY)return S_OK;
+        if(FAILED(hr))return hr;
+        if(!n)return E_FAIL;
+        LARGE_INTEGER tick;QueryPerformanceCounter(&tick);
+        unsigned take=n<r->len-r->total?n:r->len-r->total;
+        if(r->count<r->limit){
+            r->packets[r->count++]=(struct packet){pos,qpc,(uint64_t)(tick.QuadPart*(1e7/r->frequency.QuadPart)),
+                r->total,n,!!(f&AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY),
+                !!(f&AUDCLNT_BUFFERFLAGS_TIMESTAMP_ERROR),!!(f&AUDCLNT_BUFFERFLAGS_SILENT)};
+        }
+        if(!(f&AUDCLNT_BUFFERFLAGS_SILENT)){
+            float *src=(float*)data;
+            for(unsigned i=0;i<take;i++){
+                r->pcm[r->total+i]=src[2*i];r->pcm[r->len+r->total+i]=src[2*i+1];
+            }
+        }
+        hr=IAudioCaptureClient_ReleaseBuffer(client,n);
+        if(FAILED(hr))return hr;
+        if(r->count>=r->limit)return HRESULT_FROM_WIN32(ERROR_BUFFER_OVERFLOW);
+        r->total+=take;
+    }
+    return S_OK;
+}
+static DWORD WINAPI receive(void *arg){
+    struct reader *r=arg;
+    HRESULT hr=CoInitializeEx(NULL,COINIT_MULTITHREADED);
+    if(FAILED(hr)){r->result=hr;return 1;}
+    HANDLE events[]={r->s->e->stop,r->s->input_event};
+    DWORD id=0;HANDLE priority=AvSetMmThreadCharacteristicsW(L"Audio",&id);
+    IAudioCaptureClient *client=NULL;
+    hr=IAudioClient_GetService(r->s->in,&IID_IAudioCaptureClient,(void**)&client);
+    while(SUCCEEDED(hr)&&r->total<r->len){
+        DWORD event=WaitForMultipleObjects(2,events,FALSE,1500);
+        if(event==WAIT_OBJECT_0)break;
+        hr=event==WAIT_OBJECT_0+1?drain(r,client):HRESULT_FROM_WIN32(ERROR_TIMEOUT);
+    }
+    DROP(IAudioCaptureClient,client);
+    if(priority)AvRevertMmThreadCharacteristics(priority);
+    CoUninitialize();r->result=hr;return FAILED(hr);
+}
+static int report_return(struct reader *r){
+    struct timeline t={0};
+    unsigned start=onset(r->pcm,r->total);
+    unsigned marker=r->s->e->check==1?r->len:start+HL_PCMHZ*5/2;
+    unsigned examples=0;
+    for(unsigned i=0;i<r->count;i++){
+        struct packet *p=&r->packets[i],*prev=i?p-1:NULL;
+        observe(&t,p,prev,start,marker);
+        if(i&&(p->flag||p->pos!=prev->pos+prev->n)&&examples<4){
+            printf("PACKET at=%u frames=%u flag=%u pos_delta=%.0f qpc_delta_us=%.1f silent=%u invalid=%u\n",
+                p->at,p->n,p->flag,(double)p->pos-prev->pos-prev->n,((double)p->qpc-prev->qpc)/10.,p->silent,p->bad);
+            examples++;
+        }
+    }
+    printf("CLOCK frames=%u packets=%u startup=%u flags=%u aligned=%u before=%u tone=%u after=%u code=%u silent=%u\n",
+        r->total,t.packets,t.startup,t.flags,t.aligned,t.before,t.tone,t.after,t.marker,t.silent);
+    printf("POSITION forward=%u backward=%u missing=%llu overlap=%llu invalid_ts=%u jitter=%u max_error_us=%.1f late_reads=%u max_read_interval_us=%.1f\n",
+        t.forward,t.back,(unsigned long long)t.missing,(unsigned long long)t.overlap,t.invalid,t.jitter,t.max_us,t.late,t.wake_us);
+    unsigned stop=marker>HL_PCMHZ/8?marker-HL_PCMHZ/8:0;
+    if(stop>r->total||r->s->e->check==1)stop=r->total;
+    int signal=r->total==r->len;
+    for(unsigned c=0;c<2;c++){
+        float *x=r->pcm+c*r->len;
+        signal&=assess(x,stop);
+        if(r->s->e->check!=1)signal&=verify_code(x,r->total,marker);
+    }
+    int ok=signal&&!t.forward&&!t.back;
+    int warn=t.flags||t.invalid||t.jitter||t.late;
+    printf("VERDICT %s waveform=%s position=%s timing=%s\n",!ok?"FAIL":warn?"WARN":"PASS",
+        signal?"PASS":"FAIL",t.forward||t.back?"MISMATCH":"CONTIGUOUS",warn?"REVIEW":"OK");
+    r->s->e->warning=warn;
+    return ok;
+}

@@ -59,5 +59,10 @@
   "fadeFrames": 96,
   "queueMs": 160,
   "highWaterMs": 65,
-  "checkHz": 997
+  "checkHz": 997,
+  "checkSeconds": 6,
+  "soakSeconds": 60,
+  "jitterUs": 2000,
+  "refreshMs": 4000,
+  "statusMs": 500
 }

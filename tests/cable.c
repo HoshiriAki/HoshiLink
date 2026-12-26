@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include "cable.h"
 #include "queue.h"
-#include "quality.h"
+#include "timing.h"
 static const char *names[]={NULL,"Speakers","CABLE In 16 Ch (VB-Audio Virtual Cable)",
     "CABLE Input (VB-Audio Virtual Cable)","Speakers (Steam Streaming Microphone)",
     "Steam Streaming Speakers","Microphone (Steam Streaming Microphone)",
@@ -37,7 +37,32 @@ static void quality(unsigned ms,unsigned period){
     }
     assert(!q.silence && !q.skips && assess(track,CHECK_LEN));
 }
+static void timing(void){
+    struct timeline t={0};
+    struct packet prev={0};
+    for(unsigned i=0;i<400;i++){
+        struct packet p={i*480,i*100000,i*100000,i*480,480,i<=109,0,0};
+        observe(&t,&p,i?&prev:NULL,24000,CHECK_LEN);
+        prev=p;
+    }
+    assert(t.startup==1&&t.flags==109&&t.aligned==109&&t.before==49&&t.tone==60&&!t.forward&&!t.back&&!t.jitter);
+    struct packet bad={192480,40100000,40100000,192000,480,1,0,0};
+    observe(&t,&bad,&prev,24000,CHECK_LEN);
+    assert(t.missing==480&&t.jitter==1&&t.late==1);
+    prev=bad;bad.bad=1;
+    observe(&t,&bad,&prev,24000,CHECK_LEN);
+    assert(t.overlap==480&&t.invalid==1);
+    for(unsigned i=0;i<CHECK_LEN-200;i++)track[200+i]=code_sample(i)/40000.f;
+    assert(verify_code(track,CHECK_LEN,203));
+    memmove(track+48000,track+48001,(CHECK_LEN-48001)*sizeof(float));
+    assert(!verify_code(track,CHECK_LEN,203));
+    memmove(track+48000,track+47999,(CHECK_LEN-48000)*sizeof(float));
+    memmove(track+48000,track+47999,(CHECK_LEN-48000)*sizeof(float));
+    assert(!verify_code(track,CHECK_LEN,203));
+    puts("PASS synthetic 109 aligned flags, position gap/overlap, timestamp, code insertion/deletion");
+}
 int main(void){
+    timing();
     for(mask=0;mask<512;mask+=2){
         int steam=(mask&16)&&!!(mask&64)!=!!(mask&256);
         int cable=(mask&8)&&(mask&128);

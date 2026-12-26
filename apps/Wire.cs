@@ -4,7 +4,17 @@ using System.Text.Json;
 using System.Security.Principal;
 
 record Device(string Id,string Model,string State);
-record ChannelState(string State,long Generation,string Detail,int Attempt);
+record Settings(string? DeviceId,string Mode,string Orientation,string? Source,string? Route,int Buffer);
+record Levels(string Route,double Peak,long Silent,long Skipped,long Gaps);
+record ChannelState(string State,long Generation,string Detail,int Attempt,Settings? Config=null,Levels? Meter=null);
+static class Selection {
+    public static int Pick(Device[] devices,string? prior,bool pinned){
+        var old=Array.FindIndex(devices,d=>d.Id==prior);
+        if(pinned || old>=0&&devices[old].State=="device")return old;
+        var ready=Array.FindIndex(devices,d=>d.State=="device");
+        return ready>=0 && devices.Count(d=>d.State=="device")==1?ready:old;
+    }
+}
 record Snapshot(string State,long Generation,string Detail,Device[] Devices,ChannelState? Camera=null,ChannelState? Mic=null);
 static class Wire {
     [System.Runtime.InteropServices.DllImport("kernel32.dll")]

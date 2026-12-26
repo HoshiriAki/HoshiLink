@@ -76,9 +76,12 @@ with scratch() as temp:
         print('PASS unplug, other device ignored, recovery, revoke',flush=True)
         start['mic']='mic mic-unprocessed 33 auto'
         x=both(start);assert 'Steam Streaming Microphone' in x['Mic']['Detail']
+        assert x['Mic']['Meter']['Route']=='steam' and x['Mic']['Config']['Route']=='auto'
+        assert x['Mic']['Config']['DeviceId']==x['Camera']['Config']['DeviceId']
         drop('no.steam');wait('Live','Retry')
         y=wait('Live','Audio');same(x,y,'Camera')
         assert 'VB-CABLE' in y['Mic']['Detail']
+        assert y['Mic']['Meter']['Route']=='cable' and y['Mic']['Meter']['Peak']==-6
         resume('no.steam');time.sleep(.6)
         assert 'VB-CABLE' in wait('Live','Audio')['Mic']['Detail']
         send('stop mic');wait('Live','Idle')

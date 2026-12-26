@@ -24,7 +24,7 @@ sealed partial class Session {
                       ["HOSHI_WAV"]=file,["ADB"]=Path.Combine(Wire.Root,"adb.exe")});
             try{
                 bool virtualMic=mic.Route=="auto"||Contract.Backends.Contains(mic.Route);
-                string active=mic.Route;
+                string active=mic.Route,bound=mic.Route;
                 long last=Environment.TickCount64,check=last,frames=0;
                 string rejected="";
                 var line=p.StandardOutput.ReadLineAsync(token).AsTask();
@@ -41,6 +41,7 @@ sealed partial class Session {
                         if(data.StartsWith("HLBOUND ") && data.Split(' ') is [_,var idBound,var hz,var channels]){
                             var index=Array.IndexOf(Contract.Backends,idBound);
                             if(index<0 || (mic.Route!="auto" && idBound!=mic.Route))return "PCM error · backend";
+                            bound=idBound;
                             active=rejected+$"{mic.Route} → {Contract.Labels[index]} · capture {hz}Hz/{channels}ch";
                             continue;
                         }
@@ -55,6 +56,7 @@ sealed partial class Session {
                                 frames=v[0];last=now;
                                 var route=virtualMic||mic.Route=="listen"?$" · {mic.Buffer}+{Contract.OutputMs}ms target · output {v[8]}Hz/{v[9]}ch/{v[10]}f · silence {v[5]} skip {v[6]} drift {v[7]}":"";
                                 Detail=$"{mic.Source} · {active} · 48k S16LE ×2 · {frames/48000.0:F1}s · peak {v[1]/10.0:F1} RMS {v[2]/10.0:F1} dBFS · clips {v[3]} gaps {v[4]}{route}";
+                                meter=new(bound,v[1]/10.0,v[5],v[6],v[4]);
                                 State="Audio";
                             }
                         }

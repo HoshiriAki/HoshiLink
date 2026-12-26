@@ -26,6 +26,12 @@ try {
         if(!(Select-String -Path activation.log -SimpleMatch 'PMv2=True')){throw 'DPI awareness'}
         if(!(Test-Path en-US/Microsoft.ui.xaml.dll.mui)){throw 'Language not found'}
         if(!(Select-String -Path activation.log -SimpleMatch 'WinUI TitleBar=True')){throw 'TitleBar not loaded'}
+        for($k=0;$k -lt 40;$k++){
+            if(Select-String -Path activation.log -SimpleMatch 'Dashboard synced'){break}
+            Start-Sleep -Milliseconds 250
+        }
+        if($k -eq 40){Get-Content activation.log;throw 'dashboard sync timeout'}
+        "PASS dashboard device refresh and Host state"
         "PASS WinUI TitleBar"
         "PASS portable launcher, language, WinUI native window and PerMonitorV2"
         $null=$ui.CloseMainWindow()
