@@ -3,7 +3,14 @@ import sys,shutil,tempfile,os,subprocess,json,time
 from pathlib import Path as P
 win=os.name=='nt'
 root=P(__file__).resolve().parents[1]
-with tempfile.TemporaryDirectory() as temp:
+from contextlib import contextmanager
+@contextmanager
+def scratch():
+    here=P.cwd()
+    with tempfile.TemporaryDirectory() as temp:
+        try:yield temp
+        finally:os.chdir(here)
+with scratch() as temp:
     folder=P(temp)
     for f in P(sys.argv[1]).resolve().glob('*' if win else 'LinkHost*'):
         if f.is_file():shutil.copy(f,folder)

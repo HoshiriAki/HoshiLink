@@ -43,6 +43,9 @@ jobs:
       - name: Native scrcpy, MF and NV12
         timeout-minutes: 9
         run: python tools/windows.py
+      - name: Native RAW protocol and WAV round trip
+        timeout-minutes: 2
+        run: python -u tests/loopback.py
       - name: Native test diagnostics
         if: failure()
         run: Get-ChildItem dist/*.exe
@@ -61,6 +64,7 @@ jobs:
           } finally { .\LinkHost.exe quit }
           Set-Location ..
       - name: WinUI window and pipe
+        if: always() && !cancelled() && hashFiles('dist/scrcpy-mf.exe') != ''
         timeout-minutes: 2
         run: ./tools/smoke.ps1
       - name: Hosted MF capability probe
@@ -81,3 +85,18 @@ jobs:
             dist/ScrcpySource.dll
             dist/scrcpy-mf.exe
           retention-days: 5
+  retire-stalled-probes:
+    if: github.ref == 'refs/heads/ci/windows-p03b'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Stop the two superseded IPC probes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for run in 51909157727 51909297013; do
+            if [ "$(gh run view "$run" --repo HoshiriAki/HoshiLink --json status --jq .status)" = in_progress ]; then
+              gh run cancel "$run" --repo HoshiriAki/HoshiLink
+            fi
+          done

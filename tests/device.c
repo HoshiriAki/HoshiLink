@@ -4,6 +4,9 @@
 #include <string.h>
 #ifdef _WIN32
 #include <windows.h>
+#include <fcntl.h>
+#include <io.h>
+#include <sys/stat.h>
 #define delay() Sleep(50)
 #else
 #include <unistd.h>
@@ -13,7 +16,15 @@ static int exists(const char *path){
     FILE *f=fopen(path,"rb"); if(!f)return 0;fclose(f);return 1;
 }
 static int adb(int n,char **v){
+    if(n==2&&!strcmp(v[1],"start-server"))return 0;
+    if(n>=5&&!strcmp(v[3],"push"))return strstr(v[n-1],"hoshilink-p03b-")?0:1;
+    if(n>=5&&!strcmp(v[3],"shell")){
+        if(!strstr(v[4],"hoshilink-p03b-"))return 1;
+        for(int i=0;i<600;i++)delay();
+        return 0;
+    }
     if(n==3 && !strcmp(v[1],"devices")){
+        puts("List of devices attached");
         if(exists("revoked"))puts("FAKE unauthorized");
         else if(!exists("unplug"))puts("FAKE device model:Tablet");
         else puts("OTHER device model:Other");
@@ -30,7 +41,12 @@ static int adb(int n,char **v){
     }
     if(n==7&&!strcmp(v[4],"--no-rebind")&&!strcmp(v[5],"tcp:0")){
         for(int i=0;i<2;i++){
+#ifdef _WIN32
+            int fd=_open(i?"b.link":"a.link",_O_WRONLY|_O_CREAT|_O_EXCL,_S_IREAD|_S_IWRITE);
+            FILE *f=fd<0?NULL:_fdopen(fd,"w");
+#else
             FILE *f=fopen(i?"b.link":"a.link","wx");
+#endif
             if(!f)continue;
             fprintf(f,"FAKE tcp:%d %s",31020+i,v[6]);fclose(f);printf("%d\n",31020+i);return 0;
         }
@@ -62,6 +78,10 @@ int main(int argc,char **argv){
     for(int i=1;i<argc;i++)if(!strcmp(argv[i],mic?"--no-video":"--no-audio"))ok=1;
     if(!ok)return 1;
     for(int i=1;;i++){
+#ifdef _WIN32
+        DWORD bytes=0;
+        if(!PeekNamedPipe(GetStdHandle(STD_INPUT_HANDLE),NULL,0,NULL,&bytes,NULL)||bytes)return 0;
+#endif
         if(exists(mic?"mic.fail":"cam.fail"))return 2;
         if(mic&&!exists("silent"))printf("HLPCM %d -60 -90 0 0 0 0 0 48000 2 240\n",12000*i);
         delay();
