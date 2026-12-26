@@ -51,6 +51,7 @@ with tempfile.TemporaryDirectory() as temp,socket.socket() as sock:
 
     import math
     env['HOSHI_MIC']='auto'
+    env['SCRCPY_SERVER_PATH']=str(dist/'scrcpy-server')
     env['PATH']=str(dist)+os.pathsep+os.environ['PATH']
     proc=subprocess.Popen([root/'work/quality-wire.exe',*proc.args[1:]],cwd=tmp,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE)
     try:
