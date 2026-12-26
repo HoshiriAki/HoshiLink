@@ -26,6 +26,8 @@ jobs:
           tar.exe -xf win.zip
           Copy-Item scrcpy-win64-v5.2/SDL3.dll .
           Copy-Item packaging/01-Register.cmd .
+          Remove-Item Env:PSModulePath -ErrorAction Ignore
+          powershell.exe -NoProfile -Command "Get-Command Get-FileHash"
           cmd.exe /c "01-Register.cmd < nul"
           if($LASTEXITCODE){throw 'registration'}
           Get-Process -Id $PID | Select-Object SessionId
