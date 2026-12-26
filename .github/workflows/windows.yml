@@ -1,0 +1,44 @@
+name: Windows native
+on:
+  push:
+    branches: [main, ci/windows-p03b]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.405
+      - name: Contracts and ownership
+        run: |
+          python tools/generate.py --check
+          if ($LASTEXITCODE) { exit 1 }
+          dotnet run --project tests
+      - name: Build WinUI and Host
+        run: |
+          dotnet publish apps/UI -c Release -o dist
+          if ($LASTEXITCODE) { exit 1 }
+          dotnet publish apps/Host -c Release -r win-x64 --self-contained -o work/host
+          if ($LASTEXITCODE) { exit 1 }
+          Copy-Item work/host/LinkHost.* dist
+      - name: Native pipes and PCM
+        run: |
+          Set-Location dist
+          try {
+            $s = .\LinkHost.exe status | ConvertFrom-Json
+            if ($s.State -ne 'Idle') { throw 'Named pipe startup failed' }
+          } finally { .\LinkHost.exe quit }
+          Set-Location ..
+          python -m pip install ziglang==0.14.1
+          if ($LASTEXITCODE) { exit 1 }
+          python -m ziglang cc -Inative tests/pcm.c -o work/pcm.exe
+          if ($LASTEXITCODE) { exit 1 }
+          python -c "import subprocess, pathlib; pathlib.Path('work/ref.wav').write_bytes(subprocess.check_output(['work/pcm.exe']))"
+          dist/LinkHost.exe analyze work/ref.wav
