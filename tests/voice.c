@@ -1,7 +1,24 @@
 #include "voice.h"
 #include <assert.h>
 #include <stdio.h>
+static void stationary_noise(void){
+    struct voice adaptive={0},reference={0};
+    unsigned seed=1;
+    int16_t input[960],a[960],b[960];
+    for(unsigned i=0;i<1200;i++){
+        for(int j=0;j<960;j++){
+            seed=seed*1664525u+1013904223u;
+            input[j]=(int16_t)(seed>>16)/100;
+        }
+        assert(voice_block(&adaptive,input,480,a,12+256+512)==480);
+        assert(voice_block(&reference,input,480,b,12+256)==480);
+        assert(adaptive.automatic==0&&!memcmp(a,b,sizeof(a)));
+    }
+    voice_free(&adaptive);voice_free(&reference);
+    puts("PASS 12 seconds of stationary noise, AGC + RNNoise equals RNNoise alone");
+}
 int main(void){
+    stationary_noise();
     struct voice v={0};int16_t a[960],b[960];
     for(int i=0;i<960;i++)a[i]=i%2?32767:-32768;
     assert(voice_block(&v,a,480,b,12)==480&&!memcmp(a,b,sizeof(a)));

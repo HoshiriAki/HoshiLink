@@ -63,7 +63,7 @@ sealed class UsbWatch {
             p.BeginOutputReadLine();
             try{
                 while(!p.HasExited){
-                    await p.StandardInput.WriteLineAsync("1");
+                    await p.StandardInput.WriteLineAsync("1".AsMemory(),token);
                     await p.StandardInput.FlushAsync();
                     await Task.Delay(5000,token);
                 }

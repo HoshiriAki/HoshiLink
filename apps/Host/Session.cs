@@ -57,6 +57,11 @@ sealed partial class Session {
             using var p=Devices.Spawn("scrcpy-mf.exe",["-s",serial,"--virtual-camera","--force-adb-forward","--video-source=camera","--capture-orientation="+orientation,"--camera-id="+mode,"--camera-size="+format.Size,"--camera-fps="+format.Fps,"--video-codec=h264","--video-bit-rate=24M","--stay-awake","--no-audio","--no-clipboard-autosync","--no-window"],
                 new(){["HOSHI_MAP"]=map,["HOSHI_SCID"]=id,["HOSHI_FORWARD"]=lease.Local[4..],["ADB"]=Path.Combine(Wire.Root,"adb.exe")});
             try{
+                void CameraMessage(object sender,DataReceivedEventArgs line){
+                    if(line.Data?.Contains("Camera disconnected")==true)Log.Event("camera android_disconnect");
+                    else if(line.Data?.Contains("Camera capture failed")==true)Log.Event("camera capture_failed");
+                }
+                p.OutputDataReceived+=CameraMessage;p.ErrorDataReceived+=CameraMessage;
                 p.BeginOutputReadLine();
                 long last=Environment.TickCount64,report=last,previous=last;
                 int seq=0,black=0;
@@ -119,7 +124,10 @@ sealed partial class Session {
                     }
                     catch(IOException) when(broker?.HasExited!=true){reason="transport error";}
                     catch(TimeoutException) when(broker?.HasExited!=true){reason="timeout";}
-                    finally{await watch.Leave();watch=null;}
+                    finally{
+                        if(firstSample!=0)Log.Event($"{channel} gen={Generation} last {Detail}");
+                        await watch.Leave();watch=null;
+                    }
                     Log.Event($"{channel} gen={Generation} attempt={Attempt} end="+(reason.StartsWith("Saved ")?"saved":reason));
                     token.ThrowIfCancellationRequested();
                     if(broker!=null)await Ask(broker,"clear",token);

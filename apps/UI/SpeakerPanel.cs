@@ -82,6 +82,8 @@ sealed partial class PanelApp {
         if(dirtyVolume is int v&&Environment.TickCount64>=volumeAt){
             dirtyVolume=null;_=Run("volume "+v);return;
         }
-        _=Run(!devices.IsDropDownOpen&&Environment.TickCount64>=nextScan?"devices":"status");
+        // Active device health is already observed by the Host. Keep manual refresh available.
+        bool refreshDue=!(runningMic||runningCam||runningSpeaker)&&!devices.IsDropDownOpen&&Environment.TickCount64>=nextScan;
+        _=Run(refreshDue?"devices":"status");
     }
 }

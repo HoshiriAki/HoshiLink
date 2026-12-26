@@ -18,6 +18,7 @@ with scratch() as temp:
     cc=[sys.executable,'-m','ziglang','cc','-target','x86_64-windows-gnu'] if win else ['gcc']
     subprocess.run(cc+[str(root/'tests/device.c'),*(['-lws2_32'] if win else []),'-o','adb.exe'],check=True)
     for f in ('Broker.exe','scrcpy-mf.exe','Speaker.exe'):shutil.copy('adb.exe',f)
+    P("hoshilink-speaker.jar").touch()
     host=subprocess.Popen([str(folder/'LinkHost.exe'),'serve'] if win else ['./LinkHost','simulate'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
     def send(cmd):
         if win:
@@ -85,6 +86,7 @@ with scratch() as temp:
         before=wait('Live','Audio')
         drop('probe.fail');time.sleep(2.3);resume('probe.fail')
         drop('probe.once');time.sleep(4.2);assert not P('probe.once').exists()
+        assert P('power.flag').exists()
         after=wait('Live','Audio')
         for key in ('Mic','Camera'):same(before,after,key)
         print('PASS transient ADB failure and one missing device snapshot without restart')
@@ -151,7 +153,7 @@ with scratch() as temp:
         drop('unplug');speaker('Retry');resume('unplug');speaker('Playing')
         drop('revoked');speaker('Failed');resume('revoked')
         print('PASS P04 float transfer, mute, volume, route exclusion both orders, output change, three channels, unplug, revoke',flush=True)
-        send('quit');assert host.wait(timeout=10)==0 and not links()
+        send('quit');assert host.wait(timeout=10)==0 and not links() and not P("power.flag").exists()
         print('PASS stop during retry, quit, no residual leases',flush=True)
     finally:
         if host.poll() is None:

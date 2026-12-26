@@ -60,6 +60,13 @@ static int receive(const char *cmd){
     return speaker(1);
 }
 static int adb(int n,char **v){
+    if(n==6&&!strcmp(v[3],"push")&&strstr(v[5],"hoshi-power-"))return 0;
+    if(n==7&&!strcmp(v[3],"shell")&&!strcmp(v[4],"rm")&&strstr(v[6],"hoshi-power-"))return 0;
+    if(n==6&&!strcmp(v[3],"shell")&&!strcmp(v[4],"-T")&&strstr(v[5],"link.hoshi.Power")){
+        char buf[8];fclose(fopen("power.flag","w"));
+        while(fgets(buf,sizeof(buf),stdin))puts("HLPOWER 0 0 1");
+        remove("power.flag");return 0;
+    }
     if(n==6&&!strcmp(v[3],"push")&&strstr(v[5],"hoshilink-list-"))return 0;
     if(n==7&&!strcmp(v[3],"shell")&&!strcmp(v[4],"rm")&&strstr(v[6],"hoshilink-list-"))return 0;
     if(n==5&&!strcmp(v[3],"shell")&&strstr(v[4],"list_camera_sizes")){
