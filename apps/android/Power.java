@@ -18,11 +18,11 @@ public final class Power {
         lock.setReferenceCounted(false);
         last=SystemClock.elapsedRealtime();
         Thread monitor=new Thread(()->{
-            String last="";
+            String lastState="";
             while(!done){
                 if(SystemClock.elapsedRealtime()-last>18000)System.exit(0);
                 String state="HLPOWER "+(pm.isInteractive()?1:0)+" "+(pm.isDeviceIdleMode()?1:0)+" "+(lock.isHeld()?1:0);
-                if(!state.equals(last)){out.println(state);last=state;}
+                if(!state.equals(lastState)){out.println(state);lastState=state;}
                 SystemClock.sleep(1000);
             }
         });
