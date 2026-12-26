@@ -1,0 +1,73 @@
+"""Drive the real Host, including native Windows IPC on CI. No physical devices."""
+import sys,shutil,tempfile,os,subprocess,json,time
+from pathlib import Path as P
+win=os.name=='nt'
+root=P(__file__).resolve().parents[1]
+with tempfile.TemporaryDirectory() as temp:
+    folder=P(temp)
+    for f in P(sys.argv[1]).resolve().glob('*' if win else 'LinkHost*'):
+        if f.is_file():shutil.copy(f,folder)
+    os.chdir(folder)
+    cc=[sys.executable,'-m','ziglang','cc','-target','x86_64-windows-gnu'] if win else ['gcc']
+    subprocess.run(cc+[str(root/'tests/device.c'),'-o','adb.exe'],check=True)
+    for f in ('Broker.exe','scrcpy-mf.exe'):shutil.copy('adb.exe',f)
+    host=subprocess.Popen([str(folder/'LinkHost.exe'),'serve'] if win else ['./LinkHost','simulate'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+    def send(cmd):
+        if win:
+            r=subprocess.run([str(folder/'LinkHost.exe'),*cmd.split()],capture_output=True,timeout=25)
+            return json.loads(r.stdout)
+        print(cmd,file=host.stdin,flush=True)
+        return json.loads(host.stdout.readline())
+    def wait(c,m,t=20):
+        until=time.monotonic()+t
+        while time.monotonic()<until:
+            x=send('status')
+            if (x['Camera']['State'],x['Mic']['State'])==(c,m):return x
+            time.sleep(.08)
+        raise AssertionError((c,m,x))
+    def links():return sorted(f.read_text() for f in folder.glob('*.link'))
+    def drop(name):P(name).touch()
+    def resume(name):P(name).unlink()
+    def same(x,y,k):
+        assert x[k]['Generation']==y[k]['Generation'] and x[k]['Attempt']==y[k]['Attempt']
+        assert x[k]['Detail']!=y[k]['Detail'],(x,y)
+    start={'camera':'start 3','mic':'mic mic-unprocessed 33 listen'}
+    def both(order):
+        for key in order:assert send(start[key])['State']=='Starting'
+        x=wait('Live','Audio');assert len(links())==2 and len({l.split()[-1] for l in links()})==2
+        return x
+    try:
+        wait('Idle','Idle')
+        for order in [('camera','mic'),('mic','camera')]:
+            for first in order:
+                x=both(order)
+                assert send('stop typo')['State']=='Error'
+                assert send(start[first])['State']=='Error'
+                assert send('stop '+first)['State']=='Idle'
+                time.sleep(.4)
+                y=wait('Idle','Audio') if first=='camera' else wait('Live','Idle')
+                same(x,y,'Mic' if first=='camera' else 'Camera')
+                assert len(links())==1
+                send('stop');wait('Idle','Idle');assert not links()
+                print('PASS',order,'stop',first,flush=True)
+        x=both(start)
+        for fault,k,other in [('cam.fail','Camera','Mic'),('mic.fail','Mic','Camera'),('frozen','Camera','Mic'),('silent','Mic','Camera')]:
+            drop(fault)
+            y=wait('Retry','Audio') if k=='Camera' else wait('Live','Retry')
+            resume(fault)
+            z=wait('Live','Audio')
+            assert z[k]['Attempt']>x[k]['Attempt']
+            same(x,z,other);x=z
+            print('PASS isolated recovery',fault,flush=True)
+        drop('unplug')
+        wait('Retry','Retry');resume('unplug');wait('Live','Audio')
+        drop('revoked');wait('Failed','Failed');resume('revoked');assert not links()
+        print('PASS unplug, other device ignored, recovery, revoke',flush=True)
+        both(start);drop('mic.fail');wait('Live','Retry');send('stop mic');resume('mic.fail')
+        time.sleep(2.2);wait('Live','Idle')
+        send('quit');assert host.wait(timeout=10)==0 and not links()
+        print('PASS stop during retry, quit, no residual leases',flush=True)
+    finally:
+        if host.poll() is None:
+            try:send('quit');host.wait(timeout=12)
+            except Exception:host.kill()

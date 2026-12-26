@@ -7,6 +7,7 @@ dotnet run --project tests
 dotnet publish apps/Host -o "$PWD/work/sim"
 python -u tests/session.py "$PWD/work/sim"
 python -u tests/audio.py "$PWD/work/sim"
+python -u tests/dual.py "$PWD/work/sim"
 (
  cd native
  mkdir -p obj

@@ -12,12 +12,20 @@ if(!harness&&(args.Length!=1||args[0]!="serve")){
 }
 using var mutex=new Mutex(false,Wire.Name+".owner",out bool first);
 if(!first)return 0;
-var session=new Session();
+var camera=new Session();
+var audio=new Session();
+Session last=camera;
 bool exit=false;
 async Task<Snapshot> Handle(string command){
     var a=command.Split(' ',StringSplitOptions.RemoveEmptyEntries);
-    Snapshot Reply(Device[]? list=null)=>new(session.Busy && (session.State is "Failed" or "Idle")?"Closing":session.State,session.Generation,session.Detail,list??[]);
-    Snapshot Reject(string why)=>new("Error",session.Generation,why,[]);
+    var session=a.Length>0&&a[0]=="mic"?audio:camera;
+    Snapshot Reply(Device[]? list=null,Session? selected=null){
+        var c=camera.View();var m=audio.View();
+        if(selected==null&&camera.Busy&&audio.Busy)return new("Dual",Math.Max(c.Generation,m.Generation),"Camera + microphone",list??[],c,m);
+        var v=(selected??(camera.Busy?camera:audio.Busy?audio:last))==audio?m:c;
+        return new(v.State,v.Generation,v.Detail,list??[],c,m);
+    }
+    Snapshot Reject(string why)=>new("Error",session.Generation,why,[],camera.View(),audio.View());
     if(a.Length==0||!Contract.Commands.Contains(a[0]))return Reject("Unknown request");
     switch(a[0]){
         case "devices":return Reply(await Devices.List());
@@ -38,9 +46,20 @@ async Task<Snapshot> Handle(string command){
                 if(chosen==null||chosen.State!="device")return Reject(chosen?.State??"Select one USB device");
                 serial=Devices.Serial(chosen.Id);
             }
-            session.Begin(a[1],serial,mic);break;
-        case "quit":case "stop":
-            await session.Stop();await session.Reconcile();exit=a[0]=="quit";break;
+            session.Begin(a[1],serial,mic);last=session;return Reply(null,session);
+        case "status":case "quit":case "stop":
+            if(a.Length>2 || a.Length==2 && (a[0]=="quit"||!Contract.Channels.Contains(a[1])))
+                return Reject("status [camera|mic], stop [camera|mic], quit");
+            if(a.Length==2){
+                var target=a[1]=="mic"?audio:camera;
+                if(a[0]=="stop")await target.Shutdown();
+                return Reply(null,target);
+            }
+            if(a[0]!="status"){
+                await Task.WhenAll(camera.Shutdown(),audio.Shutdown());
+                exit=a[0]=="quit";
+            }
+            break;
     }
     return Reply();
 }
@@ -60,9 +79,9 @@ try{
         if(input==null)continue;
         Snapshot result;
         try{result=await Handle(input);}
-        catch(Exception ex){result=new("Error",session.Generation,"Host: "+ex.GetType().Name,[]);}
+        catch(Exception ex){result=new("Error",0,"Host: "+ex.GetType().Name,[]);}
         await w.WriteLineAsync(JsonSerializer.Serialize(result));
     }catch(IOException){}catch(TimeoutException){}
  }
-}finally{await session.Stop();}
+}finally{await Task.WhenAll(camera.Stop(),audio.Stop());}
 return 0;

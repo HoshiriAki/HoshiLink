@@ -31,7 +31,23 @@ jobs:
           dotnet publish apps/Host -c Release -r win-x64 --self-contained -o work/host
           if ($LASTEXITCODE) { exit 1 }
           Copy-Item work/host/LinkHost.* dist
-      - name: Native pipes and PCM
+      - name: PCM sample integrity
+        run: |
+          python -m pip install ziglang==0.14.1
+          if ($LASTEXITCODE) { exit 1 }
+          python -m ziglang cc -target x86_64-windows-gnu -Inative tests/pcm.c -o work/pcm.exe
+          if ($LASTEXITCODE) { exit 1 }
+          python -c "import subprocess, pathlib; pathlib.Path('work/ref.wav').write_bytes(subprocess.check_output(['work/pcm.exe']))"
+          ./dist/LinkHost.exe analyze work/ref.wav
+      - name: Native scrcpy, MF and NV12
+        run: python tools/windows.py
+      - name: Native dual session tests
+        if: success() || failure()
+        timeout-minutes: 6
+        run: python -u tests/dual.py work/host
+      - name: Native pipes
+        if: success() || failure()
+        timeout-minutes: 2
         run: |
           Set-Location dist
           try {
@@ -39,14 +55,6 @@ jobs:
             if ($s.State -ne 'Idle') { throw 'Named pipe startup failed' }
           } finally { .\LinkHost.exe quit }
           Set-Location ..
-          python -m pip install ziglang==0.14.1
-          if ($LASTEXITCODE) { exit 1 }
-          python -m ziglang cc -target x86_64-windows-gnu -Inative tests/pcm.c -o work/pcm.exe
-          if ($LASTEXITCODE) { exit 1 }
-          python -c "import subprocess, pathlib; pathlib.Path('work/ref.wav').write_bytes(subprocess.check_output(['work/pcm.exe']))"
-          dist/LinkHost.exe analyze work/ref.wav
-      - name: Native scrcpy, MF and NV12
-        run: python tools/windows.py
       - name: WinUI window and pipe
         run: ./tools/smoke.ps1
       - uses: actions/upload-artifact@v4

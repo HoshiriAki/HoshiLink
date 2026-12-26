@@ -4,13 +4,16 @@ using System.Security.Cryptography;
 sealed partial class Session {
     public volatile string State="Idle", Detail="Ready";
     public long Generation;
+    public volatile int Attempt;
+    public ChannelState View()=>new(Busy && (State is "Failed" or "Idle")?"Closing":State,Generation,Detail,Attempt);
+    public async Task Shutdown(){await Stop();await Reconcile();}
     public Task Running=Task.CompletedTask;
     CancellationTokenSource? stop;
     public bool Busy=>!Running.IsCompleted;
     public void Begin(string mode,string? serial,Mic? mic){
         if(Busy)throw new InvalidOperationException();
         stop?.Dispose();stop=new();
-        Generation++;State="Starting";Detail=mode=="pattern"?"Pattern":"Camera "+mode;
+        Generation++;Attempt=0;State="Starting";Detail=mic?.Source??(mode=="pattern"?"Pattern":"Camera "+mode);
         Running=Run(mode,serial,stop.Token,mic);
     }
     public async Task Stop(){
@@ -91,7 +94,7 @@ sealed partial class Session {
                 for(int n=0;;n++){
                     token.ThrowIfCancellationRequested();
                     await Reconcile();
-                    State="Starting";Detail=$"{mic?.Source??("Camera "+mode)} · attempt {n+1}";
+                    Attempt=n+1;State="Starting";Detail=$"{mic?.Source??("Camera "+mode)} · attempt {n+1}";
                     string reason;
                     try{
                         reason=mic!=null?await Microphone(mic,serial!,token):await Capture(broker!,map,serial!,mode,token);
