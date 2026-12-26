@@ -4,7 +4,16 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
 
-sealed class PanelApp : Application {
+using Microsoft.UI.Xaml.Markup;
+using Microsoft.UI.Xaml.XamlTypeInfo;
+
+sealed partial class PanelApp : Application, IXamlMetadataProvider {
+    // This code-only app has no App.xaml compiler-generated type provider.
+    IXamlMetadataProvider? metadata;
+    IXamlMetadataProvider Controls=>metadata??=new XamlControlsXamlMetaDataProvider();
+    public IXamlType GetXamlType(Type type)=>Controls.GetXamlType(type);
+    public IXamlType GetXamlType(string name)=>Controls.GetXamlType(name);
+    public XmlnsDefinition[] GetXmlnsDefinitions()=>Controls.GetXmlnsDefinitions();
     static PanelApp? app;
     static void Trace(string text){
         if(Environment.GetEnvironmentVariable("HOSHILINK_UI_TEST")=="1")
@@ -39,7 +48,7 @@ sealed class PanelApp : Application {
     }
     void BuildWindow(){
         Trace("Resources");
-        Resources=new XamlControlsResources();
+        Resources.MergedDictionaries.Add(new XamlControlsResources());
         Trace("Controls");
         devices=new(){HorizontalAlignment=HorizontalAlignment.Stretch,PlaceholderText="请连接已授权的 USB 设备"};
         mode=new(){HorizontalAlignment=HorizontalAlignment.Stretch};
