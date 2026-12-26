@@ -16,7 +16,7 @@ with scratch() as temp:
         if f.is_file():shutil.copy(f,folder)
     os.chdir(folder)
     cc=[sys.executable,'-m','ziglang','cc','-target','x86_64-windows-gnu'] if win else ['gcc']
-    subprocess.run(cc+[str(root/'tests/device.c'),'-o','adb.exe'],check=True)
+    subprocess.run(cc+[str(root/'tests/device.c'),*(['-lws2_32'] if win else []),'-o','adb.exe'],check=True)
     for f in ('Broker.exe','scrcpy-mf.exe','Speaker.exe'):shutil.copy('adb.exe',f)
     host=subprocess.Popen([str(folder/'LinkHost.exe'),'serve'] if win else ['./LinkHost','simulate'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
     def send(cmd):
@@ -42,10 +42,22 @@ with scratch() as temp:
     start={'camera':'start 3','mic':'mic mic-unprocessed 33 listen'}
     def both(order):
         for key in order:assert send(start[key])['State']=='Starting'
-        x=wait('Live','Audio');assert len(links())==2 and len({l.split()[-1] for l in links()})==2
+        x=wait('Live','Audio');n=3 if x["State"]=="Triple" else 2;assert len(links())==n and len({l.split()[-1] for l in links()})==n
         return x
     try:
         wait('Idle','Idle')
+        usb=send("devices")["Devices"][0]["Id"]
+        assert send("cameras "+usb)["Lenses"][0]["Sizes"]==["1280x720"]
+        assert send("start 4 "+usb+" 1280x720 120 --orientation=0")["State"]=="Error"
+        assert send("start 4 "+usb+" 1280x720 24 --orientation=0")["State"]=="Starting"
+        assert wait("Live","Idle")["Camera"]["Config"]["Camera"]["Fps"]==24
+        send("stop camera")
+        assert send("mic mic 33 meter "+usb+" front 800")["State"]=="Starting"
+        assert wait("Idle","Audio")["Mic"]["Config"]["Direction"]=="front"
+        assert send("voice 1023")["State"]=="Error"
+        assert send("voice 812")["Mic"]["Voice"]==812
+        send("stop mic")
+        print("PASS camera negotiation and combined voice controls",flush=True)
         assert send('start 3 --orientation=90')['State']=='Error'
         transforms=iter(json.loads((root/'contracts/session.json').read_text())['orientations'])
         for order in [('camera','mic'),('mic','camera')]:

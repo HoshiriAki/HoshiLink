@@ -1,8 +1,11 @@
 using System.Diagnostics;
+using System.IO.MemoryMappedFiles;
 using System.Security.Cryptography;
 
-record Mic(string Source,int Buffer,string Route);
+record Mic(string Source,int Buffer,string Route,string Direction);
 sealed partial class Session {
+    volatile int voice=12;
+    public void SetVoice(int value)=>voice=value;
     async Task<string> Microphone(Mic mic,string serial,CancellationToken token){
         var access=await Access(serial);
         if(access!="device")return access;
@@ -17,10 +20,19 @@ sealed partial class Session {
         var lease=await Devices.Create(serial,Generation,"microphone",id);
         try{
             token.ThrowIfCancellationRequested();
+            string name="Local\\HoshiVoice-"+Guid.NewGuid().ToString("N");
+            using var map=OperatingSystem.IsWindows()?MemoryMappedFile.CreateNew(name,4):null;
+            using var control=map?.CreateViewAccessor();
+            int applied=voice;control?.Write(0,applied);
+            bool focus=mic.Direction!="system";
+            bool haveOutput=false;
+            double rms=-120,peak=-120,automatic=0;long limited=0;
+            string direction=focus?"方向请求中":"";
             using var p=Devices.Spawn("scrcpy-mf.exe",["-s",serial,"--force-adb-forward",
                 "--no-window","--no-video","--no-control","--require-audio","--audio-codec=raw",
                 "--audio-source="+mic.Source,"--audio-buffer="+mic.Buffer,"--audio-output-buffer="+Contract.OutputMs],
-                new(){["HOSHI_MIC"]=mic.Route,["HOSHI_SCID"]=id,["HOSHI_FORWARD"]=lease.Local[4..],
+                new(){["HOSHI_MIC"]=mic.Route,["HOSHI_VOICE"]=name,["HOSHI_DIRECTION"]=focus?mic.Direction:"",
+                      ["SCRCPY_SERVER_PATH"]=Path.Combine(Wire.Root,focus?"hoshilink-speaker.jar":"scrcpy-server"),["HOSHI_SCID"]=id,["HOSHI_FORWARD"]=lease.Local[4..],
                       ["HOSHI_WAV"]=file,["ADB"]=Path.Combine(Wire.Root,"adb.exe")});
             try{
                 bool virtualMic=mic.Route=="auto"||Contract.Backends.Contains(mic.Route);
@@ -32,6 +44,7 @@ sealed partial class Session {
                     await Task.WhenAny(line,Task.Delay(Contract.PollMs,token));
                     token.ThrowIfCancellationRequested();
                     long now=Environment.TickCount64;
+                    if(applied!=voice){applied=voice;control?.Write(0,applied);}
                     if(line.IsCompleted){
                         var data=await line;
                         if(data==null)break;
@@ -48,6 +61,13 @@ sealed partial class Session {
                         if(data.StartsWith("HLREJECT ")){rejected+=data[9..]+" ";continue;}
                         if(data.StartsWith("HLERR endpoint"))return active+" · WASAPI 请检查两端 48k 双声道与位深 "+rejected+data[6..];
                         if(data.StartsWith("HLERR "))return data=="HLERR write"?"PCM error · WAV write":"PCM error · format";
+                        if(data.Split(' ') is ["HLLEVEL",var pk,var avg,var lim,var boost]){
+                            haveOutput=true;peak=int.Parse(pk)/10d;rms=int.Parse(avg)/10d;limited=long.Parse(lim);automatic=int.Parse(boost)/10d;
+                            continue;
+                        }
+                        if(data.Split(' ') is ["HLDIR",var accept,var field,var count]){
+                            direction=(accept=="true"?"方向已接受":"方向未接受")+(field=="true"?" · 聚焦已接受":"")+" · 活动麦克风 "+(count=="-1"?"未知":count);continue;
+                        }
                         var parts=data.Split(' ');
                         if(parts.Length==12 && parts[0]=="HLPCM"){
                             var v=parts.Skip(1).Select(long.Parse).ToArray();
@@ -56,7 +76,7 @@ sealed partial class Session {
                                 frames=v[0];last=now;
                                 var route=virtualMic||mic.Route=="listen"?$" · {mic.Buffer}+{Contract.OutputMs}ms target · output {v[8]}Hz/{v[9]}ch/{v[10]}f · silence {v[5]} skip {v[6]} drift {v[7]}":"";
                                 Detail=$"{mic.Source} · {active} · 48k S16LE ×2 · {frames/48000.0:F1}s · peak {v[1]/10.0:F1} RMS {v[2]/10.0:F1} dBFS · clips {v[3]} gaps {v[4]}{route}";
-                                meter=new(bound,v[1]/10.0,v[5],v[6],v[4]);
+                                meter=new(bound,!haveOutput?v[1]/10.0:peak,v[5],v[6],v[4],rms,v[1]/10d,limited,automatic,direction);
                                 State="Audio";
                             }
                         }

@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #ifdef _WIN32
+#include <winsock2.h>
 #include <windows.h>
 #include <fcntl.h>
 #include <io.h>
@@ -10,11 +11,15 @@
 #define delay() Sleep(50)
 #else
 #include <unistd.h>
+#include <arpa/inet.h>
+#include <sys/socket.h>
+typedef int SOCKET;
 #define delay() usleep(50000)
 #endif
 static int exists(const char *path){
     FILE *f=fopen(path,"rb"); if(!f)return 0;fclose(f);return 1;
 }
+static SOCKET channel;
 static int speaker(int readback){
 #ifdef _WIN32
     _setmode(_fileno(readback?stdin:stdout),_O_BINARY);
@@ -22,7 +27,11 @@ static int speaker(int readback){
     struct {unsigned magic,seq,volume,count;float samples[480];} b={827085896u,0,100,240,{0}};
     for(unsigned i=0;;i++){
         if(readback){
-            if(fread(&b,1,sizeof(b),stdin)!=sizeof(b))return 0;
+            for(int j=0;j<sizeof(b);){
+                int n=recv(channel,((char*)&b)+j,sizeof(b)-j,0);
+                if(n<=0)return 0;
+                j+=n;
+            }
             if(b.magic!=827085896u||b.count!=240||b.volume>100)return 1;
             for(int j=0;j<480;j++)if(b.samples[j]!=(b.volume?(j-240)/256.f:0))return 1;
             if(exists("speaker.fail"))return 2;
@@ -36,10 +45,29 @@ static int speaker(int readback){
         }
     }
 }
+static int receive(const char *cmd){
+#ifdef _WIN32
+    WSADATA ws;WSAStartup(MAKEWORD(2,2),&ws);
+#endif
+    SOCKET listener=socket(AF_INET,SOCK_STREAM,0);
+    struct sockaddr_in addr={0};addr.sin_family=AF_INET;addr.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
+    if(bind(listener,(struct sockaddr*)&addr,sizeof(addr))||listen(listener,1))return 1;
+    int len=sizeof(addr);getsockname(listener,(struct sockaddr*)&addr,(void*)&len);
+    FILE *p=fopen("speaker.port","w");fprintf(p,"%u",ntohs(addr.sin_port));fclose(p);
+    puts("HLREADY");channel=accept(listener,NULL,NULL);
+    const char *id=strstr(cmd,"hoshilink-p04-speaker-")+strlen("hoshilink-p04-speaker-");
+    if(send(channel,id,32,0)!=32)return 3;
+    return speaker(1);
+}
 static int adb(int n,char **v){
+    if(n==6&&!strcmp(v[3],"push")&&strstr(v[5],"hoshilink-list-"))return 0;
+    if(n==7&&!strcmp(v[3],"shell")&&!strcmp(v[4],"rm")&&strstr(v[6],"hoshilink-list-"))return 0;
+    if(n==5&&!strcmp(v[3],"shell")&&strstr(v[4],"list_camera_sizes")){
+        puts("--camera-id=4 (front, 1920x1080, fps={24, 30})\n    - 1280x720");return 0;
+    }
     if(n==6&&!strcmp(v[3],"push")&&strstr(v[5],"hoshilink-p04-speaker-"))return 0;
     if(n==7&&!strcmp(v[3],"shell")&&!strcmp(v[4],"rm")&&strstr(v[6],"hoshilink-p04-speaker-"))return 0;
-    if(n==6&&!strcmp(v[3],"shell")&&!strcmp(v[4],"-T")&&strstr(v[5],"link.hoshi.Speaker"))return speaker(1);
+    if(n==6&&!strcmp(v[3],"shell")&&!strcmp(v[4],"-T")&&strstr(v[5],"link.hoshi.Speaker"))return receive(v[5]);
     if(n==2&&!strcmp(v[1],"start-server"))return 0;
     if(n>=5&&!strcmp(v[3],"push"))return strstr(v[n-1],"hoshilink-p03b-")?0:1;
     if(n>=5&&!strcmp(v[3],"shell")){
@@ -57,6 +85,9 @@ static int adb(int n,char **v){
     if(n<5||strcmp(v[1],"-s")||strcmp(v[2],"FAKE")||strcmp(v[3],"forward"))return 9;
     if(!strcmp(v[4],"--list")){
         puts("OTHER tcp:31019 tcp:8888");
+        if(exists("c.link")){
+            FILE *c=fopen("c.link","r");char row[200];if(fgets(row,sizeof(row),c))puts(row);fclose(c);
+        }
         for(int i=0;i<2;i++){
             char line[160];FILE *f=fopen(i?"b.link":"a.link","r");
             if(f){if(fgets(line,sizeof(line),f))puts(line);fclose(f);}
@@ -64,6 +95,10 @@ static int adb(int n,char **v){
         return 0;
     }
     if(n==7&&!strcmp(v[4],"--no-rebind")&&!strcmp(v[5],"tcp:0")){
+        if(strlen(v[6])>40){
+            FILE *p=fopen("speaker.port","r");int port=0;fscanf(p,"%d",&port);fclose(p);
+            p=fopen("c.link","w");fprintf(p,"FAKE tcp:%d %s",port,v[6]);fclose(p);printf("%d\n",port);return 0;
+        }
         for(int i=0;i<2;i++){
 #ifdef _WIN32
             int fd=_open(i?"b.link":"a.link",_O_WRONLY|_O_CREAT|_O_EXCL,_S_IREAD|_S_IWRITE);
@@ -78,6 +113,7 @@ static int adb(int n,char **v){
     if(n==6&&!strcmp(v[4],"--remove")){
         if(!strcmp(v[5],"tcp:31020"))return remove("a.link");
         if(!strcmp(v[5],"tcp:31021"))return remove("b.link");
+        return remove("c.link");
     }
     return 9;
 }

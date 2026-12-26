@@ -35,9 +35,11 @@ int main(){
  for(int y=0;y<HEIGHT/2;y++)for(int x=0;x<WIDTH/2;x++){
  int j=YLEN+y*WIDTH+2*x;assert(frame->data[j]==(BYTE)y&&frame->data[j+1]==(BYTE)x);}
  assert(frame->seq==2*(k+1));}
- f.width=1280;assert(sendframe(0,&f)==SC_SINK_KO);f.width=WIDTH;f.format=AV_PIX_FMT_RGB24;
- assert(sendframe(0,&f)==SC_SINK_KO&&frame->seq==6);
- puts("PASS host sendframe: padded I420, YUVJ420P, NV12 byte comparison, invalid size and format rejected");
+ f.width=1280;f.height=960;assert(sendframe(0,&f)==SC_SINK_OK);
+ assert(frame->data[0]==16 && frame->data[YLEN]==128 && frame->data[240]==lum[0][0]);
+ f.width=1279;assert(sendframe(0,&f)==SC_SINK_KO);f.width=WIDTH;f.format=AV_PIX_FMT_RGB24;
+ assert(sendframe(0,&f)==SC_SINK_KO&&frame->seq==8);
+ puts("PASS host sendframe: padded I420, YUVJ420P, NV12 byte comparison, 4:3 letterbox, odd size and format rejected");
 }
 '''
 p('host.c').write_text(test)

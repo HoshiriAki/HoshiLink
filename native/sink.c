@@ -129,15 +129,39 @@ bad:
 }
 static enum sc_sink_result sendframe(struct sc_frame_sink *s,
                                      const AVFrame *f) {
-  if (f->width != WIDTH || f->height != HEIGHT ||
+  if (f->width<2 || f->height<2 || f->width>16384 || f->height>16384 || (f->width&1) || (f->height&1) ||
       (f->format != AV_PIX_FMT_YUV420P && f->format != AV_PIX_FMT_YUVJ420P &&
        f->format != AV_PIX_FMT_NV12)) {
-    LOGE("Expected 1920x1080 I420/NV12, got %dx%d fmt=%d", f->width, f->height,
+    LOGE("Expected even dimensions I420/NV12, got %dx%d fmt=%d", f->width, f->height,
          f->format);
     return SC_SINK_KO;
   }
   InterlockedIncrement(&frame->seq);
   BYTE *p = frame->data;
+  if(f->width!=WIDTH||f->height!=HEIGHT){
+    // Keep the MF media type and preserve the input aspect ratio.
+    int w=WIDTH,h=HEIGHT;
+    if(f->width*HEIGHT>f->height*WIDTH)h=(f->height*WIDTH/f->width)&~1;
+    else w=(f->width*HEIGHT/f->height)&~1;
+    if(w<2)w=2;
+    if(h<2)h=2;
+    int dx=((WIDTH-w)/2)&~1,dy=((HEIGHT-h)/2)&~1,cols[WIDTH];
+    for(int x=0;x<w;x++)cols[x]=x*f->width/w;
+    memset(p,16,YLEN);memset(p+YLEN,128,YLEN/2);
+    for(int y=0;y<h;y++){
+      int sy=y*f->height/h;
+      BYTE *dst=p+(dy+y)*WIDTH+dx,*src=f->data[0]+sy*f->linesize[0];
+      for(int x=0;x<w;x++)dst[x]=src[cols[x]];
+      if(y&1)continue;
+      dst=p+YLEN+((dy+y)/2)*WIDTH+dx;
+      BYTE *u=f->data[1]+(sy/2)*f->linesize[1];
+      for(int x=0;x<w;x+=2){
+        int k=cols[x]>>1;
+        if(f->format==AV_PIX_FMT_NV12){dst[x]=u[2*k];dst[x+1]=u[2*k+1];}
+        else{dst[x]=u[k];dst[x+1]=f->data[2][(sy/2)*f->linesize[2]+k];}
+      }
+    }
+  }else{
   for (int y = 0; y < HEIGHT; y++, p += WIDTH)
     memcpy(p, f->data[0] + y * f->linesize[0], WIDTH);
   for (int y = 0; y < HEIGHT / 2; y++, p += WIDTH) {
@@ -151,6 +175,7 @@ static enum sc_sink_result sendframe(struct sc_frame_sink *s,
         p[2 * x + 1] = v[x];
       }
     }
+  }
   }
   frame->stamp = GetTickCount();
   InterlockedIncrement(&frame->seq);

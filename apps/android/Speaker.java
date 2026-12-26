@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package link.hoshi;
 import android.media.*;
+import android.net.LocalServerSocket;
+import android.net.LocalSocket;
 import android.os.*;
 import java.io.*;
 import java.util.concurrent.*;
@@ -9,13 +11,16 @@ public final class Speaker {
     private static final int RATE=Wire.PCMHZ;
     private static final int STEREO=AudioFormat.CHANNEL_OUT_STEREO;
     private static final int FLOAT=AudioFormat.ENCODING_PCM_FLOAT;
+    private static final PrintStream log=new PrintStream(new FileOutputStream(FileDescriptor.out),true);
+    private static String stage="boot";
     private static volatile long last;
+    private static volatile InputStream stream;
     private static volatile boolean ended;
     private static volatile int dropped;
     private static final ArrayBlockingQueue<Packet> queue=new ArrayBlockingQueue<>(12);
     private static final ArrayBlockingQueue<Packet> free=new ArrayBlockingQueue<>(14);
     private static void read(){
-        try(DataInputStream input=new DataInputStream(new BufferedInputStream(new FileInputStream(FileDescriptor.in),8192))){
+        try(DataInputStream input=new DataInputStream(new BufferedInputStream(stream,8192))){
             for(;;){
                 Packet p=free.take();
                 p.read(input);last=SystemClock.elapsedRealtime();
@@ -24,19 +29,29 @@ public final class Speaker {
                     if(old!=null){dropped+=old.frames;free.offer(old);}
                 }
             }
-        }catch(Exception ignored){}finally{ended=true;}
+        }catch(Exception e){log.println("HLFAIL read "+e.getClass().getSimpleName());}finally{ended=true;}
     }
     private static void play(int ms)throws Exception{
+        stage="format";
         int target=RATE*ms/1000;
         int minimum=AudioTrack.getMinBufferSize(RATE,STEREO,FLOAT);
         if(minimum<=0)throw new IOException("unsupported");
-        AudioTrack out=new AudioTrack.Builder()
+        stage="build";
+        AudioTrack.Builder builder=new AudioTrack.Builder();
+        if(Build.VERSION.SDK_INT>=34){
+            try{
+                Object context=Class.forName("com.genymobile.scrcpy.FakeContext").getMethod("get").invoke(null);
+                builder.setContext((android.content.Context)context);
+            }catch(Exception ignored){}
+        }
+        AudioTrack out=builder
             .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
             .setAudioFormat(new AudioFormat.Builder().setEncoding(FLOAT).setSampleRate(RATE).setChannelMask(STEREO).build())
             .setTransferMode(AudioTrack.MODE_STREAM).setBufferSizeInBytes(Math.max(minimum,8*(target+2*Wire.SPEAKERFRAMES)))
             .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY).build();
         try{
+            stage="configure";
             if(out.getState()!=AudioTrack.STATE_INITIALIZED)throw new IOException("init");
             int size=out.setBufferSizeInFrames(target+Wire.SPEAKERFRAMES);
             if(size<=0)size=out.getBufferSizeInFrames();
@@ -53,6 +68,7 @@ public final class Speaker {
                 }
             },"HoshiLink watchdog");
             guard.setDaemon(true);guard.start();
+            stage="write";
             long next=0,frames=0;int expected=0,gaps=0,primed=0,level=-1,under=0;
             boolean playing=false;
             while(!ended){
@@ -80,8 +96,8 @@ public final class Speaker {
                 }
                 long now=SystemClock.elapsedRealtime();
                 if(now>=next){
-                    System.out.println("HLSP "+frames+" "+out.getUnderrunCount()+" "+gaps+" "+dropped+" "+size+" "+level);
-                    System.out.flush();next=now+250;
+                    log.println("HLSP "+frames+" "+out.getUnderrunCount()+" "+gaps+" "+dropped+" "+size+" "+level);
+                    log.flush();next=now+250;
                 }
                 free.offer(p);
             }
@@ -92,8 +108,22 @@ public final class Speaker {
         try{
             Looper.prepareMainLooper();
             Class.forName("com.genymobile.scrcpy.Workarounds").getMethod("apply").invoke(null);
-            play(Integer.parseInt(args[0]));
-        }catch(Throwable ex){System.out.println("HLFAIL "+ex.getClass().getSimpleName());exit=1;}
+            stage="listen";
+            last=SystemClock.elapsedRealtime();
+            Thread timeout=new Thread(()->{SystemClock.sleep(12000);if(stream==null)System.exit(4);});
+            timeout.setDaemon(true);timeout.start();
+            try(LocalServerSocket server=new LocalServerSocket("scrcpy_"+args[1])){
+                log.println("HLREADY");
+                try(LocalSocket peer=server.accept()){
+                    stage="handshake";
+                    int uid=peer.getPeerCredentials().getUid();
+                    if(uid!=2000&&uid!=0)throw new SecurityException();
+                    peer.getOutputStream().write(args[1].getBytes("US-ASCII"));
+                    stream=peer.getInputStream();
+                    play(Integer.parseInt(args[0]));
+                }
+            }
+        }catch(Throwable ex){log.println("HLFAIL "+stage+" "+ex.getClass().getSimpleName());exit=1;}
         System.exit(exit);
     }
 }

@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
+using System.Net.Sockets;
+using System.Net;
 using System.Threading.Channels;
 
 record Output(string Id,int Buffer);
@@ -10,7 +12,7 @@ sealed partial class Session {
     static void KillWorker(Process p){
         try{if(!p.HasExited)p.Kill();}catch(InvalidOperationException){}
     }
-    async Task Relay(Process source,Process sink,CancellationToken token){
+    async Task Relay(Process source,Stream output,CancellationToken token){
         var fifo=Channel.CreateBounded<byte[]>(new BoundedChannelOptions(8){
             SingleReader=true,SingleWriter=true,FullMode=BoundedChannelFullMode.DropOldest
         });
@@ -30,7 +32,7 @@ sealed partial class Session {
             }finally{fifo.Writer.TryComplete();}
         });
         try{
-            var output=sink.StandardInput.BaseStream;
+
             await foreach(var b in fifo.Reader.ReadAllAsync(token)){
                 int level=volume;
                 BinaryPrimitives.WriteInt32LittleEndian(b.AsSpan(8),level);
@@ -43,34 +45,61 @@ sealed partial class Session {
             await producer;
         }
     }
+    static async Task<string> ExitReason(Process p,string stage){
+        try{await p.WaitForExitAsync().WaitAsync(TimeSpan.FromMilliseconds(500));}catch(TimeoutException){}
+        return $"接收端{stage}退出 · code {(p.HasExited?p.ExitCode:-1)}";
+    }
     async Task<string> Downlink(Output spec,string serial,CancellationToken token){
         var access=await Access(serial);
         if(access!="device")return access;
         token.ThrowIfCancellationRequested();
         var jar=Path.Combine(Wire.Root,"hoshilink-speaker.jar");
-        var remote=Contract.DevicePaths[Array.IndexOf(Contract.Channels,"speaker")].Replace(".jar","-"+Guid.NewGuid().ToString("N")+".jar");
+        string id=Guid.NewGuid().ToString("N");
+        Lease? lease=null;
+        var remote=Contract.DevicePaths[Array.IndexOf(Contract.Channels,"speaker")].Replace(".jar","-"+id+".jar");
         try{
             await Devices.Adb("-s",serial,"push",jar,remote);
             token.ThrowIfCancellationRequested();
             using var android=Devices.Spawn("adb.exe",["-s",serial,"shell","-T",
-                $"chmod 444 {remote} && CLASSPATH={remote} exec app_process / link.hoshi.Speaker {spec.Buffer}"]);
+                $"chmod 444 {remote} && export CLASSPATH={remote} && exec app_process / link.hoshi.Speaker {spec.Buffer} {id} 2>&1"]);
             using var guard=token.Register(()=>KillWorker(android));
             try{
+                using var setup=CancellationTokenSource.CreateLinkedTokenSource(token);
+                setup.CancelAfter(10000);
+                try{
+                    for(;;){
+                        var intro=await android.StandardOutput.ReadLineAsync(setup.Token);
+                        if(intro=="HLREADY")break;
+                        if(intro==null)return await ExitReason(android,"启动");
+                        if(intro.StartsWith("HLFAIL "))return "接收端 · "+intro[7..];
+                        if(intro.Contains("ClassNotFoundException"))return "接收端 · DEX 类加载失败";
+                        if(intro.Contains("Permission denied"))return "接收端 · Android 权限被拒绝";
+                    }
+                    lease=await Devices.Create(serial,Generation,"speaker",id);
+                }catch(OperationCanceledException) when(!token.IsCancellationRequested){return "接收端启动超时";}
+                using var socket=new TcpClient{NoDelay=true};
+                try{
+                    await socket.ConnectAsync(IPAddress.Loopback,int.Parse(lease.Local[4..]),setup.Token);
+                    byte[] hello=new byte[32];
+                    await socket.GetStream().ReadExactlyAsync(hello,setup.Token);
+                    if(System.Text.Encoding.ASCII.GetString(hello)!=id)return "回传会话不匹配";
+                }catch(SocketException){return "ADB 回传通道未连接";}
+                catch(OperationCanceledException) when(!token.IsCancellationRequested){return "回传握手超时";}
                 using var pc=Devices.Spawn("Speaker.exe",[spec.Id]);
                 using var local=CancellationTokenSource.CreateLinkedTokenSource(token);
                 using var abort=local.Token.Register(()=>KillWorker(pc));
-                var bridge=Task.Run(()=>Relay(pc,android,local.Token));
+                var bridge=Task.Run(()=>Relay(pc,socket.GetStream(),local.Token));
                 try{
                     var line=android.StandardOutput.ReadLineAsync(token).AsTask();
                     long check=Environment.TickCount64,last=check;
                     while(true){
                         await Task.WhenAny(line,bridge,Task.Delay(Contract.PollMs,token));
                         token.ThrowIfCancellationRequested();
-                        if(bridge.IsCompleted)return pc.HasExited&&pc.ExitCode==4?"播放设备变化":"输出不可用，请检查播放设备与格式";
+
                         long now=Environment.TickCount64;
                         if(line.IsCompleted){
                             var data=await line;
-                            if(data==null)return "Android 播放端已关闭";
+                            if(data==null)return await ExitReason(android,"播放");
                             line=android.StandardOutput.ReadLineAsync(token).AsTask();
                             if(data.StartsWith("HLFAIL "))return "AudioTrack · "+data[7..];
                             if(data.Split(' ') is ["HLSP",var frames,var underrun,var gaps,var dropped,var size,var gain]
@@ -81,17 +110,19 @@ sealed partial class Session {
                                 State=confirmed==0?"Muted":"Playing";
                             }
                         }
+                        if(bridge.IsCompleted)return pc.HasExited&&pc.ExitCode==4?"播放设备变化":"回传中断，请检查播放端点与格式";
                         if(now-check>=1500){
                             check=now;access=await Access(serial);if(access!="device")return access;
                         }
                         if(now-last>(firstSample==0?Contract.StartupMs:Contract.StallMs))return "等待 AudioTrack 超时";
                     }
                 }finally{
-                    local.Cancel();KillWorker(android);
+                    local.Cancel();socket.Close();KillWorker(android);
                     try{await bridge.WaitAsync(TimeSpan.FromSeconds(2));}catch(Exception) when(local.IsCancellationRequested){}
                 }
             }finally{KillWorker(android);}
         }finally{
+            if(lease!=null)try{await Devices.Release(lease,Generation);}catch{pending.Add(lease);}
             try{await Devices.Adb("-s",serial,"shell","rm","-f",remote);}catch(IOException){}catch(TimeoutException){}
         }
     }

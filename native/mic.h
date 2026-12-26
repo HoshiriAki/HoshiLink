@@ -62,7 +62,7 @@ static int hl_save(void){
     return ok;
 }
 static void hl_report(int compensation){
-    if(hl.window<12000)return;
+    if(hl.window<2400)return;
     printf("HLPCM %llu %d %d %llu %llu %llu %llu %d %d %d %d\n",
         (unsigned long long)hl.frames,hl_db(hl.peak),hl_db(sqrt(hl.power/(2.*hl.window))),
         (unsigned long long)hl.clips,(unsigned long long)hl.gaps,

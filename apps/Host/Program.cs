@@ -25,6 +25,8 @@ var audio=new Session();
 var speaker=new Session();
 Session last=camera;
 bool exit=false;
+var catalog=new Dictionary<string,Lens[]>();
+static bool ValidVoice(int c)=>c>=0&&c<1024&&(c&255)<=Contract.GainLimit+12;
 async Task<Snapshot> Handle(string command){
     var a=command.Split(' ',StringSplitOptions.RemoveEmptyEntries);
     var session=a.FirstOrDefault() switch{"mic"=>audio,"speaker" or "volume"=>speaker,_=>camera};
@@ -39,6 +41,15 @@ async Task<Snapshot> Handle(string command){
     Snapshot Reject(string why)=>new("Error",session.Generation,why,[],camera.View(),audio.View(),speaker.View());
     if(a.Length==0||!Contract.Commands.Contains(a[0]))return Reject("Unknown request");
     switch(a[0]){
+        case "cameras":
+            if(a.Length!=2||Devices.Serial(a[1]) is not string serialId||camera.Busy)return Reject("无法扫描相机");
+            var lenses=await Cameras.Scan(serialId);
+            if(lenses.Length==0)return Reject("未获取相机能力，可使用默认镜头");
+            catalog[a[1]]=lenses;
+            return Reply() with{Lenses=lenses};
+        case "voice":
+            if(a.Length!=2||!int.TryParse(a[1],out int ctl)||!ValidVoice(ctl))return Reject("voice control");
+            audio.SetVoice(ctl);return Reply(null,audio);
         case "devices":return Reply(await Devices.List());
         case "volume":
             if(a.Length!=2||!int.TryParse(a[1],out int level)||level<0||level>100||!speaker.Busy)return Reject("volume 0..100");
@@ -49,6 +60,18 @@ async Task<Snapshot> Handle(string command){
             if(a[0]=="start" && a.Length>=3 && a[^1].StartsWith("--orientation=")){
                 orientation=a[^1].Split('=',2)[1];a=a[..^1];
                 if(!Contract.Orientations.Contains(orientation) || a[1]=="pattern")return Reject("Invalid landscape orientation");
+            }
+            Capture capture=new();
+            string direction="system";
+            int control=12;
+            if(a[0]=="mic"&&a.Length==7){
+                if(!Contract.Directions.Contains(a[5])||!int.TryParse(a[6],out control)||!ValidVoice(control))return Reject("无效麦克风参数");
+                direction=a[5];a=a[..5];
+            }
+            if(a[0]=="start"&&a.Length==5){
+                if(!int.TryParse(a[4],out int rate)||!catalog.TryGetValue(a[2],out var options)||
+                    !options.Any(x=>x.Id==a[1]&&x.Sizes.Contains(a[3])&&x.Fps.Contains(rate)))return Reject("请重新扫描相机");
+                capture=new(a[3],rate);a=a[..3];
             }
             Mic? mic=null;
             Output? output=null;
@@ -64,9 +87,9 @@ async Task<Snapshot> Handle(string command){
                    !int.TryParse(a[2],out int ms) || !Contract.Buffers.Contains(ms) ||
                    !Contract.Routes.Contains(a[3]))return Reject("mic SOURCE BUFFER ROUTE [alias]");
                 if(a[3]=="listen"&&speaker.Busy)return Reject("请先关闭平板扬声器，避免数字回灌");
-                mic=new(a[1],ms,a[3]);
+                mic=new(a[1],ms,a[3],direction);audio.SetVoice(control);
                 a=a.Length==5?["mic","audio",a[4]]:["mic","audio"];
-            }else if(a.Length>3||a.Length<2||!Contract.Modes.Contains(a[1]))return Reject("start 3|1 [alias] or start pattern");
+            }else if(a.Length>3||a.Length<2||(!Contract.Modes.Contains(a[1])&&!(a.Length==3&&catalog.TryGetValue(a[2],out var models)&&models.Any(x=>x.Id==a[1]))))return Reject("start 3|1 [alias] or start pattern");
             string? serial=null;
             if(a[1]!="pattern"){
                 var devices=await Devices.List();
@@ -74,7 +97,7 @@ async Task<Snapshot> Handle(string command){
                 if(chosen==null||chosen.State!="device")return Reject(chosen?.State??"Select one USB device");
                 serial=Devices.Serial(chosen.Id);
             }
-            session.Begin(a[1],serial,mic,orientation,output);last=session;return Reply(null,session);
+            session.Begin(a[1],serial,mic,orientation,output,capture);last=session;return Reply(null,session);
         case "status":case "quit":case "stop":
             if(a.Length>2 || a.Length==2 && (a[0]=="quit"||!Contract.Channels.Contains(a[1])))
                 return Reject("status [camera|mic|speaker], stop [camera|mic|speaker], quit");

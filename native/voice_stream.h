@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: Apache-2.0
+#pragma once
+#include "voice.h"
+static struct voice voice;
+static HANDLE voice_map;
+static volatile const LONG *voice_control;
+static unsigned voice_peak,voice_count;
+static double voice_power;
+static int voice_open(void){
+    const char *key=getenv("HOSHI_VOICE");
+    if(!key||!*key)return 1;
+    voice_map=OpenFileMappingA(FILE_MAP_READ,FALSE,key);
+    if(!voice_map)return 0;
+    voice_control=MapViewOfFile(voice_map,FILE_MAP_READ,0,0,4);
+    return voice_control!=NULL;
+}
+static void voice_close(void){
+    if(voice_control)UnmapViewOfFile((const void*)voice_control);
+    if(voice_map)CloseHandle(voice_map);
+    voice_free(&voice);
+}
+static int voice_send(const int16_t *pcm,unsigned frames,int render,int *adjust){
+    int control=voice_control?*voice_control:12;
+    while(frames){
+        unsigned n=VOICE_N-voice.filled;
+        if(n>frames)n=frames;
+        int16_t out[VOICE_N*2];
+        int count=voice_block(&voice,pcm,n,out,control);
+        if(count<0)return 0;
+        if(count){
+            for(int i=0;i<count*2;i++){
+                unsigned a=abs((int)out[i]);if(a>voice_peak)voice_peak=a;
+                voice_power+=(double)a*a;
+            }
+            voice_count+=count;
+            if(render&&!hl_submit(out,count,&hl.silence,&hl.skipped,&hl_period,adjust))return 0;
+        }
+        frames-=n;pcm+=2*n;
+    }
+    if(hl.window>=2400&&voice_count){
+        printf("HLLEVEL %d %d %u %d\n",hl_db(voice_peak),hl_db(sqrt(voice_power/(voice_count*2))),voice.limited,(int)lround(voice.automatic*10));
+        voice_peak=voice_count=0;voice_power=0;
+    }
+    return 1;
+}

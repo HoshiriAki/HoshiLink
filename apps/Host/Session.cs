@@ -5,19 +5,21 @@ sealed partial class Session {
     public volatile string State="Idle", Detail="Ready";
     public long Generation;
     public volatile int Attempt;
+    string? preview;
+    Capture format=new();
     Settings? config;
     volatile Levels? meter;
-    public ChannelState View()=>new(Busy && (State is "Failed" or "Idle")?"Closing":State,Generation,Detail,Attempt,config,State=="Audio"?meter:null,volume);
+    public ChannelState View()=>new(Busy && (State is "Failed" or "Idle")?"Closing":State,Generation,Detail,Attempt,config,State=="Audio"?meter:null,volume,voice,State is "Live" or "Dark"?preview:null);
     public async Task Shutdown(){await Stop();await Reconcile();}
     public Task Running=Task.CompletedTask;
     CancellationTokenSource? stop;
     public bool Busy=>!Running.IsCompleted;
     string orientation="0";
     long firstSample;
-    public void Begin(string mode,string? serial,Mic? mic,string transform,Output? speaker=null){
+    public void Begin(string mode,string? serial,Mic? mic,string transform,Output? speaker,Capture camera){
         if(Busy)throw new InvalidOperationException();
-        orientation=transform;
-        config=new(serial==null?null:Devices.Alias(serial),mode,transform,mic?.Source,speaker?.Id??mic?.Route,speaker?.Buffer??mic?.Buffer??0);
+        preview=null;format=camera;orientation=transform;
+        config=new(serial==null?null:Devices.Alias(serial),mode,transform,mic?.Source,speaker?.Id??mic?.Route,speaker?.Buffer??mic?.Buffer??0,format,mic?.Direction??"system");
         meter=null;
         stop?.Dispose();stop=new();
         Generation++;Attempt=0;State="Starting";Detail=mic?.Source??(speaker!=null?"Speaker":mode=="pattern"?"Pattern":"Camera "+mode);
@@ -51,7 +53,7 @@ sealed partial class Session {
         var lease=await Devices.Create(serial,Generation,"camera",id);
         try{
             token.ThrowIfCancellationRequested();
-            using var p=Devices.Spawn("scrcpy-mf.exe",["-s",serial,"--virtual-camera","--force-adb-forward","--video-source=camera","--capture-orientation="+orientation,"--camera-id="+mode,"--camera-size=1920x1080","--camera-fps=30","--video-codec=h264","--video-bit-rate=24M","--stay-awake","--no-audio","--no-clipboard-autosync","--no-window"],
+            using var p=Devices.Spawn("scrcpy-mf.exe",["-s",serial,"--virtual-camera","--force-adb-forward","--video-source=camera","--capture-orientation="+orientation,"--camera-id="+mode,"--camera-size="+format.Size,"--camera-fps="+format.Fps,"--video-codec=h264","--video-bit-rate=24M","--stay-awake","--no-audio","--no-clipboard-autosync","--no-window"],
                 new(){["HOSHI_MAP"]=map,["HOSHI_SCID"]=id,["HOSHI_FORWARD"]=lease.Local[4..],["ADB"]=Path.Combine(Wire.Root,"adb.exe")});
             try{
                 p.BeginOutputReadLine();
@@ -96,6 +98,7 @@ sealed partial class Session {
                 return;
             }
             string map="Local\\HoshiLink-"+Guid.NewGuid().ToString("N");
+            preview=map;
             using var broker=mic!=null||speaker!=null?null:Devices.Spawn("Broker.exe",[],new(){["HOSHI_MAP"]=map});
             try{
                 if(broker!=null && await broker.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(12),token)!="ready")throw new IOException();

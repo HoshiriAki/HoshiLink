@@ -70,7 +70,14 @@ sealed partial class PanelApp {
         meters.Text=s.State=="Idle"?"USB   ·   48 kHz / Float32 / 双声道":s.Detail;
     }
     void Tick(){
-        if(pending||command)return;
+        if(hidden||pending||command)return;
+        if(dirtyVoice&&runningMic&&Environment.TickCount64>=voiceAt){
+            dirtyVoice=false;_=Run("voice "+VoiceCode);return;
+        }
+        if(Ready&&!runningCam&&(rescan||selected!=scanned)){
+            if(selected!=scanned)Catalog([]);
+            _=Run("cameras");return;
+        }
         if(dirtyVolume is int v&&Environment.TickCount64>=volumeAt){
             dirtyVolume=null;_=Run("volume "+v);return;
         }

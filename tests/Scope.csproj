@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../apps/Host/Devices.cs"/>
+    <Compile Include="../apps/Host/Cameras.cs"/>
     <Compile Include="../apps/Wire.cs"/>
     <Compile Include="../apps/Contract.g.cs"/>
   </ItemGroup>

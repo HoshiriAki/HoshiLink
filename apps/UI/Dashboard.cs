@@ -9,7 +9,7 @@ sealed partial class PanelApp {
     ComboBox devices=null!,mode=null!,orient=null!,source=null!,route=null!,buffer=null!;
     TextBlock status=null!,video=null!,audio=null!,availability=null!,message=null!,sync=null!,hint=null!;
     TextBlock detail=null!,frames=null!,usb=null!;
-    ProgressBar peak=null!;
+
     Button mic=null!,cam=null!,refresh=null!,quit=null!;
     CheckBox automatic=null!;
     Device[] list=[];
@@ -61,7 +61,7 @@ sealed partial class PanelApp {
         window=new Window{Title="HoshiLink  ·  设备控制台"};
         if(Microsoft.UI.Composition.SystemBackdrops.MicaController.IsSupported())window.SystemBackdrop=new MicaBackdrop();
         window.ExtendsContentIntoTitleBar=true;
-        var title=new TitleBar{Title="HoshiLink",Subtitle="0.3.0",IconSource=new FontIconSource{Glyph="\uE720"}};
+        var title=new TitleBar{Title="HoshiLink",Subtitle="0.3.1",IconSource=new FontIconSource{Glyph="\uE720"}};
         Trace(Desktop.Fit(window));
         status=Text("正在连接后台",25);sync=Text("正在同步…",12,.75);message=Text();
         refresh=ActionButton("刷新设备",()=>_=Run("devices",true));
@@ -85,22 +85,22 @@ sealed partial class PanelApp {
         buffer=Choice("目标缓冲",Contract.Buffers.Select(x=>x+" ms"+(x==33?"   推荐":x==24?"   实验":"")));
         availability=Text("正在检测虚拟麦克风…",13,.82);audio=Text("待机",15);hint=Text("",13,.82);
         detail=Text("",12,.78);detail.IsTextSelectionEnabled=true;
-        peak=new ProgressBar{Minimum=0,Maximum=72,Height=6};
+
         mic=ActionButton("开启麦克风",()=>_=Run(runningMic?"stop mic":"mic"),true);
-        var sound=Card(Stack(Row(Text("麦克风",21),mic),audio,peak,route,source,buffer,hint,availability,
+        var sound=Card(Stack(Row(Text("麦克风",21),mic),audio,VoicePanel(),route,source,buffer,hint,availability,
             new Expander{Header="音频详情",Content=detail,HorizontalAlignment=HorizontalAlignment.Stretch}));
         mode=Choice("镜头",Contract.Modes.Select(x=>x=="pattern"?"动态彩条 · 无需平板":"摄像头 ID "+x));
         orient=Choice("画面方向",Contract.Orientations.Select(x=>x switch{
             "0"=>"保持原方向","flip0"=>"左右镜像","180"=>"旋转 180°",_=>"上下翻转"}));
         video=Text("待机",15);frames=Text("",13,.82);
         cam=ActionButton("开启相机",()=>_=Run(runningCam?"stop camera":"start"),true);
-        var camera=Card(Stack(Row(Text("摄像头",21),cam),video,mode,orient,frames,
+        var camera=Card(Stack(Row(Text("摄像头",21),cam),video,CameraPanel(),frames,
             Text("在 VTube Studio 中选择 scrcpy MF 5.2。",13,.8)));
         var check=ActionButton("打开音频自检",()=>Open(@"..\Tools\05-AudioCheck.cmd"));
         var drivers=ActionButton("驱动目录",()=>Open(@"..\Drivers"));
         var tools=Card(Stack(Text("诊断与工具",18),Text("自检会向虚拟麦克风发送测试音。请先关麦并离开语音通话。",13,.82),
             Row(check,drivers),ActionButton("打开样本目录工具",()=>Open(@"..\Tools\03-Samples.cmd"))));
-        var right=Stack(SpeakerPanel(),camera);
+        var right=Stack(camera,SpeakerPanel());
         var left=Stack(sound,tools);
         var channels=new Grid{ColumnSpacing=14,RowSpacing=14};
         foreach(var i in new[]{0,1}){
@@ -133,9 +133,9 @@ sealed partial class PanelApp {
         window.Content=shell;window.SetTitleBar(title);
         timer=new(){Interval=TimeSpan.FromMilliseconds(Contract.StatusMs)};
         timer.Tick+=(_,_)=>Tick();
-        window.Closed+=(_,_)=>{closed=true;timer.Stop();};
-        mode.SelectionChanged+=(_,_)=>Update();route.SelectionChanged+=(_,_)=>Update();
-        Update();window.Activate();timer.Start();_=Run("devices");
+        window.Closed+=(_,_)=>{closed=true;timer.Stop();animation.Stop();};
+        mode.SelectionChanged+=(_,_)=>{Options();Update();};route.SelectionChanged+=(_,_)=>Update();
+        Update();window.Activate();Tray();timer.Start();_=Run("devices");
     }
     void Bind(Device[] next){
         changing=true;
@@ -143,7 +143,7 @@ sealed partial class PanelApp {
             devices.Items.Clear();list=next;
             foreach(var d in list)devices.Items.Add($"{d.Model}  ·  {d.Id}  ·  "+(d.State switch{"device"=>"已连接","unauthorized"=>"待授权",_=>"离线"}));
         }
-        bool pinned=automatic.IsChecked!=true||runningSpeaker||runningMic||runningCam&&mode.SelectedIndex!=Array.IndexOf(Contract.Modes,"pattern");
+        bool pinned=automatic.IsChecked!=true||runningSpeaker||runningMic||runningCam&&CameraId!="pattern";
         var index=Selection.Pick(list,selected,pinned);
         if(devices.SelectedIndex!=index)devices.SelectedIndex=index;
         if(devices.SelectedIndex>=0)selected=list[devices.SelectedIndex].Id;
@@ -152,7 +152,7 @@ sealed partial class PanelApp {
     bool Ready=>devices.SelectedIndex>=0&&list[devices.SelectedIndex].State=="device";
     void Update(){
         if(closed)return;
-        bool pattern=mode.SelectedIndex>=0&&Contract.Modes[mode.SelectedIndex]=="pattern";
+        bool pattern=CameraId=="pattern";
         string output=route.SelectedIndex<0?"":Contract.Routes[route.SelectedIndex];
         bool pair=output=="auto"||Contract.Backends.Contains(output);
         availability.Visibility=pair?Visibility.Visible:Visibility.Collapsed;
@@ -167,10 +167,14 @@ sealed partial class PanelApp {
         automatic.IsEnabled=devices.IsEnabled=!busy;
         route.IsEnabled=source.IsEnabled=!runningMic;
         buffer.IsEnabled=!runningMic&&(pair||output=="listen");
-        mode.IsEnabled=!runningCam;orient.IsEnabled=!runningCam&&!pattern;
+        direction.IsEnabled=!runningMic;
+        trim.IsEnabled=noise.IsEnabled=adaptive.IsEnabled=output!="sample";
+        detect.IsEnabled=Ready&&!runningCam&&!command;
+        resolution.IsEnabled=rate.IsEnabled=!runningCam&&!pattern&&lenses.Length>0;
+        mode.IsEnabled=!runningCam&&!command;orient.IsEnabled=!runningCam&&!pattern;
         mic.Content=runningMic?"停止麦克风":"开启麦克风";
         cam.Content=runningCam?"停止相机":pattern?"测试彩条":"开启相机";
-        mic.IsEnabled=!command&&online&&(runningMic||Ready);cam.IsEnabled=!command&&online&&(runningCam||pattern||Ready);
+        mic.IsEnabled=!command&&online&&(runningMic||Ready);cam.IsEnabled=!command&&online&&(runningCam||pattern||Ready&&CameraId!=""&&resolution.SelectedIndex>=0&&rate.SelectedIndex>=0);
         this.output.IsEnabled=latency.IsEnabled=!runningSpeaker;
         play.Content=runningSpeaker?"停止扬声器":"开启扬声器";
         play.IsEnabled=!command&&online&&(runningSpeaker||Ready&&this.output.SelectedIndex>=0);
@@ -197,6 +201,7 @@ sealed partial class PanelApp {
         "Audio" or "Live"=>"采集中","Closing"=>"正在关闭","Idle"=>"待机","Retry"=>"正在恢复 · 第 "+s.Attempt+" 次尝试",
         "Starting"=>"正在启动","Pattern"=>"彩条测试","Failed"=>"采集中断","Dark"=>"低亮度",_=>s.State};
     void Show(ChannelState m,ChannelState c){
+        bool first=!runningMic&&Active(m);
         runningMic=Active(m);runningCam=Active(c);
         if(runningMic&&m.Config is {} a){
             selected=a.DeviceId;
@@ -207,20 +212,26 @@ sealed partial class PanelApp {
         if(runningCam&&c.Config is {} v){
             selected??=v.DeviceId;
             if(!runningMic&&v.DeviceId!=null)selected=v.DeviceId;
-            mode.SelectedIndex=Array.IndexOf(Contract.Modes,v.Mode);
+            if(CameraId!=v.Mode||resolution.SelectedItem?.ToString()!=v.Camera.Size||rate.SelectedItem?.ToString()!=v.Camera.Fps.ToString()){
+                if(v.Mode!="pattern"&&!lenses.Any(x=>x.Id==v.Mode))
+                    Catalog([new Lens(v.Mode,"镜头",[v.Camera.Size],[v.Camera.Fps])]);
+                mode.SelectedIndex=lenses.Length==0?Array.IndexOf(Contract.Modes,v.Mode):v.Mode=="pattern"?lenses.Length:Array.FindIndex(lenses,l=>l.Id==v.Mode);
+                resolution.SelectedItem=v.Camera.Size;rate.SelectedItem=v.Camera.Fps.ToString();
+            }
             orient.SelectedIndex=Array.IndexOf(Contract.Orientations,v.Orientation);
         }
         status.Text=(runningMic,runningCam) switch{
             (true,true)=>"麦克风与相机",(true,false)=>"麦克风会话",(false,true)=>"相机会话",_=>"设备控制台"};
-        peak.Value=Math.Clamp((m.Meter?.Peak??-72)+72,0,72);
+        if(!hidden){VoiceState(m,first);Preview(c.Map);}
         detail.Text=m.Detail;
         audio.Text=State(m);
         if(m.Meter is {} level){
             var name=level.Route switch{"steam"=>"Steam","cable"=>"VB-CABLE","listen"=>"监听","meter"=>"电平","sample"=>"录制",_=>level.Route};
             audio.Text+=$"   ·   {name}   ·   {level.Peak:F1} dBFS";
-            if(level.Silent+level.Skipped+level.Gaps>0)audio.Text+=$"\n累计补零 {level.Silent} 帧 / 跳过 {level.Skipped} 帧 / 时间戳异常 {level.Gaps} 次";
+            if(level.Silent+level.Skipped>0)audio.Text+=$"\n累计补零 {level.Silent} 帧 / 跳过 {level.Skipped} 帧";
+            detail.Text+=$"\n源 PTS 偏差超过 5 ms · {level.Gaps} 次，独立于输出补零与跳帧。";
         }else if(m.State is "Failed" or "Retry"||m.Detail.StartsWith("Saved "))audio.Text+="   ·   "+m.Detail;
-        video.Text=State(c)+"   ·   1080p / 30 fps";
+        video.Text=State(c)+"   ·   虚拟输出 1080p / 30 fps";
         frames.Text=c.State=="Idle"?"NV12   ·   相机不采集声音":c.Detail;
     }
     async Task Run(string cmd,bool manual=false){
@@ -236,27 +247,33 @@ sealed partial class PanelApp {
                 nextScan=Environment.TickCount64+Contract.RefreshMs;
                 sync.Text="刷新中…";_=Scan();_=Outputs();
             }
+            if(cmd=="cameras"){
+                if(!Ready||runningCam)return;
+                scanned=selected;rescan=false;cmd="cameras "+selected;
+                frames.Text="正在查询相机能力…";
+            }
             if(cmd=="speaker"){
                 if(!Ready||output.SelectedIndex<0)return;
                 cmd=$"speaker {playbackId} {Contract.SpeakerBuffers[latency.SelectedIndex]} {Level} {list[devices.SelectedIndex].Id}";
             }
             if(cmd=="mic"){
                 if(!Ready)return;
-                cmd=$"mic {Contract.Sources[source.SelectedIndex]} {Contract.Buffers[buffer.SelectedIndex]} {Contract.Routes[route.SelectedIndex]} {list[devices.SelectedIndex].Id}";
+                cmd=$"mic {Contract.Sources[source.SelectedIndex]} {Contract.Buffers[buffer.SelectedIndex]} {Contract.Routes[route.SelectedIndex]} {list[devices.SelectedIndex].Id} {Contract.Directions[direction.SelectedIndex]} {VoiceCode}";
             }
             if(cmd=="start"){
-                var preset=Contract.Modes[mode.SelectedIndex];
+                var preset=CameraId;
                 if(preset!="pattern"&&!Ready)return;
-                cmd="start "+preset+(preset=="pattern"?"":" "+list[devices.SelectedIndex].Id+" --orientation="+Contract.Orientations[orient.SelectedIndex]);
+                cmd="start "+preset+(preset=="pattern"?"":" "+list[devices.SelectedIndex].Id+(lenses.Length>0?$" {resolution.SelectedItem} {rate.SelectedItem}":"")+" --orientation="+Contract.Orientations[orient.SelectedIndex]);
             }
             var reply=await Wire.Send(cmd);
             if(closed)return;
-            if(cmd=="quit"&&reply.State!="Error"){window.Close();return;}
+            if(cmd=="quit"&&reply.State!="Error"){exiting=true;window.Close();return;}
             if(reply.State=="Error"){
                 Trace("Host error "+reply.Detail);message.Text=reply.Detail;
                 if(cmd=="devices"){Bind([]);sync.Text="设备刷新失败 · 将自动重试";}
                 return;
             }
+            if(reply.Lenses is {} choices&&scanned==selected)Catalog(choices);
             online=true;
             if(reply.Mic is {} m&&reply.Camera is {} c)Show(m,c);
             if(reply.Speaker is {} speaker){
@@ -271,7 +288,7 @@ sealed partial class PanelApp {
             }
         }catch(Exception ex){
             Trace(ex.ToString());online=false;status.Text="等待后台连接";sync.Text="状态已过期 · 正在重试   "+ex.GetType().Name;
-            feed.Text=audio.Text=video.Text="状态未知";peak.Value=0;frames.Text=detail.Text="";
+            feed.Text=audio.Text=video.Text="状态未知";ResetLevel();Preview(null);frames.Text=detail.Text="";
         }finally{pending=false;if(action||manual)command=false;if(!closed)Update();}
     }
 }

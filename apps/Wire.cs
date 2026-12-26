@@ -4,9 +4,11 @@ using System.Text.Json;
 using System.Security.Principal;
 
 record Device(string Id,string Model,string State);
-record Settings(string? DeviceId,string Mode,string Orientation,string? Source,string? Route,int Buffer);
-record Levels(string Route,double Peak,long Silent,long Skipped,long Gaps);
-record ChannelState(string State,long Generation,string Detail,int Attempt,Settings? Config=null,Levels? Meter=null,int Volume=0);
+record Lens(string Id,string Facing,string[] Sizes,int[] Fps);
+record Capture(string Size="1920x1080",int Fps=30);
+record Settings(string? DeviceId,string Mode,string Orientation,string? Source,string? Route,int Buffer,Capture Camera,string Direction);
+record Levels(string Route,double Peak,long Silent,long Skipped,long Gaps,double Rms=-120,double Raw=-120,long Limited=0,double AutoDb=0,string Direction="");
+record ChannelState(string State,long Generation,string Detail,int Attempt,Settings? Config=null,Levels? Meter=null,int Volume=0,int Voice=12,string? Map=null);
 static class Selection {
     public static int Pick(Device[] devices,string? prior,bool pinned){
         var old=Array.FindIndex(devices,d=>d.Id==prior);
@@ -15,7 +17,7 @@ static class Selection {
         return ready>=0 && devices.Count(d=>d.State=="device")==1?ready:old;
     }
 }
-record Snapshot(string State,long Generation,string Detail,Device[] Devices,ChannelState? Camera=null,ChannelState? Mic=null,ChannelState? Speaker=null);
+record Snapshot(string State,long Generation,string Detail,Device[] Devices,ChannelState? Camera=null,ChannelState? Mic=null,ChannelState? Speaker=null,Lens[]? Lenses=null);
 static class Wire {
     [System.Runtime.InteropServices.DllImport("kernel32.dll")]
     static extern IntPtr GetStdHandle(int code);

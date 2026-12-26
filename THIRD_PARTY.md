@@ -17,3 +17,7 @@ HoshiLink's original sources use Apache-2.0. The repository does not ship the th
 ## Audio interoperability research (0.2.3)
 
 [Apollo microphone fork](https://github.com/logabell/apollo-microphone/tree/997940627f8942f8091610280ceffead55bbf0ce) was studied as an interoperability reference (GPLv3 license text). No Apollo source, libraries, binaries or Valve drivers are shipped. Steam Streaming Microphone is an optional, separately installed endpoint. See the [audit](docs/AudioBackends.md).
+
+## RNNoise
+
+Microphone processing optionally uses [Xiph RNNoise v0.1](https://github.com/xiph/rnnoise/tree/cdf196b1e9de2f8ff1003328ebf9a4316477429d) under the BSD 3-Clause license. The build compiles upstream C sources including embedded model weights into scrcpy-mf, checking inputs against contracts/rnnoise.json. See RNNoise.txt for upstream copyright and terms and rnnoise-0.1.tar.gz in the matching library source download. Stream adaptation and controls are separate HoshiLink code.

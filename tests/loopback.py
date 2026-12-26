@@ -7,7 +7,7 @@ with tempfile.TemporaryDirectory() as temp,socket.socket() as sock:
     tmp=P(temp)
     # The test double recognizes its own basename.
     adb=tmp/'adb.exe'
-    subprocess.run([sys.executable,'-m','ziglang','cc','-target','x86_64-windows-gnu',root/'tests/device.c','-o',adb],check=True)
+    subprocess.run([sys.executable,'-m','ziglang','cc','-target','x86_64-windows-gnu',root/'tests/device.c','-lws2_32','-o',adb],check=True)
     sock.bind(('127.0.0.1',0));sock.listen();sock.settimeout(15)
     target=tmp/'sample.wav'
     env=dict(os.environ,ADB=str(adb),HOSHI_FORWARD=str(sock.getsockname()[1]),HOSHI_SCID='00007777',HOSHI_MIC='sample',HOSHI_WAV=str(target))

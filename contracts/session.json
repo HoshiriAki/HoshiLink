@@ -1,5 +1,5 @@
 {
-  "protocol": 6,
+  "protocol": 7,
   "commands": [
     "devices",
     "status",
@@ -8,7 +8,9 @@
     "quit",
     "mic",
     "speaker",
-    "volume"
+    "volume",
+    "voice",
+    "cameras"
   ],
   "modes": [
     "3",
@@ -68,7 +70,7 @@
   "soakSeconds": 60,
   "jitterUs": 2000,
   "refreshMs": 4000,
-  "statusMs": 500,
+  "statusMs": 100,
   "speakerMagic": 827085896,
   "speakerFrames": 240,
   "speakerHeader": 16,
@@ -77,5 +79,11 @@
     20,
     50,
     80
-  ]
+  ],
+  "directions": [
+    "system",
+    "front",
+    "back"
+  ],
+  "gainLimit": 42
 }

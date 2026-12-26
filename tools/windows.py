@@ -18,7 +18,14 @@ os.environ['H']=str(Z/'lib/libc/include/any-windows-any')
 run(sys.executable,'attrs.py')
 run(sys.executable,'patch.py')
 zig=[str(Z/'zig.exe'),'cc','-target','x86_64-windows-gnu','-O2']
-inc=['-I.','-Iscrcpy-5.2/app/src','-ISDL-release-3.4.22/include','-Iffmpeg-9.1']
+rn=json.loads((root/'contracts/rnnoise.json').read_text())
+ref=rn['commit']
+run('curl.exe','-fsSL','--retry','3','-o','rn.tar.gz','https://codeload.github.com/xiph/rnnoise/tar.gz/'+ref)
+run('tar.exe','-xf','rn.tar.gz')
+model=P('rnnoise-'+ref)
+for path,h in rn['files'].items():
+    if hashlib.sha256((model/path).read_bytes()).hexdigest()!=h:raise ValueError('RNNoise '+path)
+inc=['-I'+str(model/'include'),'-I.' ,'-Iscrcpy-5.2/app/src','-ISDL-release-3.4.22/include','-Iffmpeg-9.1']
 win=P('scrcpy-win64-v5.2')
 out=root/'dist'
 out.mkdir(exist_ok=True)
@@ -28,7 +35,7 @@ for dest,src,flags in spec['targets']:
     extra=['-std=c++17','-nostdlib++','-fno-exceptions','-fno-rtti'] if src.endswith('cpp') else inc+[win/'SDL3.dll']
     run(*zig,*extra,'-s',src,'-o',out/dest,*flags.split())
 app=P('scrcpy-5.2/app')
-sources=[app/x for x in re.findall("'(src/[^']*\\.c)'",app.joinpath('meson.build').read_text().split('windows.compile_resources',1)[0])]+[P('sink.c'),P('wasapi.c')]
+sources=[model/x for x in rn['files'] if x.endswith('.c')]+[app/x for x in re.findall("'(src/[^']*\\.c)'",app.joinpath('meson.build').read_text().split('windows.compile_resources',1)[0])]+[P('sink.c'),P('wasapi.c')]
 P('obj').mkdir(exist_ok=True)
 def build(f):
     o=P('obj')/(f.as_posix().replace('/','_')+'.o')
@@ -48,6 +55,8 @@ assert sources[-1]==P('wasapi.c')
 fake=P('obj/wire.o')
 run(*zig,*inc,'-c','../tests/wire.c','-o',fake)
 run(*zig,'-s',*objects[:-1],fake,*libs,'-lws2_32','-lshell32','-lole32','-lmfplat','-o',root/'work/quality-wire.exe')
-run(*zig,'-s','speaker.c','-lavrt','-luuid','-lole32','-o',out/'Speaker.exe')
+run(*zig,*inc,'../tests/voice.c',*objects[:6],'-o','voice-test.exe')
+run(str(P('voice-test.exe').resolve()))
+run(*zig,'-s','speaker.c' ,'-lavrt','-luuid','-lole32','-o',out/'Speaker.exe')
 run(*zig,'-I.','../tests/downlink.c','-o','downlink-test.exe')
 run(str(P('downlink-test.exe').resolve()))

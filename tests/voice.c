@@ -1,0 +1,21 @@
+#include "voice.h"
+#include <assert.h>
+#include <stdio.h>
+int main(void){
+    struct voice v={0};int16_t a[960],b[960];
+    for(int i=0;i<960;i++)a[i]=i%2?32767:-32768;
+    assert(voice_block(&v,a,480,b,12)==480&&!memcmp(a,b,sizeof(a)));
+    assert(voice_block(&v,a,480,b,54)==480&&v.limited==480&&b[959]<=32200);
+    voice_free(&v);
+    for(int i=0;i<960;i++)a[i]=i%2?100:-100;
+    assert(voice_block(&v,a,480,b,32)==480&&b[959]==1000);
+    for(int i=0;i<200;i++)voice_block(&v,a,480,b,12+512);
+    assert(v.automatic>20&&v.automatic<=30);
+    for(int i=0;i<30;i++){
+        assert(!voice_block(&v,a,128,b,268));
+        assert(voice_block(&v,a+256,352,b,268)==480);
+    }
+    assert(voice_block(&v,a,480,b,12)==480&&!memcmp(a,b,sizeof(a)));
+    voice_free(&v);
+    puts("PASS bypass, +20 dB, linked limiter, adaptive gain, stereo RNNoise, split frames");
+}

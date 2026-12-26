@@ -92,6 +92,7 @@ edit('audio_player.c','#include "audio_player.h"','''// HoshiLink: preserve deco
 #include "audio_player.h"
 #include "mic.h"
 #include "output.h"
+#include "voice_stream.h"
 static int hl_active,hl_render,hl_take,hl_finished;''')
 edit('audio_player.c','    (void) session;','''    (void) session;
     const char *mode=SDL_getenv("HOSHI_MIC");
@@ -99,6 +100,7 @@ edit('audio_player.c','    (void) session;','''    (void) session;
     if(hl_active){
         hl_take=!strcmp(mode,"sample");
         hl_render=!hl_take && strcmp(mode,"meter");
+        if(!hl_take&&!voice_open())return false;
         if(!hl_render)return true;
         hl_hz=48000;hl_channels=2;
         unsigned ms=(unsigned)(DOWNCAST(sink)->target_buffering_delay*1000/SC_TICK_FREQ);
@@ -112,7 +114,7 @@ edit('audio_player.c','    bool ok = sc_audio_regulator_push(&ap->audioreg, fram
         const int16_t *pcm=(const int16_t*)frame->data[0];
         hl_feed(&hl,pcm,frame->nb_samples,frame->pts,hl_take);
         int adjustment=0;
-        if(hl_render && !hl_submit(pcm,frame->nb_samples,&hl.silence,&hl.skipped,&hl_period,&adjustment))
+        if(!hl_take && !voice_send(pcm,frame->nb_samples,hl_render,&adjustment))
             return SC_SINK_KO;
         hl_report(adjustment);
         if(hl_take && hl_saved==HL_LIMIT && !hl_finished){
@@ -123,4 +125,9 @@ edit('audio_player.c','    bool ok = sc_audio_regulator_push(&ap->audioreg, fram
         return SC_SINK_OK;
     }
     bool ok = sc_audio_regulator_push(&ap->audioreg, frame);''')
-edit('audio_player.c','    assert(ap->stream);','    if(hl_active){if(hl_render)hl_stop();return;}\n    assert(ap->stream);')
+edit('audio_player.c','    assert(ap->stream);','    if(hl_active){if(hl_render)hl_stop();voice_close();return;}\n    assert(ap->stream);')
+edit("server.c",'cmd[count++] = "com.genymobile.scrcpy.Server";','''const char *direction = getenv("HOSHI_DIRECTION");
+    if (direction && strcmp(direction,"front") && strcmp(direction,"back")) direction=NULL;
+    cmd[count++] = direction ? "link.hoshi.Directional" : "com.genymobile.scrcpy.Server";''')
+edit("server.c",'    ADD_PARAM("scid=%08x", params->scid);','''    ADD_PARAM("scid=%08x", params->scid);
+    if(direction)ADD_PARAM("direction=%s", direction);''')

@@ -14,13 +14,23 @@ sealed partial class PanelApp : Application, IXamlMetadataProvider {
     public IXamlType GetXamlType(Type type)=>Controls.GetXamlType(type);
     public IXamlType GetXamlType(string name)=>Controls.GetXamlType(name);
     public XmlnsDefinition[] GetXmlnsDefinitions()=>Controls.GetXmlnsDefinitions();
-    static PanelApp? app;
+    static volatile PanelApp? app;
+    readonly DispatcherQueue activationQueue=DispatcherQueue.GetForCurrentThread();
     static void Trace(string text){
         if(Environment.GetEnvironmentVariable("HOSHILINK_UI_TEST")=="1")
             File.AppendAllText(Path.Combine(AppContext.BaseDirectory,"activation.log"),text+Environment.NewLine);
     }
     [STAThread]
     static void Main() {
+        using var activate=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\"+Wire.Name+".show",out bool first);
+        if(!first){activate.Set();return;}
+        var cancel=new CancellationTokenSource();
+        var receiver=Task.Run(()=>{
+            while(WaitHandle.WaitAny([activate,cancel.Token.WaitHandle])==0){
+                var ui=app;
+                if(ui!=null)ui.activationQueue.TryEnqueue(ui.Restore);
+            }
+        });
         Trace("Main");
         AppDomain.CurrentDomain.UnhandledException+=(_,e)=>Trace(e.ExceptionObject.ToString()??"Unhandled");
         WinRT.ComWrappersSupport.InitializeComWrappers();
@@ -33,5 +43,6 @@ sealed partial class PanelApp : Application, IXamlMetadataProvider {
             app.UnhandledException+=(_,e)=>Trace(e.Exception.ToString());
             Trace("Application");
         });
+        cancel.Cancel();receiver.Wait();cancel.Dispose();
     }
 }
