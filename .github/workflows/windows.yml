@@ -9,7 +9,10 @@ jobs:
   windows:
     runs-on: windows-2025
     timeout-minutes: 35
+    env:
+      PYTHONUTF8: "1"
     steps:
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -38,7 +41,25 @@ jobs:
           Set-Location ..
           python -m pip install ziglang==0.14.1
           if ($LASTEXITCODE) { exit 1 }
-          python -m ziglang cc -Inative tests/pcm.c -o work/pcm.exe
+          python -m ziglang cc -target x86_64-windows-gnu -Inative tests/pcm.c -o work/pcm.exe
           if ($LASTEXITCODE) { exit 1 }
           python -c "import subprocess, pathlib; pathlib.Path('work/ref.wav').write_bytes(subprocess.check_output(['work/pcm.exe']))"
           dist/LinkHost.exe analyze work/ref.wav
+      - name: Native scrcpy, MF and NV12
+        run: python tools/windows.py
+      - name: WinUI window and pipe
+        run: ./tools/smoke.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HoshiLink-native-test-${{ github.sha }}
+          path: |
+            dist/HoshiLink.exe
+            dist/HoshiLink.dll
+            dist/LinkHost.exe
+            dist/LinkHost.dll
+            dist/Probe.exe
+            dist/Broker.exe
+            dist/Pattern.exe
+            dist/ScrcpySource.dll
+            dist/scrcpy-mf.exe
+          retention-days: 5

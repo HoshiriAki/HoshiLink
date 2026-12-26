@@ -1,6 +1,13 @@
 #include "mic.h"
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 #include <assert.h>
 int main(void){
+#ifdef _WIN32
+    _setmode(_fileno(stdout),_O_BINARY);
+#endif
     int16_t chunk[2048];
     for(int i=0;i<2048;i++)chunk[i]=i%2?16384:0;
     chunk[0]=-32768;chunk[1]=32767;
