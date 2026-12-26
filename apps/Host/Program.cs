@@ -20,6 +20,7 @@ if(!harness&&(args.Length!=1||args[0]!="serve")){
 }
 using var mutex=new Mutex(false,Wire.Name+".owner"+(harness?"."+Environment.ProcessId:""),out bool first);
 if(!first)return 0;
+Log.Event("host start 0.3.2");
 var camera=new Session();
 var audio=new Session();
 var speaker=new Session();
@@ -76,11 +77,13 @@ async Task<Snapshot> Handle(string command){
             Mic? mic=null;
             Output? output=null;
             if(a[0]=="speaker"){
+                bool solo=a.Length>=5&&a[^1]=="--solo";
+                if(solo)a=a[..^1];
                 if(audio.Listening)return Reject("请先关闭麦克风监听，避免数字回灌");
                 if(a.Length is not (4 or 5)||!Playback.Valid(a[1])||!int.TryParse(a[2],out int target)||
                     !Contract.SpeakerBuffers.Contains(target)||!int.TryParse(a[3],out int gain)||gain<0||gain>100)
                     return Reject("speaker OUTPUT BUFFER VOLUME [alias]");
-                output=new(a[1],target);speaker.SetVolume(gain);
+                output=new(a[1],target,solo);speaker.SetVolume(gain);
                 a=a.Length==5?["speaker","speaker",a[4]]:["speaker","speaker"];
             }else if(a[0]=="mic"){
                 if(a.Length is not (4 or 5) || !Contract.Sources.Contains(a[1]) ||
@@ -134,5 +137,5 @@ try{
         await w.WriteLineAsync(JsonSerializer.Serialize(result));
     }catch(IOException){}catch(TimeoutException){}
  }
-}finally{await Task.WhenAll(camera.Stop(),audio.Stop(),speaker.Stop());}
+}finally{await Task.WhenAll(camera.Stop(),audio.Stop(),speaker.Stop());Log.Event("host stop");await Log.Finish();}
 return 0;

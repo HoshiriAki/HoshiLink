@@ -61,7 +61,8 @@ sealed partial class PanelApp {
         window=new Window{Title="HoshiLink  ·  设备控制台"};
         if(Microsoft.UI.Composition.SystemBackdrops.MicaController.IsSupported())window.SystemBackdrop=new MicaBackdrop();
         window.ExtendsContentIntoTitleBar=true;
-        var title=new TitleBar{Title="HoshiLink",Subtitle="0.3.1",IconSource=new FontIconSource{Glyph="\uE720"}};
+        var title=new TitleBar{Title="HoshiLink",Subtitle="0.3.2",IconSource=new BitmapIconSource{UriSource=new Uri(AppIcon),ShowAsMonochrome=false}};
+        window.AppWindow.SetIcon(AppIcon);
         Trace(Desktop.Fit(window));
         status=Text("正在连接后台",25);sync=Text("正在同步…",12,.75);message=Text();
         refresh=ActionButton("刷新设备",()=>_=Run("devices",true));
@@ -99,7 +100,8 @@ sealed partial class PanelApp {
         var check=ActionButton("打开音频自检",()=>Open(@"..\Tools\05-AudioCheck.cmd"));
         var drivers=ActionButton("驱动目录",()=>Open(@"..\Drivers"));
         var tools=Card(Stack(Text("诊断与工具",18),Text("自检会向虚拟麦克风发送测试音。请先关麦并离开语音通话。",13,.82),
-            Row(check,drivers),ActionButton("打开样本目录工具",()=>Open(@"..\Tools\03-Samples.cmd"))));
+            Row(check,drivers),ActionButton("打开诊断日志",()=>Open(Wire.LogDir)),
+            Text("日志仅保存在本机，记录设备状态与时序，不含音视频。",12,.78),ActionButton("打开样本目录工具",()=>Open(@"..\Tools\03-Samples.cmd"))));
         var right=Stack(camera,SpeakerPanel());
         var left=Stack(sound,tools);
         var channels=new Grid{ColumnSpacing=14,RowSpacing=14};
@@ -175,7 +177,7 @@ sealed partial class PanelApp {
         mic.Content=runningMic?"停止麦克风":"开启麦克风";
         cam.Content=runningCam?"停止相机":pattern?"测试彩条":"开启相机";
         mic.IsEnabled=!command&&online&&(runningMic||Ready);cam.IsEnabled=!command&&online&&(runningCam||pattern||Ready&&CameraId!=""&&resolution.SelectedIndex>=0&&rate.SelectedIndex>=0);
-        this.output.IsEnabled=latency.IsEnabled=!runningSpeaker;
+        this.output.IsEnabled=solo.IsEnabled=latency.IsEnabled=!runningSpeaker;
         play.Content=runningSpeaker?"停止扬声器":"开启扬声器";
         play.IsEnabled=!command&&online&&(runningSpeaker||Ready&&this.output.SelectedIndex>=0);
         refresh.IsEnabled=!command&&!scanning;quit.IsEnabled=!command;
@@ -254,7 +256,7 @@ sealed partial class PanelApp {
             }
             if(cmd=="speaker"){
                 if(!Ready||output.SelectedIndex<0)return;
-                cmd=$"speaker {playbackId} {Contract.SpeakerBuffers[latency.SelectedIndex]} {Level} {list[devices.SelectedIndex].Id}";
+                cmd=$"speaker {playbackId} {Contract.SpeakerBuffers[latency.SelectedIndex]} {Level} {list[devices.SelectedIndex].Id}"+(solo.IsOn?" --solo":"");
             }
             if(cmd=="mic"){
                 if(!Ready)return;

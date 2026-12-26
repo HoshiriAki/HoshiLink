@@ -82,6 +82,12 @@ with scratch() as temp:
             assert z[k]['Attempt']>x[k]['Attempt']
             same(x,z,other);x=z
             print('PASS isolated recovery',fault,flush=True)
+        before=wait('Live','Audio')
+        drop('probe.fail');time.sleep(2.3);resume('probe.fail')
+        drop('probe.once');time.sleep(4.2);assert not P('probe.once').exists()
+        after=wait('Live','Audio')
+        for key in ('Mic','Camera'):same(before,after,key)
+        print('PASS transient ADB failure and one missing device snapshot without restart')
         drop('unplug')
         wait('Retry','Retry');resume('unplug');wait('Live','Audio')
         drop('revoked');wait('Failed','Failed');resume('revoked');assert not links()
@@ -116,6 +122,10 @@ with scratch() as temp:
                 if r['Speaker']['State']==state:return r
                 time.sleep(.08)
             raise AssertionError(r)
+        assert send('speaker default 30 60 --solo')['State']=='Starting'
+        assert speaker('Playing')['Speaker']['Config']['Solo'] and P('muted.flag').exists()
+        send('stop speaker');speaker('Idle');assert not P('muted.flag').exists()
+        print("PASS solo mute lifetime and restore")
         assert send('speaker default 30 60')['State']=='Starting'
         speaker('Playing')
         assert send('mic mic 33 listen')['State']=='Error'

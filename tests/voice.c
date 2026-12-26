@@ -17,5 +17,15 @@ int main(void){
     }
     assert(voice_block(&v,a,480,b,12)==480&&!memcmp(a,b,sizeof(a)));
     voice_free(&v);
+    v.noise=1;
+    for(int i=0;i<200;i++){memcpy(b,a,sizeof(a));voice_gain(&v,b,480,0,1);}
+    assert(v.automatic==0);
+    v.speech=.9f;
+    for(int i=0;i<200;i++){memcpy(b,a,sizeof(a));voice_gain(&v,b,480,0,1);}
+    assert(v.automatic>15&&v.automatic<=18);
+    v.speech=.1f;
+    for(int i=0;i<100;i++){memcpy(b,a,sizeof(a));voice_gain(&v,b,480,0,1);}
+    assert(v.automatic<.02f);
+    puts("PASS VAD quiet floor, speech boost cap, post-speech decay");
     puts("PASS bypass, +20 dB, linked limiter, adaptive gain, stereo RNNoise, split frames");
 }

@@ -8,6 +8,18 @@ def stage(src,d):
     deps=d/'Dependencies'
     shutil.copytree(src,deps,ignore=shutil.ignore_patterns('*.pdb','SourceTest.exe','*.log','*.wav','SHA256SUMS','Launch.exe'))
     shutil.copy2(src/'Launch.exe',d/'HoshiLink.exe')
+    for icon in (root/'assets/icons').glob('*.ico'):
+        assert (deps/'Icons'/icon.name).read_bytes()==icon.read_bytes()
+    import struct
+    raw=(root/'assets/icons/HoshiLink-App.ico').read_bytes()
+    count=struct.unpack_from('<H',raw,4)[0]
+    assert count==17
+    for exe in [d/'HoshiLink.exe',deps/'HoshiLink.exe']:
+        image=exe.read_bytes()
+        for n in range(count):
+            length,start=struct.unpack_from('<II',raw,14+n*16)
+            assert raw[start:start+length] in image,(exe,n)
+    print('PASS 17 embedded app frames per executable and matching tray resources')
     langs=d/'Languages'
     langs.mkdir()
     for locale in list(deps.iterdir()):

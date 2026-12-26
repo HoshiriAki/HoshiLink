@@ -37,7 +37,7 @@ sealed partial class Session {
             try{
                 bool virtualMic=mic.Route=="auto"||Contract.Backends.Contains(mic.Route);
                 string active=mic.Route,bound=mic.Route;
-                long last=Environment.TickCount64,check=last,frames=0;
+                long last=Environment.TickCount64,report=last,previous=last,frames=0;
                 string rejected="";
                 var line=p.StandardOutput.ReadLineAsync(token).AsTask();
                 while(true){
@@ -81,9 +81,12 @@ sealed partial class Session {
                             }
                         }
                     }
-                    if(now-check>=1500){
-                        check=now;access=await Access(serial);if(access!="device")return access;
+                    if(watch?.Failure is string disconnected)return disconnected;
+                    if(now-report>=5000||now-previous>=750){
+                        Log.Event($"Microphone voice={applied} auto_db={automatic:F1} limited={limited} attempt={Attempt} loop_ms={now-previous} age_ms={now-last} {Detail}");
+                        report=now;
                     }
+                    previous=now;
                     if(now-last>(frames==0?Contract.StartupMs:Contract.StallMs))return frames==0?"no PCM":"PCM stalled";
                 }
                 await p.WaitForExitAsync(token).WaitAsync(TimeSpan.FromSeconds(2),token);

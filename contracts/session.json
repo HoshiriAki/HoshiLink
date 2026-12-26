@@ -1,5 +1,6 @@
 {
-  "protocol": 7,
+  "protocol": 8,
+  "usbProbeMs": 1800,
   "commands": [
     "devices",
     "status",

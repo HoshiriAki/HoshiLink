@@ -122,25 +122,25 @@ jobs:
             dist/hoshilink-speaker.jar
           retention-days: 5
       - name: Assemble and verify portable release
-        if: startsWith(github.event.head_commit.message, 'Release v0.3.1 ')
+        if: startsWith(github.event.head_commit.message, 'Release v0.3.2 ')
         run: python tools/release.py
       - uses: actions/upload-artifact@v6
-        if: startsWith(github.event.head_commit.message, 'Release v0.3.1 ')
+        if: startsWith(github.event.head_commit.message, 'Release v0.3.2 ')
         with:
-          name: portable-0.3.1
+          name: portable-0.3.2
           path: release/*
           if-no-files-found: error
           retention-days: 7
   publish:
     needs: windows
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v0.3.1 ')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v0.3.2 ')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v7
         with:
-          name: portable-0.3.1
+          name: portable-0.3.2
       - name: Publish tested preview and verify remote asset digests
         env:
           GH_TOKEN: ${{ github.token }}
@@ -148,10 +148,10 @@ jobs:
         run: |
           set -eu
           sha256sum -c SHA256SUMS.txt
-          gh release create v0.3.1 --target "$GITHUB_SHA" --prerelease --title 'HoshiLink 0.3.1 · 音频与相机预览' --notes 'Windows 11 x64 便携版。下载 HoshiLink-0.3.1-win-x64.zip，退出旧后台后解压至新目录。Android 8+ 已授权 USB 调试，无需安装 APK。新增麦克风增益、RNNoise、自适应音量、实验性方向请求、托盘、镜头扫描和预览。扬声器切换到独立 ADB 转发。开启平板扬声器将转发所选播放设备的全部声音，建议先调低平板音量。电脑仍可能出声，实际延迟和外放回声待实机验证。第三方库对应源码另附。' HoshiLink-0.3.1-win-x64.zip HoshiLink-0.3.1-library-sources.zip SHA256SUMS.txt
-          gh release view v0.3.1 --json url,assets,isPrerelease,targetCommitish
+          gh release create v0.3.2 --target "$GITHUB_SHA" --prerelease --title 'HoshiLink 0.3.2 · 熄屏稳定性与诊断预览' --notes 'Windows 11 x64 便携版。下载 HoshiLink-0.3.2-win-x64.zip，退出旧后台后解压至新目录。Android 8+ 已授权 USB 调试，无需安装 APK。新增独立 USB 监测、会话 CPU 唤醒请求、本地诊断、预览开关、仅平板输出和主题托盘图标。改进降噪与自动增益联动。仅平板模式会暂时静音所选电脑播放端点。开启平板扬声器将转发所选播放设备的全部声音，建议先调低平板音量。电脑仍可能出声，实际延迟和外放回声待实机验证。第三方库对应源码另附。' HoshiLink-0.3.2-win-x64.zip HoshiLink-0.3.2-library-sources.zip SHA256SUMS.txt
+          gh release view v0.3.2 --json url,assets,isPrerelease,targetCommitish
           mkdir remote
-          gh release download v0.3.1 --dir remote
+          gh release download v0.3.2 --dir remote
           cmp SHA256SUMS.txt remote/SHA256SUMS.txt
           cd remote
           sha256sum -c SHA256SUMS.txt

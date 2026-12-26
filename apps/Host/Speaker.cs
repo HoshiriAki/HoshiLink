@@ -4,7 +4,7 @@ using System.Net.Sockets;
 using System.Net;
 using System.Threading.Channels;
 
-record Output(string Id,int Buffer);
+record Output(string Id,int Buffer,bool Solo);
 sealed partial class Session {
     volatile int volume;
     public void SetVolume(int value)=>volume=value;
@@ -88,10 +88,11 @@ sealed partial class Session {
                 using var pc=Devices.Spawn("Speaker.exe",[spec.Id]);
                 using var local=CancellationTokenSource.CreateLinkedTokenSource(token);
                 using var abort=local.Token.Register(()=>KillWorker(pc));
+                Process? guardMute=null;
                 var bridge=Task.Run(()=>Relay(pc,socket.GetStream(),local.Token));
                 try{
                     var line=android.StandardOutput.ReadLineAsync(token).AsTask();
-                    long check=Environment.TickCount64,last=check;
+                    long report=Environment.TickCount64,last=report,previous=report;
                     while(true){
                         await Task.WhenAny(line,bridge,Task.Delay(Contract.PollMs,token));
                         token.ThrowIfCancellationRequested();
@@ -104,20 +105,37 @@ sealed partial class Session {
                             if(data.StartsWith("HLFAIL "))return "AudioTrack · "+data[7..];
                             if(data.Split(' ') is ["HLSP",var frames,var underrun,var gaps,var dropped,var size,var gain]
                                 &&int.TryParse(gain,out int confirmed)){
+                                if(spec.Solo&&guardMute==null){
+                                    guardMute=Devices.Spawn("Speaker.exe",[spec.Id,"mute"]);
+                                    if(await guardMute.StandardOutput.ReadLineAsync(token).AsTask().WaitAsync(TimeSpan.FromSeconds(2),token)!="MUTED")
+                                        return "无法静音电脑端，请关闭仅平板输出";
+                                    Log.Event("speaker local mute active");
+                                }
                                 if(firstSample==0)firstSample=now;
                                 last=now;
-                                Detail=$"48 kHz · Float32 · {frames} 帧 · 缓冲 {size} 帧 · 欠载 {underrun} / 跳包 {gaps} / 丢弃 {dropped} 帧";
+                                Detail=(spec.Solo?"仅平板 · ":"")+$"48 kHz · Float32 · {frames} 帧 · 缓冲 {size} 帧 · 欠载 {underrun} / 跳包 {gaps} / 丢弃 {dropped} 帧";
                                 State=confirmed==0?"Muted":"Playing";
                             }
                         }
+                        if(guardMute?.HasExited==true)return "电脑静音已解除或端点已切换";
                         if(bridge.IsCompleted)return pc.HasExited&&pc.ExitCode==4?"播放设备变化":"回传中断，请检查播放端点与格式";
-                        if(now-check>=1500){
-                            check=now;access=await Access(serial);if(access!="device")return access;
+                        if(watch?.Failure is string disconnected)return disconnected;
+                        if(now-report>=5000||now-previous>=750){
+                            Log.Event($"Speaker attempt={Attempt} loop_ms={now-previous} age_ms={now-last} {Detail}");
+                            report=now;
                         }
+                        previous=now;
                         if(now-last>(firstSample==0?Contract.StartupMs:Contract.StallMs))return "等待 AudioTrack 超时";
                     }
                 }finally{
                     local.Cancel();socket.Close();KillWorker(android);
+                    if(guardMute!=null){
+                        using(guardMute){
+                            guardMute.StandardInput.Close();
+                            await guardMute.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(3));
+                            Log.Event("speaker mute guard exit="+guardMute.ExitCode);
+                        }
+                    }
                     try{await bridge.WaitAsync(TimeSpan.FromSeconds(2));}catch(Exception) when(local.IsCancellationRequested){}
                 }
             }finally{KillWorker(android);}

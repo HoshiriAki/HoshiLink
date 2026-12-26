@@ -6,6 +6,7 @@ sealed partial class Session {
     public long Generation;
     public volatile int Attempt;
     string? preview;
+    UsbWatch? watch;
     Capture format=new();
     Settings? config;
     volatile Levels? meter;
@@ -19,7 +20,7 @@ sealed partial class Session {
     public void Begin(string mode,string? serial,Mic? mic,string transform,Output? speaker,Capture camera){
         if(Busy)throw new InvalidOperationException();
         preview=null;format=camera;orientation=transform;
-        config=new(serial==null?null:Devices.Alias(serial),mode,transform,mic?.Source,speaker?.Id??mic?.Route,speaker?.Buffer??mic?.Buffer??0,format,mic?.Direction??"system");
+        config=new(serial==null?null:Devices.Alias(serial),mode,transform,mic?.Source,speaker?.Id??mic?.Route,speaker?.Buffer??mic?.Buffer??0,format,mic?.Direction??"system",speaker?.Solo??false);
         meter=null;
         stop?.Dispose();stop=new();
         Generation++;Attempt=0;State="Starting";Detail=mic?.Source??(speaker!=null?"Speaker":mode=="pattern"?"Pattern":"Camera "+mode);
@@ -57,14 +58,17 @@ sealed partial class Session {
                 new(){["HOSHI_MAP"]=map,["HOSHI_SCID"]=id,["HOSHI_FORWARD"]=lease.Local[4..],["ADB"]=Path.Combine(Wire.Root,"adb.exe")});
             try{
                 p.BeginOutputReadLine();
-                long last=Environment.TickCount64,check=last;
+                long last=Environment.TickCount64,report=last,previous=last;
                 int seq=0,black=0;
                 while(!p.HasExited){
                     await Task.Delay(Contract.PollMs,token);
                     long now=Environment.TickCount64;
-                    if(now-check>=1500){
-                        check=now;access=await Access(serial);if(access!="device")return access;
+                    if(watch?.Failure is string disconnected)return disconnected;
+                    if(now-report>=5000||now-previous>=750){
+                        Log.Event($"Session attempt={Attempt} loop_ms={now-previous} age_ms={now-last} {Detail}");
+                        report=now;
                     }
+                    previous=now;
                     var fields=(await Ask(broker,"sample",token)).Split(' ');
                     int current=int.Parse(fields[0]);
                     if(current>0&&current!=seq){
@@ -107,24 +111,29 @@ sealed partial class Session {
                     await Reconcile();
                     firstSample=0;Attempt++;State="Starting";Detail=$"{mic?.Source??(speaker!=null?"Speaker":"Camera "+mode)} · attempt {Attempt}";
                     string reason;
+                    string channel=mic!=null?"mic":speaker!=null?"speaker":"camera";
+                    Log.Event($"{channel} gen={Generation} attempt={Attempt} start solo={speaker?.Solo} voice={voice}");
+                    watch=UsbWatch.Join(serial!);
                     try{
                         reason=speaker!=null?await Downlink(speaker,serial!,token):mic!=null?await Microphone(mic,serial!,token):await Capture(broker!,map,serial!,mode,token);
                     }
                     catch(IOException) when(broker?.HasExited!=true){reason="transport error";}
                     catch(TimeoutException) when(broker?.HasExited!=true){reason="timeout";}
+                    finally{await watch.Leave();watch=null;}
+                    Log.Event($"{channel} gen={Generation} attempt={Attempt} end="+(reason.StartsWith("Saved ")?"saved":reason));
                     token.ThrowIfCancellationRequested();
                     if(broker!=null)await Ask(broker,"clear",token);
                     if(reason.StartsWith("Saved ")){Detail=reason;State="Idle";break;}
                     if(firstSample!=0 && Environment.TickCount64-firstSample>=Contract.StableMs)n=0;
                     Detail=reason;
                     if(reason=="ended"){State="Idle";break;}
-                    if(mic?.Route=="sample"||reason.StartsWith("PCM error")||reason=="unauthorized"||n>=Contract.RetrySeconds.Length||reason=="startup error"&&Attempt==1){State="Failed";break;}
+                    if(reason.StartsWith("电脑静音")||reason.StartsWith("无法静音")||mic?.Route=="sample"||reason.StartsWith("PCM error")||reason=="unauthorized"||n>=Contract.RetrySeconds.Length||reason=="startup error"&&Attempt==1){State="Failed";break;}
                     State="Retry";Detail=reason+" · "+Contract.RetrySeconds[n]+"s";
                     await Task.Delay(TimeSpan.FromSeconds(Contract.RetrySeconds[n]),token);
                 }
             }finally{if(broker!=null)await Close(broker,true);}
         }catch(OperationCanceledException){State="Idle";Detail="Stopped";}
         catch(Exception ex){State="Failed";Detail=(speaker!=null?"Speaker · ":mic==null?"Check registration and files · ":"Microphone failed · ")+ex.GetType().Name;}
-        finally{if(pending.Count!=0)Detail+=" · cleanup pending";}
+        finally{Log.Event($"session {config?.Mode} gen={Generation} state={State}");if(pending.Count!=0)Detail+=" · cleanup pending";}
     }
 }

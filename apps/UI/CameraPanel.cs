@@ -11,6 +11,7 @@ sealed partial class PanelApp {
     bool rescan;
     ComboBox resolution=null!,rate=null!;
     Image preview=null!;
+    ToggleSwitch showPreview=null!;
     Button detect=null!;
     WriteableBitmap? bitmap;
     int sequence;
@@ -47,9 +48,15 @@ sealed partial class PanelApp {
         preview=new Image{Stretch=Stretch.Uniform,MaxHeight=230};
         var area=new Border{Background=new SolidColorBrush(Windows.UI.Color.FromArgb(255,17,23,32)),CornerRadius=new(8),
             Child=new Grid{Children={Text("   等待相机画面",13),preview}},MinHeight=126};
-        return Stack(area,Row(mode,detect),Row(resolution,rate),orient);
+        showPreview=new ToggleSwitch{IsOn=true,OnContent="显示预览",OffContent="预览已关"};
+        showPreview.Toggled+=(_,_)=>{
+            area.Visibility=showPreview.IsOn?Visibility.Visible:Visibility.Collapsed;
+            if(!showPreview.IsOn)Preview(null);
+        };
+        return Stack(showPreview,area,Row(mode,detect),Row(resolution,rate),orient);
     }
     void Preview(string? name){
+        if(name!=null&&!showPreview.IsOn)return;
         if(name==null){preview.Source=null;sequence=0;return;}
         try{
             using var map=MemoryMappedFile.OpenExisting(name,MemoryMappedFileRights.Read);

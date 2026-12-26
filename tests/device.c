@@ -77,6 +77,8 @@ static int adb(int n,char **v){
     }
     if(n==3 && !strcmp(v[1],"devices")){
         puts("List of devices attached");
+        if(exists("probe.fail"))return 2;
+        if(exists("probe.once")){remove("probe.once");return 0;}
         if(exists("revoked"))puts("FAKE unauthorized");
         else if(!exists("unplug"))puts("FAKE device model:Tablet");
         else puts("OTHER device model:Other");
@@ -119,7 +121,13 @@ static int adb(int n,char **v){
 }
 int main(int argc,char **argv){
     setbuf(stdout,NULL);
-    if(strstr(argv[0],"Speaker.exe"))return speaker(0);
+    if(strstr(argv[0],"Speaker.exe")){
+        if(argc==3&&!strcmp(argv[2],"mute")){
+            fclose(fopen("muted.flag","w"));puts("MUTED");
+            getchar();remove("muted.flag");return 0;
+        }
+        return speaker(0);
+    }
     if(strstr(argv[0],"adb.exe"))return adb(argc,argv);
     if(strstr(argv[0],"Broker.exe")){
         puts("ready");int seq=0;char s[32];

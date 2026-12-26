@@ -4,7 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 sealed partial class PanelApp {
     ComboBox output=null!,latency=null!;
     Slider gain=null!;
-    ToggleSwitch mute=null!;
+    ToggleSwitch mute=null!,solo=null!;
     Button play=null!;
     TextBlock feed=null!,percent=null!,meters=null!;
     Playback[] outputs=[];
@@ -28,8 +28,9 @@ sealed partial class PanelApp {
         output.SelectionChanged+=(_,_)=>{
             if(output.SelectedIndex>=0)playbackId=output.SelectedIndex==0?"default":outputs[output.SelectedIndex-1].Id;
         };
-        return Card(Stack(Row(Text("平板扬声器",21),play),feed,output,latency,Row(Stack(percent,gain),mute),
-            meters,Text("转发所选设备的全部声音，电脑仍可出声。与麦克风同开时请留意外放回声。",13,.8)));
+        solo=new ToggleSwitch{OnContent="仅平板输出",OffContent="电脑与平板同时输出"};
+        return Card(Stack(Row(Text("平板扬声器",21),play),feed,output,solo,latency,Row(Stack(percent,gain),mute),
+            meters,Text("仅平板模式会临时静音所选 Windows 设备，停止时恢复。请先停止回传再切换模式。",13,.8)));
     }
     int Level=>mute.IsOn?0:(int)gain.Value;
     void BindOutput(){
@@ -56,7 +57,7 @@ sealed partial class PanelApp {
         runningSpeaker=Active(s);
         if(!runningSpeaker)dirtyVolume=null;
         if(runningSpeaker&&s.Config is {} cfg){
-            playbackId=cfg.Route??"default";BindOutput();
+            solo.IsOn=cfg.Solo;playbackId=cfg.Route??"default";BindOutput();
             latency.SelectedIndex=Array.IndexOf(Contract.SpeakerBuffers,cfg.Buffer);
             selected=cfg.DeviceId;
             if(dirtyVolume==null&&(opening||Level!=s.Volume)){

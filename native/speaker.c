@@ -2,6 +2,7 @@
 // Standalone worker. Share the exact endpoint enumeration and format checks.
 #include "wasapi.c"
 #include "downlink.h"
+#include "mute.h"
 #include <fcntl.h>
 #include <io.h>
 #include <stdlib.h>
@@ -81,7 +82,7 @@ done:
     if(event)CloseHandle(event);return rc;
 }
 int main(int argc,char **argv){
-    if(argc!=2||FAILED(CoInitializeEx(NULL,COINIT_MULTITHREADED)))return 1;
+    if((argc!=2&&(argc!=3||strcmp(argv[2],"mute")))||FAILED(CoInitializeEx(NULL,COINIT_MULTITHREADED)))return 1;
     IMMDeviceEnumerator *en=NULL;
     struct endpoints *l=calloc(1,sizeof(*l));int rc=1;
     _setmode(_fileno(stdout),_O_BINARY);
@@ -100,7 +101,7 @@ int main(int argc,char **argv){
         }else if(k==wanted){if(chosen)goto done;chosen=dev;}
     }
     if(list)rc=0;
-    else if(chosen)rc=capture(en,chosen,wanted,follow);
+    else if(chosen)rc=argc==3?mute_guard(chosen):capture(en,chosen,wanted,follow);
 done:
     if(l){release_list(l);free(l);}DROP(IMMDeviceEnumerator,en);CoUninitialize();return rc;
 }

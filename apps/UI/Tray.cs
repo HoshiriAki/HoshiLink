@@ -25,6 +25,23 @@ sealed partial class PanelApp {
     [DllImport("comctl32.dll")] static extern bool SetWindowSubclass(nint h,Callback cb,nuint id,nuint data);
     [DllImport("comctl32.dll")] static extern bool RemoveWindowSubclass(nint h,Callback cb,nuint id);
     [DllImport("comctl32.dll")] static extern nint DefSubclassProc(nint h,uint m,nuint w,nint l);
+    static string IconPath(string name)=>Path.Combine(AppContext.BaseDirectory,"Icons","HoshiLink-"+name+".ico");
+    static string AppIcon=>IconPath("App");
+    [DllImport("user32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+    static extern nint LoadImageW(nint h,string path,uint type,int width,int height,uint flags);
+    [DllImport("user32.dll")] static extern bool DestroyIcon(nint h);
+    [DllImport("user32.dll")] static extern int GetSystemMetrics(int id);
+    nint owned;
+    void RefreshIcon(){
+        bool light=false;
+        try{light=Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","SystemUsesLightTheme",0) is 1;}catch{}
+        var next=LoadImageW(0,IconPath(light?"Tray-Light":"Tray-Dark"),1,GetSystemMetrics(49),GetSystemMetrics(50),16);
+        if(next==0)return;
+        var old=owned;
+        icon.icon=owned=next;
+        if(tray)Shell_NotifyIconW(1,ref icon);
+        if(old!=0)DestroyIcon(old);
+    }
     IconData icon;
     Callback? callback;
     uint taskbar;
@@ -35,6 +52,7 @@ sealed partial class PanelApp {
         timer.Start();nextScan=0;
     }
     nint TrayMessage(nint h,uint m,nuint w,nint l,nuint id,nuint data){
+        if(m is 0x1A or 0x31A or 0x2E0)window.DispatcherQueue.TryEnqueue(()=>{if(!closed)RefreshIcon();});
         if(m==taskbar){
             tray=Shell_NotifyIconW(0,ref icon);
             if(!tray&&hidden)window.DispatcherQueue.TryEnqueue(Restore);
@@ -58,7 +76,7 @@ sealed partial class PanelApp {
         taskbar=RegisterWindowMessageW("TaskbarCreated");
         icon=new(){size=Marshal.SizeOf<IconData>(),handle=handle,id=1,flags=7,callback=0x8055,icon=LoadIconW(0,32512),
             tip="HoshiLink · 单击打开，右键管理",title="",info=""};
-        callback=TrayMessage;
+        RefreshIcon();callback=TrayMessage;
         tray=SetWindowSubclass(handle,callback,1,0)&&Shell_NotifyIconW(0,ref icon);
         Trace($"Tray={tray}");
         window.AppWindow.Closing+=(_,args)=>{
@@ -68,6 +86,7 @@ sealed partial class PanelApp {
         window.Closed+=(_,_)=>{
             if(tray)Shell_NotifyIconW(2,ref icon);
             RemoveWindowSubclass(handle,callback,1);
+            if(owned!=0)DestroyIcon(owned);
         };
     }
 }
