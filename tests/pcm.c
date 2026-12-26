@@ -8,6 +8,18 @@ int main(void){
 #ifdef _WIN32
     _setmode(_fileno(stdout),_O_BINARY);
 #endif
+    // Identical PCM, but every 25th timestamp moves 6ms and returns.
+    struct hl_meter stable={0},jitter={0};
+    int16_t block[960];
+    for(int i=0;i<1000;i++){
+        for(int j=0;j<960;j++)block[j]=((i*960+j)%20000)-10000;
+        int64_t base=1000000+10000*i;
+        hl_feed(&stable,block,480,base,0);
+        hl_feed(&jitter,block,480,base+((i%25==5)?6000:0),1);
+        assert(!memcmp(hl_wav+44+1920*i,block,sizeof(block)));
+    }
+    assert(!stable.gaps&&jitter.gaps==80&&jitter.frames==480000);
+    hl_saved=0;
     int16_t chunk[2048];
     for(int i=0;i<2048;i++)chunk[i]=i%2?16384:0;
     chunk[0]=-32768;chunk[1]=32767;

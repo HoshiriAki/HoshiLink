@@ -53,7 +53,18 @@ with tempfile.TemporaryDirectory() as temp,socket.socket() as sock:
     env['HOSHI_MIC']='auto'
     env['SCRCPY_SERVER_PATH']=str(dist/'scrcpy-server')
     env['PATH']=str(dist)+os.pathsep+os.environ['PATH']
+    # Metering can fill a Windows anonymous stdout pipe before the peer
+    # finishes sending. Drain immediately, like Host, and use a frame barrier.
+    import threading
     proc=subprocess.Popen([root/'work/quality-wire.exe',*proc.args[1:]],cwd=tmp,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE)
+    lines=[]
+    complete=threading.Event()
+    def collect():
+        for line in proc.stdout:
+            lines.append(line)
+            if line.startswith(b'HLPCM 196800 '):complete.set()
+    reader=threading.Thread(target=collect,daemon=True)
+    reader.start()
     try:
         conn,_=sock.accept()
         with conn:
@@ -62,8 +73,12 @@ with tempfile.TemporaryDirectory() as temp,socket.socket() as sock:
                 samples=[round(4096*math.sin(2*math.pi*997*k/48000)) if 24000<=k<120000 else 0 for k in range(i*480,(i+1)*480)]
                 chunk=struct.pack('<960h',*(v for x in samples for v in (x,x)))
                 conn.sendall(struct.pack('>QI',i*10000,len(chunk))+chunk)
-            time.sleep(.6)
-        out,_=proc.communicate(timeout=12)
+            assert complete.wait(12),lines[-5:]
+        proc.stdin.close()
+        proc.wait(timeout=12)
+        reader.join(timeout=3)
+        assert not reader.is_alive()
+        out=b''.join(lines)
         assert b'HLQUALITY PASS' in out,out[-800:]
         print('PASS 997 Hz through RAW socket, production decoder, event FIFO and test sink')
     finally:
