@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     else:
                         detail=expect('Audio');assert 'peak -6.0' in detail and src in detail
                         assert ('output 48000Hz' in detail)==(route=='listen')
-                        assert send('start 3')['State']=='Error'
+                        assert send(cmd)['State']=='Error'
                     assert send('stop')['State']=='Idle' and P('links').read_text()==base
                     assert P('request').read_text()==cmd
         print('PASS 48 generated configurations, no camera binary or Broker, clean leases')

@@ -40,6 +40,7 @@ sealed partial class Session {
                         if(parts.Length==12 && parts[0]=="HLPCM"){
                             var v=parts.Skip(1).Select(long.Parse).ToArray();
                             if(v[0]>frames){
+                                if(firstSample==0)firstSample=now;
                                 frames=v[0];last=now;
                                 var route=mic.Route=="listen"?$" · {mic.Buffer}+{Contract.OutputMs}ms target · output {v[8]}Hz/{v[9]}ch/{v[10]}f · fill {v[5]} skip {v[6]} drift {v[7]}":"";
                                 Detail=$"{mic.Source} · {mic.Route} · 48k S16LE ×2 · {frames/48000.0:F1}s · peak {v[1]/10.0:F1} RMS {v[2]/10.0:F1} dBFS · clips {v[3]} gaps {v[4]}{route}";

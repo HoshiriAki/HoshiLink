@@ -1,5 +1,5 @@
 {
-  "protocol": 2,
+  "protocol": 3,
   "commands": [
     "devices",
     "status",
@@ -39,5 +39,20 @@
     "listen",
     "sample"
   ],
-  "outputMs": 5
+  "outputMs": 5,
+  "channels": [
+    "camera",
+    "mic"
+  ],
+  "devicePaths": [
+    "/data/local/tmp/hoshilink-p03b-camera.jar",
+    "/data/local/tmp/hoshilink-p03b-mic.jar"
+  ],
+  "orientations": [
+    "0",
+    "flip0",
+    "180",
+    "flip180"
+  ],
+  "stableMs": 15000
 }

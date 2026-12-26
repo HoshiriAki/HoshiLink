@@ -1,0 +1,14 @@
+{
+ "sources": [
+  ["scrcpy.tar.gz","https://codeload.github.com/Genymobile/scrcpy/tar.gz/refs/tags/v5.2","c920f5d70b2eec242cf8f227e68ad01a8e75e2e7328ee579940d937986f2ff34"],
+  ["win.zip","https://github.com/Genymobile/scrcpy/releases/download/v5.2/scrcpy-win64-v5.2.zip","f5f70ed1f7fa09577f1b6d79743623bfd52f325c5e4d3c37eec6771d8234e0fa"],
+  ["sdl.tar.gz","https://codeload.github.com/libsdl-org/SDL/tar.gz/refs/tags/release-3.4.22","57f2e10625fcc9190e3393d1c28dc9162e86c72414c50fff679d3e3c3519c349"],
+  ["ffmpeg.tar.xz","https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz","1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433"]
+ ],
+ "targets": [
+  ["Broker.exe","broker.c","-lmfplat -lole32"],
+  ["Pattern.exe","pattern.c","-lmfplat -lole32"],
+  ["Probe.exe","probe.cpp","-lmfplat -lmf -lmfreadwrite -lole32 -luuid"],
+  ["ScrcpySource.dll","camera.cpp","-shared -lmfplat -lole32 -luuid"]
+ ]
+}

@@ -4,9 +4,9 @@
 
 1. 退出旧版 Host 和其他相机采集程序。RC01 或 RC02 已完成注册的电脑先跳过注册。首次安装才用同一账户右键以管理员身份运行 01-Register.cmd。它复制 DLL 到 Program Files、创建 ProgramData 帧目录并注册系统 COM 类。遇到已有注册不会覆盖。其余步骤均用普通权限。
 2. 双击 02-Test.cmd，等到 PASS CLI, host, moving MF frames。脚本先校验文件，再启动动态彩条，用独立 MF 探针检查 60 帧和运动并停止。若系统策略禁止运行 ps1，保留策略，按下方手动验证。失败请记下阶段和错误码。
-3. 双击 HoshiLink.exe。选择已授权的平板、摄像头 ID 3，启动后等状态变为采集中。画面异常可先停止再选 1。VTube Studio 选择名称含 scrcpy MF 5.2 的设备。关闭设置页后采集继续，重开检查会话号。结束采集请点停止，或点退出后台。
+3. 双击 HoshiLink.exe。选择已授权的平板、摄像头 ID 3，启动后等状态变为采集中。画面异常可先停止再选 1。VTube Studio 选择名称含 scrcpy MF 5.2 的设备。关闭设置页后采集继续，重开检查会话号。结束采集请点停止相机，或点退出后台。
 4. 连续运行至少 10 分钟，尤其记录前 90 秒。观察面捕和帧号。在一次独立测试中短暂拔线约 3 秒再接回同一设备。检查画面自动恢复、VTube Studio 是否需要重选相机，再测试恢复期间点击停止，确认不会自行重开。失败后如要重试需重新启动采集。
-5. 退出后台并关闭消费端后，检查 %ProgramData%\\ScrcpyMF52-Frames\\live.nv12 已消失，确认其他 ADB 连接仍可用。公开反馈只提供系统版本、设备型号、模式、时间、状态与错误码。勿提交序列号、完整 adb 输出和人脸画面。
+5. 退出后台并关闭消费端后，检查 %ProgramData%\ScrcpyMF52-Frames\live.nv12 已消失，确认其他 ADB 连接仍可用。公开反馈只提供系统版本、设备型号、模式、时间、状态与错误码。勿提交序列号、完整 adb 输出和人脸画面。
 
 ## PowerShell 手动路径
 
@@ -16,7 +16,7 @@
 .\LinkHost.exe start pattern
 Start-Sleep 2
 .\Probe.exe
-.\LinkHost.exe stop
+.\LinkHost.exe stop camera
 .\LinkHost.exe devices
 .\LinkHost.exe start 3
 .\LinkHost.exe status

@@ -4,35 +4,62 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
 
-sealed class PanelApp : Application {
+using Microsoft.UI.Xaml.Markup;
+using Microsoft.UI.Xaml.XamlTypeInfo;
+
+sealed partial class PanelApp : Application, IXamlMetadataProvider {
+    // This code-only app has no App.xaml compiler-generated type provider.
+    IXamlMetadataProvider? metadata;
+    IXamlMetadataProvider Controls=>metadata??=new XamlControlsXamlMetaDataProvider();
+    public IXamlType GetXamlType(Type type)=>Controls.GetXamlType(type);
+    public IXamlType GetXamlType(string name)=>Controls.GetXamlType(name);
+    public XmlnsDefinition[] GetXmlnsDefinitions()=>Controls.GetXmlnsDefinitions();
     static PanelApp? app;
+    static void Trace(string text){
+        if(Environment.GetEnvironmentVariable("HOSHILINK_UI_TEST")=="1")
+            File.AppendAllText(Path.Combine(AppContext.BaseDirectory,"activation.log"),text+Environment.NewLine);
+    }
     [STAThread]
     static void Main() {
+        Trace("Main");
+        AppDomain.CurrentDomain.UnhandledException+=(_,e)=>Trace(e.ExceptionObject.ToString()??"Unhandled");
         WinRT.ComWrappersSupport.InitializeComWrappers();
         Application.Start(_=>{
             SynchronizationContext.SetSynchronizationContext(
                 new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
+            Trace("Dispatcher");
             app=new PanelApp();
+            app.UnhandledException+=(_,e)=>Trace(e.Exception.ToString());
+            Trace("Application");
         });
     }
     Window? window;
     ComboBox devices=null!;
-    ComboBox mode=null!,source=null!,route=null!,buffer=null!;
-    TextBlock status=null!;
+    ComboBox orient=null!,mode=null!,source=null!,route=null!,buffer=null!;
+    TextBlock status=null!,video=null!;
     TextBlock details=null!;
     TextBlock message=null!;
     DispatcherTimer timer=null!;
     Device[] list=[];
     bool pending,closed;
     protected override void OnLaunched(LaunchActivatedEventArgs args){
+        try {BuildWindow();}
+        catch(Exception ex){Trace(ex.ToString());throw;}
+    }
+    void BuildWindow(){
+        Trace("Resources");
         Resources.MergedDictionaries.Add(new XamlControlsResources());
+        Trace("Controls");
         devices=new(){HorizontalAlignment=HorizontalAlignment.Stretch,PlaceholderText="请连接已授权的 USB 设备"};
         mode=new(){HorizontalAlignment=HorizontalAlignment.Stretch};
-        status=new(){FontSize=21};
+        status=new(){FontSize=17};video=new(){TextWrapping=TextWrapping.Wrap};
         details=new(){TextWrapping=TextWrapping.Wrap};
         message=new(){TextWrapping=TextWrapping.Wrap};
         timer=new(){Interval=TimeSpan.FromMilliseconds(500)};
-        window=new Window{Title="HoshiLink  ·  USB Audio & Camera",SystemBackdrop=new MicaBackdrop()};
+        Trace("Window");
+        window=new Window{Title="HoshiLink  ·  USB Audio & Camera"};
+        if(Microsoft.UI.Composition.SystemBackdrops.MicaController.IsSupported())window.SystemBackdrop=new MicaBackdrop();
+        Trace("Content");
         window.AppWindow.Resize(new SizeInt32(720,870));
         var page=new StackPanel{Spacing=10,Margin=new Thickness(32)};
         void Label(string text,double size=14)=>page.Children.Add(new TextBlock{Text=text,FontSize=size,TextWrapping=TextWrapping.Wrap});
@@ -45,7 +72,7 @@ sealed class PanelApp : Application {
         Label("USB  /  麦克风     ·     48 kHz    PCM 16-bit    双通道");
         page.Children.Add(new Border{Padding=new Thickness(18),CornerRadius=new CornerRadius(10),
             Background=new SolidColorBrush(Windows.UI.Color.FromArgb(30,62,143,210)),
-            Child=new StackPanel{Spacing=6,Children={status,details}}});
+            Child=new StackPanel{Spacing=6,Children={status,details,video}}});
         Label("Android 设备");
         page.Children.Add(devices);
         ComboBox Choose(IEnumerable<string> items){
@@ -66,17 +93,20 @@ sealed class PanelApp : Application {
         route.SelectionChanged+=(_,_)=>buffer.IsEnabled=Contract.Routes[route.SelectedIndex]=="listen";
         var audioRow=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};
         audioRow.Children.Add(Action("启动麦克风","mic"));
-        audioRow.Children.Add(Action("停止采集","stop"));
+        audioRow.Children.Add(Action("停止麦克风","stop mic"));
         audioRow.Children.Add(Action("刷新设备","devices"));
         page.Children.Add(audioRow);
         page.Children.Add(message);
         Label(@"样本目录   %LOCALAPPDATA%\HoshiLink\Samples");
-        Label("虚拟摄像头   ·   1080p30    NV12    /    与麦克风二选一");
+        Label("虚拟摄像头   ·   1080p30    NV12    /    可与麦克风同时运行");
         foreach(var m in Contract.Modes)mode.Items.Add(m=="pattern"?"动态彩条  ·  无需连接平板":"摄像头 ID "+m);
         mode.SelectedIndex=0;page.Children.Add(mode);
+        orient=Choose(Contract.Orientations.Select(x=>x switch{
+            "0"=>"保持原方向","flip0"=>"左右镜像","180"=>"旋转 180°","flip180"=>"上下翻转",_=>x}));
+        mode.SelectionChanged+=(_,_)=>orient.IsEnabled=mode.SelectedIndex>=0 && Contract.Modes[mode.SelectedIndex]!="pattern";
         var row=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};
         var start=Action("启动相机 / 彩条","start");
-        row.Children.Add(start);row.Children.Add(Action("退出后台","quit"));
+        row.Children.Add(start);row.Children.Add(Action("停止相机","stop camera"));row.Children.Add(Action("退出后台","quit"));
         page.Children.Add(row);
         Label("在面捕软件中选择 scrcpy MF 5.2。相机模式不采音。");
         Label("关闭本窗口后采集会继续。重新打开可管理同一会话，或点击退出后台按钮停止采集并退出后台。");
@@ -84,6 +114,7 @@ sealed class PanelApp : Application {
         window.Content=new ScrollViewer{Content=page};
         window.Closed+=(_,_)=>{closed=true;timer.Stop();};
         window.Activate();
+        Trace("Activated");
         timer.Tick+=async(_,_)=>await Run("status");timer.Start();
         _=Run("devices");
     }
@@ -97,9 +128,9 @@ sealed class PanelApp : Application {
                 cmd=$"mic {Contract.Sources[source.SelectedIndex]} {Contract.Buffers[buffer.SelectedIndex]} {Contract.Routes[route.SelectedIndex]} {list[devices.SelectedIndex].Id}";
             }
             if(cmd=="start"){
-                var m=Contract.Modes[mode.SelectedIndex];
-                if(m!="pattern"&&devices.SelectedIndex<0){message.Text="请先刷新并选择设备";return;}
-                cmd="start "+m+(m=="pattern"?"":" "+list[devices.SelectedIndex].Id);
+                var preset=Contract.Modes[mode.SelectedIndex];
+                if(preset!="pattern"&&devices.SelectedIndex<0){message.Text="请先刷新并选择设备";return;}
+                cmd="start "+preset+(preset=="pattern"?"":" "+list[devices.SelectedIndex].Id+" --orientation="+Contract.Orientations[orient.SelectedIndex]);
             }
             var reply=await Wire.Send(cmd);
             if(closed)return;
@@ -111,8 +142,14 @@ sealed class PanelApp : Application {
                 foreach(var d in list)devices.Items.Add($"{d.Model}   ·   {d.Id}   ·   {d.State}");
                 devices.SelectedIndex=list.Length==1?0:Array.FindIndex(list,d=>d.Id==prior);
             }
-            status.Text=reply.State switch{"Audio"=>"麦克风采集中","Closing"=>"正在关闭","Idle"=>"待机","Live"=>"采集中","Retry"=>"正在恢复","Dark"=>"低亮度 · 仍在收帧","Starting"=>"正在启动","Pattern"=>"彩条测试","Failed"=>"采集中断",_=>reply.State};
-            details.Text=$"会话 {reply.Generation}    {reply.Detail}";
+            static string State(ChannelState s)=>s.State switch {
+                "Audio" or "Live"=>"采集中","Closing"=>"正在关闭","Idle"=>"待机","Retry"=>"正在恢复",
+                "Starting"=>"正在启动","Pattern"=>"彩条测试","Failed"=>"采集中断","Dark"=>"低亮度",_=>s.State};
+            if(reply.Mic is {} m && reply.Camera is {} c){
+                status.Text=$"麦克风  ·  {State(m)}  #{m.Generation}   /   相机  ·  {State(c)}  #{c.Generation}";
+                details.Text="音频   "+m.Detail;
+                video.Text="视频   "+c.Detail;
+            }
             if(cmd=="quit"){timer.Stop();window?.Close();}
         }catch(Exception e){message.Text="连接异常 · "+e.GetType().Name;}
         finally{pending=false;}

@@ -1,3 +1,4 @@
+import sys,os
 import pathlib,subprocess
 p=pathlib.Path
 s=p('sink.c').read_text()
@@ -40,5 +41,5 @@ int main(){
 }
 '''
 p('host.c').write_text(test)
-subprocess.run(['gcc','-O2','-Iffmpeg-9.1','host.c','-o','host'],check=True)
-subprocess.run(['./host'],check=True)
+subprocess.run(([sys.executable,'-m','ziglang','cc','-target','x86_64-windows-gnu'] if os.name=='nt' else ['gcc'])+['-O2','-Iffmpeg-9.1','host.c','-o','host.exe' if os.name=='nt' else 'host'],check=True)
+subprocess.run(['./host.exe' if os.name=='nt' else './host'],check=True)

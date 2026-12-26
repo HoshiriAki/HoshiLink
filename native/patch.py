@@ -1,4 +1,6 @@
 from pathlib import Path
+import json
+cam,mic=json.loads(Path("../contracts/session.json").read_text())["devicePaths"]
 p=Path('scrcpy-5.2/app/src')
 def edit(f,a,b):
  x=p/f;t=x.read_text();assert t.count(a)==1,(a,t.count(a));x.write_text(t.replace(a,b))
@@ -53,7 +55,10 @@ for name in ['options.h','cli.c','scrcpy.c','adb/adb_tunnel.c']:
  f=p/name
  f.write_text('// Modified by HoshiLink for supervised MF output and tunnel ownership.\n'+f.read_text())
 edit('server.c','#define SC_DEVICE_SERVER_PATH "/data/local/tmp/scrcpy-server.jar"','''// Modified by HoshiLink to avoid replacing a parallel scrcpy server.
-#define SC_DEVICE_SERVER_PATH "/data/local/tmp/hoshilink-p03a-v52.jar"''')
+#define HL_CAM_PATH "@CAM@"
+#define HL_MIC_PATH "@MIC@"
+#define SC_DEVICE_SERVER_PATH (getenv("HOSHI_MIC") ? HL_MIC_PATH : HL_CAM_PATH)'''.replace('@CAM@',cam).replace('@MIC@',mic))
+edit('server.c','cmd[count++] = "CLASSPATH=" SC_DEVICE_SERVER_PATH;', 'cmd[count++] = getenv("HOSHI_MIC") ? "CLASSPATH=" HL_MIC_PATH : "CLASSPATH=" HL_CAM_PATH;')
 edit('scrcpy.c','#include "scrcpy.h"','#include "scrcpy.h"\n#include <stdio.h>')
 edit('scrcpy.c','static uint32_t\nscrcpy_generate_scid(void) {','''static int SDLCALL
 hoshi_stop_thread(void *unused) {
