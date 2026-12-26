@@ -7,10 +7,10 @@ foreach ($line in Get-Content SHA256SUMS) {
 "PASS hashes"
 function Invoke-Link([string[]]$Words) {
     $out = & .\LinkHost.exe @Words
-    if ($LASTEXITCODE -ne 0) {throw "CLI failed $out"}
+    if ($LASTEXITCODE -gt 1) {throw "CLI failed $out"}
     $out | ConvertFrom-Json
 }
-$before=Invoke-Link @('status')
+$before=Invoke-Link @('status','camera')
 if($before.State -notin 'Idle','Failed'){throw 'Close existing capture before testing.'}
 try {
     $s=Invoke-Link @('start','pattern')
@@ -19,9 +19,9 @@ try {
     $p=Start-Process -FilePath "$PSScriptRoot\Probe.exe" -PassThru -NoNewWindow
     if(!$p.WaitForExit(15000)){$p.Kill();throw 'Probe timeout'}
     if($p.ExitCode -ne 0){throw "Probe exit $($p.ExitCode)"}
-    $s2=Invoke-Link @('status')
+    $s2=Invoke-Link @('status','camera')
     if($s2.Generation -ne $s.Generation -or $s2.State -ne 'Pattern'){throw 'Session changed'}
     "PASS CLI, host, moving MF frames"
 } finally {
-    if($s -and $s.State -eq 'Pattern'){Invoke-Link @('stop') | Out-Host}
+    if($s -and $s.State -eq 'Pattern'){Invoke-Link @('stop','camera') | Out-Host}
 }

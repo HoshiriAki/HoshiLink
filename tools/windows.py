@@ -38,3 +38,5 @@ with concurrent.futures.ThreadPoolExecutor(3) as pool:objects=list(pool.map(buil
 run(*zig,'-s',*objects,*libs,'-lws2_32','-lshell32','-lole32','-lmfplat','-o',out/'scrcpy-mf.exe')
 run(sys.executable,'test.py')
 print('PASS native targets',len(objects),'objects')
+run(*zig,'-I.','-std=c++17','-nostdlib++','-fno-exceptions','-fno-rtti','-s',
+    '../tests/source.cpp','-o',out/'SourceTest.exe','-lmfplat','-lmf','-lole32','-luuid')

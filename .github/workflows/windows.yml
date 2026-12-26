@@ -20,7 +20,9 @@ jobs:
         with:
           dotnet-version: 10.0.405
       - name: Contracts and ownership
+        shell: pwsh
         run: |
+          foreach ($file in (Get-ChildItem packaging/*.ps1,tools/*.ps1)) { $null = [scriptblock]::Create((Get-Content $file.FullName -Raw)) }
           python tools/generate.py --check
           if ($LASTEXITCODE) { exit 1 }
           dotnet run --project tests
@@ -43,6 +45,12 @@ jobs:
       - name: Native scrcpy, MF and NV12
         timeout-minutes: 9
         run: python tools/windows.py
+      - name: Native MF source, color and stale frames
+        timeout-minutes: 1
+        run: |
+          $env:ProgramData = Join-Path $env:RUNNER_TEMP 'hl-frame-test'
+          New-Item -Type Directory -Force "$env:ProgramData/ScrcpyMF52-Frames" | Out-Null
+          ./dist/SourceTest.exe
       - name: Native RAW protocol and WAV round trip
         timeout-minutes: 2
         run: python -u tests/loopback.py
@@ -73,10 +81,17 @@ jobs:
         timeout-minutes: 2
         continue-on-error: true
         run: ./tools/mf-check.ps1
+      - name: Hash first-party binaries
+        run: |
+          Set-Location dist
+          $files = 'HoshiLink.exe','HoshiLink.dll','LinkHost.exe','LinkHost.dll','Probe.exe','Broker.exe','Pattern.exe','ScrcpySource.dll','scrcpy-mf.exe'
+          $files | ForEach-Object { "$((Get-FileHash $_).Hash.ToLower())  $_" } | Set-Content SHA256SUMS -Encoding ascii
+          Get-Content SHA256SUMS
       - uses: actions/upload-artifact@v6
         with:
           name: HoshiLink-native-test-${{ github.sha }}
           path: |
+            dist/SHA256SUMS
             dist/HoshiLink.exe
             dist/HoshiLink.dll
             dist/LinkHost.exe
