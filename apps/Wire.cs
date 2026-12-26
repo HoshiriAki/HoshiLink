@@ -6,7 +6,7 @@ using System.Security.Principal;
 record Device(string Id,string Model,string State);
 record Settings(string? DeviceId,string Mode,string Orientation,string? Source,string? Route,int Buffer);
 record Levels(string Route,double Peak,long Silent,long Skipped,long Gaps);
-record ChannelState(string State,long Generation,string Detail,int Attempt,Settings? Config=null,Levels? Meter=null);
+record ChannelState(string State,long Generation,string Detail,int Attempt,Settings? Config=null,Levels? Meter=null,int Volume=0);
 static class Selection {
     public static int Pick(Device[] devices,string? prior,bool pinned){
         var old=Array.FindIndex(devices,d=>d.Id==prior);
@@ -15,7 +15,7 @@ static class Selection {
         return ready>=0 && devices.Count(d=>d.State=="device")==1?ready:old;
     }
 }
-record Snapshot(string State,long Generation,string Detail,Device[] Devices,ChannelState? Camera=null,ChannelState? Mic=null);
+record Snapshot(string State,long Generation,string Detail,Device[] Devices,ChannelState? Camera=null,ChannelState? Mic=null,ChannelState? Speaker=null);
 static class Wire {
     [System.Runtime.InteropServices.DllImport("kernel32.dll")]
     static extern IntPtr GetStdHandle(int code);
@@ -66,5 +66,26 @@ record Endpoint(string Id,bool Playback,bool Recording,int RenderHz,int RenderCh
         }
         if(!found.Select(x=>x.Id).SequenceEqual(Contract.Backends))throw new IOException("Backend contract");
         return found.ToArray();
+    }
+}
+
+record Playback(string Id,string Name){
+    public static bool Valid(string id)=>id=="default"||id.Length==16&&id.All(char.IsAsciiHexDigit);
+    public static async Task<Playback[]> List(){
+        var info=new ProcessStartInfo(Path.Combine(Wire.Root,"Speaker.exe"),"list"){
+            WorkingDirectory=Wire.Root,UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,
+            StandardOutputEncoding=System.Text.Encoding.UTF8
+        };
+        using var p=Process.Start(info)!;
+        var output=p.StandardOutput.ReadToEndAsync();
+        try{await p.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(4));}
+        catch(TimeoutException){if(!p.HasExited)p.Kill();throw;}
+        if(p.ExitCode!=0)throw new IOException("WASAPI list");
+        var result=new List<Playback>();
+        foreach(var line in (await output).Split('\n')){
+            if(line.Trim().Split(' ',4) is [var key,var hz,var ch,var name]&&Valid(key))
+                result.Add(new(key,$"{name} · {hz} Hz / {ch} ch"));
+        }
+        return result.ToArray();
     }
 }

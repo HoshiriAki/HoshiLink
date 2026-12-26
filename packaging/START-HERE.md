@@ -1,6 +1,13 @@
-# HoshiLink 0.2.5 · Windows 11 x64
+# HoshiLink 0.3.0 · Windows 11 x64
 
-先点旧版「退出后台」，关闭窗口仍会继续采集。v5 通信协议独立，解压到新目录后使用普通权限。相机注册不变。
+先点旧版「退出后台」，关闭窗口仍会继续采集。v6 通信协议独立，解压到新目录后使用普通权限。相机注册不变。
+
+## 将平板用作电脑扬声器
+
+1. 降低平板媒体音量，连接 USB 并授权调试。无需安装 APK。打开根目录 HoshiLink.exe，选择平板。
+2. 在「平板扬声器」选择跟随默认输出或指定电脑正在播放的设备。先用 30 ms，点击「开启扬声器」。平板打开媒体音量，Windows 播放本地音乐或视频。软件会转发该端点全部声音，包括通知。电脑可能仍会出声，直接静音系统可能使回传也静音。
+3. 滑块单独控制回传，最高 100% 为单位增益。稳定后试 20 ms，声音断续可试 50 或 80 ms。检查已提交帧数是否递增。若无声，确认播放端点、Android 媒体输出与音量、Windows 共享模式及 48 kHz 双声道。
+4. 与麦克风并发时请选择 Steam 或 VB-CABLE，禁止监听回灌。避免扬声器正对麦克风。退出后台停止所有会话。详细测试见 Docs/P04.md。
 
 ## 首次检查 Steam 或 VB-CABLE
 
@@ -25,7 +32,7 @@
 
 ## VB-CABLE 备选
 
-1. 若系统已有可用的 VB-CABLE，跳过安装。否则单独解压 Drivers 下的 VBCABLE_Driver_Pack46.zip，阅读原包 readme.txt，同意后右键以管理员身份运行 VBCABLE_Setup_x64.exe，按提示安装并重启。该第三方驱动会留在系统中。移除时使用原厂安装程序卸载并重启。删除便携版不会卸载驱动。
+1. 若系统已有可用的 VB-CABLE，跳过安装。否则从 https://vb-audio.com/Cable/ 下载并解压原厂驱动，阅读原包 readme.txt，同意后右键以管理员身份运行 VBCABLE_Setup_x64.exe，按提示安装并重启。该第三方驱动会留在系统中。移除时使用原厂安装程序卸载并重启。删除便携版不会卸载驱动。
 2. 在 Windows 声音设置中确认日常默认播放设备仍是耳机或音箱。保留 CABLE Input 和 CABLE Output 的默认名称并启用两者，支持时都设为双声道 48 kHz。不要将系统或游戏播放输出设为 CABLE Input，否则其他人可能听到你的电脑声音。
 3. 连接平板并授权 USB 调试。选择平板、优先原音、仅 VB-CABLE、33 ms，点击启动麦克风。在 Windows 录音机里选择 CABLE Output (VB-Audio Virtual Cable) 录音复听，确认后在游戏里选择相同的输入。若只支持默认通信设备，手动在 Windows 选择该录音端点。启动前后检查游戏的播放设备。
 4. 本模式直接写入 CABLE Input，排除 16 声道端点。端点缺失、重名或改名时停止，绝不改投扬声器。若电平不动，先停麦再试普通麦克风。电平来自送入驱动前的 PCM，仍须用录音机确认下游。
@@ -57,6 +64,12 @@
 
 ```powershell
 .\Dependencies\LinkHost.exe devices
+.\Dependencies\LinkHost.exe outputs
+.\Dependencies\LinkHost.exe speaker default 30 60
+.\Dependencies\LinkHost.exe volume 0
+.\Dependencies\LinkHost.exe volume 60
+.\Dependencies\LinkHost.exe status speaker
+.\Dependencies\LinkHost.exe stop speaker
 .\Dependencies\LinkHost.exe mic mic-unprocessed 33 meter
 .\Dependencies\LinkHost.exe start 3 --orientation=0
 .\Dependencies\LinkHost.exe status

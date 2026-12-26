@@ -1,6 +1,10 @@
 using System.IO.Pipes;
 using System.Text.Json;
 
+if(args is ["outputs"]){
+    try{Console.WriteLine(JsonSerializer.Serialize(await Playback.List()));return 0;}
+    catch(Exception e){Console.Error.WriteLine(e.Message);return 2;}
+}
 if(args is ["backends"]){
     try{Console.WriteLine(JsonSerializer.Serialize(await Endpoint.Scan()));return 0;}
     catch(Exception e){Console.Error.WriteLine(e.Message);return 2;}
@@ -18,22 +22,28 @@ using var mutex=new Mutex(false,Wire.Name+".owner"+(harness?"."+Environment.Proc
 if(!first)return 0;
 var camera=new Session();
 var audio=new Session();
+var speaker=new Session();
 Session last=camera;
 bool exit=false;
 async Task<Snapshot> Handle(string command){
     var a=command.Split(' ',StringSplitOptions.RemoveEmptyEntries);
-    var session=a.Length>0&&a[0]=="mic"?audio:camera;
+    var session=a.FirstOrDefault() switch{"mic"=>audio,"speaker" or "volume"=>speaker,_=>camera};
     Snapshot Reply(Device[]? list=null,Session? selected=null){
-        var c=camera.View();var m=audio.View();
-        if(selected==null&&camera.Busy&&audio.Busy)return new("Dual",Math.Max(c.Generation,m.Generation),"Camera + microphone",list??[],c,m);
-        var v=(selected??(camera.Busy?camera:audio.Busy?audio:last))==audio?m:c;
-        return new(v.State,v.Generation,v.Detail,list??[],c,m);
+        var c=camera.View();var m=audio.View();var s=speaker.View();
+        int count=(camera.Busy?1:0)+(audio.Busy?1:0)+(speaker.Busy?1:0);
+        if(selected==null&&count>1)return new(count==3?"Triple":"Dual",Math.Max(s.Generation,Math.Max(c.Generation,m.Generation)),"Concurrent",list??[],c,m,s);
+        var current=selected??(camera.Busy?camera:audio.Busy?audio:speaker.Busy?speaker:last);
+        var v=current==audio?m:current==speaker?s:c;
+        return new(v.State,v.Generation,v.Detail,list??[],c,m,s);
     }
-    Snapshot Reject(string why)=>new("Error",session.Generation,why,[],camera.View(),audio.View());
+    Snapshot Reject(string why)=>new("Error",session.Generation,why,[],camera.View(),audio.View(),speaker.View());
     if(a.Length==0||!Contract.Commands.Contains(a[0]))return Reject("Unknown request");
     switch(a[0]){
         case "devices":return Reply(await Devices.List());
-        case "start":case "mic":
+        case "volume":
+            if(a.Length!=2||!int.TryParse(a[1],out int level)||level<0||level>100||!speaker.Busy)return Reject("volume 0..100");
+            speaker.SetVolume(level);return Reply(null,speaker);
+        case "start":case "mic":case "speaker":
             if(session.Busy)return Reject("Already running");
             string orientation=Contract.Orientations[0];
             if(a[0]=="start" && a.Length>=3 && a[^1].StartsWith("--orientation=")){
@@ -41,10 +51,19 @@ async Task<Snapshot> Handle(string command){
                 if(!Contract.Orientations.Contains(orientation) || a[1]=="pattern")return Reject("Invalid landscape orientation");
             }
             Mic? mic=null;
-            if(a[0]=="mic"){
+            Output? output=null;
+            if(a[0]=="speaker"){
+                if(audio.Listening)return Reject("请先关闭麦克风监听，避免数字回灌");
+                if(a.Length is not (4 or 5)||!Playback.Valid(a[1])||!int.TryParse(a[2],out int target)||
+                    !Contract.SpeakerBuffers.Contains(target)||!int.TryParse(a[3],out int gain)||gain<0||gain>100)
+                    return Reject("speaker OUTPUT BUFFER VOLUME [alias]");
+                output=new(a[1],target);speaker.SetVolume(gain);
+                a=a.Length==5?["speaker","speaker",a[4]]:["speaker","speaker"];
+            }else if(a[0]=="mic"){
                 if(a.Length is not (4 or 5) || !Contract.Sources.Contains(a[1]) ||
                    !int.TryParse(a[2],out int ms) || !Contract.Buffers.Contains(ms) ||
                    !Contract.Routes.Contains(a[3]))return Reject("mic SOURCE BUFFER ROUTE [alias]");
+                if(a[3]=="listen"&&speaker.Busy)return Reject("请先关闭平板扬声器，避免数字回灌");
                 mic=new(a[1],ms,a[3]);
                 a=a.Length==5?["mic","audio",a[4]]:["mic","audio"];
             }else if(a.Length>3||a.Length<2||!Contract.Modes.Contains(a[1]))return Reject("start 3|1 [alias] or start pattern");
@@ -55,17 +74,17 @@ async Task<Snapshot> Handle(string command){
                 if(chosen==null||chosen.State!="device")return Reject(chosen?.State??"Select one USB device");
                 serial=Devices.Serial(chosen.Id);
             }
-            session.Begin(a[1],serial,mic,orientation);last=session;return Reply(null,session);
+            session.Begin(a[1],serial,mic,orientation,output);last=session;return Reply(null,session);
         case "status":case "quit":case "stop":
             if(a.Length>2 || a.Length==2 && (a[0]=="quit"||!Contract.Channels.Contains(a[1])))
-                return Reject("status [camera|mic], stop [camera|mic], quit");
+                return Reject("status [camera|mic|speaker], stop [camera|mic|speaker], quit");
             if(a.Length==2){
-                var target=a[1]=="mic"?audio:camera;
+                var target=a[1]=="mic"?audio:a[1]=="speaker"?speaker:camera;
                 if(a[0]=="stop")await target.Shutdown();
                 return Reply(null,target);
             }
             if(a[0]!="status"){
-                await Task.WhenAll(camera.Shutdown(),audio.Shutdown());
+                await Task.WhenAll(camera.Shutdown(),audio.Shutdown(),speaker.Shutdown());
                 exit=a[0]=="quit";
             }
             break;
@@ -92,5 +111,5 @@ try{
         await w.WriteLineAsync(JsonSerializer.Serialize(result));
     }catch(IOException){}catch(TimeoutException){}
  }
-}finally{await Task.WhenAll(camera.Stop(),audio.Stop());}
+}finally{await Task.WhenAll(camera.Stop(),audio.Stop(),speaker.Stop());}
 return 0;

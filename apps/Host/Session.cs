@@ -7,21 +7,21 @@ sealed partial class Session {
     public volatile int Attempt;
     Settings? config;
     volatile Levels? meter;
-    public ChannelState View()=>new(Busy && (State is "Failed" or "Idle")?"Closing":State,Generation,Detail,Attempt,config,State=="Audio"?meter:null);
+    public ChannelState View()=>new(Busy && (State is "Failed" or "Idle")?"Closing":State,Generation,Detail,Attempt,config,State=="Audio"?meter:null,volume);
     public async Task Shutdown(){await Stop();await Reconcile();}
     public Task Running=Task.CompletedTask;
     CancellationTokenSource? stop;
     public bool Busy=>!Running.IsCompleted;
     string orientation="0";
     long firstSample;
-    public void Begin(string mode,string? serial,Mic? mic,string transform){
+    public void Begin(string mode,string? serial,Mic? mic,string transform,Output? speaker=null){
         if(Busy)throw new InvalidOperationException();
         orientation=transform;
-        config=new(serial==null?null:Devices.Alias(serial),mode,transform,mic?.Source,mic?.Route,mic?.Buffer??0);
+        config=new(serial==null?null:Devices.Alias(serial),mode,transform,mic?.Source,speaker?.Id??mic?.Route,speaker?.Buffer??mic?.Buffer??0);
         meter=null;
         stop?.Dispose();stop=new();
-        Generation++;Attempt=0;State="Starting";Detail=mic?.Source??(mode=="pattern"?"Pattern":"Camera "+mode);
-        Running=Run(mode,serial,stop.Token,mic);
+        Generation++;Attempt=0;State="Starting";Detail=mic?.Source??(speaker!=null?"Speaker":mode=="pattern"?"Pattern":"Camera "+mode);
+        Running=Run(mode,serial,stop.Token,mic,speaker);
     }
     public async Task Stop(){
         if(!Busy){State="Idle";Detail="Stopped";return;}
@@ -86,7 +86,7 @@ sealed partial class Session {
             try{await Devices.Release(lease,lease.Generation);pending.Remove(lease);}catch{}
         }
     }
-    async Task Run(string mode,string? serial,CancellationToken token,Mic? mic){
+    async Task Run(string mode,string? serial,CancellationToken token,Mic? mic,Output? speaker){
         try{
             if(mode=="pattern"){
                 using var bars=Devices.Spawn("Pattern.exe",[],new(){["HOSHI_MAP"]=""});
@@ -96,16 +96,16 @@ sealed partial class Session {
                 return;
             }
             string map="Local\\HoshiLink-"+Guid.NewGuid().ToString("N");
-            using var broker=mic!=null?null:Devices.Spawn("Broker.exe",[],new(){["HOSHI_MAP"]=map});
+            using var broker=mic!=null||speaker!=null?null:Devices.Spawn("Broker.exe",[],new(){["HOSHI_MAP"]=map});
             try{
                 if(broker!=null && await broker.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(12),token)!="ready")throw new IOException();
                 for(int n=0;;n++){
                     token.ThrowIfCancellationRequested();
                     await Reconcile();
-                    firstSample=0;Attempt++;State="Starting";Detail=$"{mic?.Source??("Camera "+mode)} · attempt {Attempt}";
+                    firstSample=0;Attempt++;State="Starting";Detail=$"{mic?.Source??(speaker!=null?"Speaker":"Camera "+mode)} · attempt {Attempt}";
                     string reason;
                     try{
-                        reason=mic!=null?await Microphone(mic,serial!,token):await Capture(broker!,map,serial!,mode,token);
+                        reason=speaker!=null?await Downlink(speaker,serial!,token):mic!=null?await Microphone(mic,serial!,token):await Capture(broker!,map,serial!,mode,token);
                     }
                     catch(IOException) when(broker?.HasExited!=true){reason="transport error";}
                     catch(TimeoutException) when(broker?.HasExited!=true){reason="timeout";}
@@ -121,7 +121,7 @@ sealed partial class Session {
                 }
             }finally{if(broker!=null)await Close(broker,true);}
         }catch(OperationCanceledException){State="Idle";Detail="Stopped";}
-        catch(Exception ex){State="Failed";Detail=(mic==null?"Check registration and files · ":"Microphone failed · ")+ex.GetType().Name;}
+        catch(Exception ex){State="Failed";Detail=(speaker!=null?"Speaker · ":mic==null?"Check registration and files · ":"Microphone failed · ")+ex.GetType().Name;}
         finally{if(pending.Count!=0)Detail+=" · cleanup pending";}
     }
 }

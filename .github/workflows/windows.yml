@@ -46,6 +46,8 @@ jobs:
       - name: Native scrcpy, MF and NV12
         timeout-minutes: 9
         run: python tools/windows.py
+      - name: Android receiver and wire verification
+        run: python tools/android.py
       - name: WinUI window and pipe
         id: window
         timeout-minutes: 2
@@ -94,7 +96,7 @@ jobs:
       - name: Hash first-party binaries
         run: |
           Set-Location dist
-          $files = 'Launch.exe','HoshiLink.exe','HoshiLink.dll','LinkHost.exe','LinkHost.dll','Probe.exe','Broker.exe','Pattern.exe','ScrcpySource.dll','scrcpy-mf.exe','LinkHost.deps.json','HoshiLink.deps.json','LinkHost.runtimeconfig.json','HoshiLink.runtimeconfig.json'
+          $files = 'Launch.exe','HoshiLink.exe','HoshiLink.dll','LinkHost.exe','LinkHost.dll','Probe.exe','Broker.exe','Pattern.exe','ScrcpySource.dll','scrcpy-mf.exe','Speaker.exe','hoshilink-speaker.jar','LinkHost.deps.json','HoshiLink.deps.json','LinkHost.runtimeconfig.json','HoshiLink.runtimeconfig.json'
           $files | ForEach-Object { "$((Get-FileHash $_).Hash.ToLower())  $_" } | Set-Content SHA256SUMS -Encoding ascii
           Get-Content SHA256SUMS
       - uses: actions/upload-artifact@v6
@@ -116,4 +118,40 @@ jobs:
             dist/Pattern.exe
             dist/ScrcpySource.dll
             dist/scrcpy-mf.exe
+            dist/Speaker.exe
+            dist/hoshilink-speaker.jar
           retention-days: 5
+      - name: Assemble and verify portable release
+        if: startsWith(github.event.head_commit.message, 'Release v0.3.0 ')
+        run: python tools/release.py
+      - uses: actions/upload-artifact@v6
+        if: startsWith(github.event.head_commit.message, 'Release v0.3.0 ')
+        with:
+          name: portable-0.3.0
+          path: release/*
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    needs: windows
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v0.3.0 ')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: portable-0.3.0
+      - name: Publish tested preview and verify remote asset digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          sha256sum -c SHA256SUMS.txt
+          gh release create v0.3.0 --target "$GITHUB_SHA" --prerelease --title 'HoshiLink 0.3.0 · USB 扬声器预览' --notes 'Windows 11 x64 便携版。下载 HoshiLink-0.3.0-win-x64.zip，退出旧后台后解压至新目录。Android 8+ 已授权 USB 调试，无需安装 APK。开启平板扬声器将转发所选播放设备的全部声音，建议先调低平板音量。电脑仍可能出声，实际延迟和外放回声待实机验证。第三方库对应源码另附。' HoshiLink-0.3.0-win-x64.zip HoshiLink-0.3.0-library-sources.zip SHA256SUMS.txt
+          gh release view v0.3.0 --json url,assets,isPrerelease,targetCommitish
+          mkdir remote
+          gh release download v0.3.0 --dir remote
+          cmp SHA256SUMS.txt remote/SHA256SUMS.txt
+          cd remote
+          sha256sum -c SHA256SUMS.txt

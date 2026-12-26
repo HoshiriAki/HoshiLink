@@ -15,7 +15,31 @@
 static int exists(const char *path){
     FILE *f=fopen(path,"rb"); if(!f)return 0;fclose(f);return 1;
 }
+static int speaker(int readback){
+#ifdef _WIN32
+    _setmode(_fileno(readback?stdin:stdout),_O_BINARY);
+#endif
+    struct {unsigned magic,seq,volume,count;float samples[480];} b={827085896u,0,100,240,{0}};
+    for(unsigned i=0;;i++){
+        if(readback){
+            if(fread(&b,1,sizeof(b),stdin)!=sizeof(b))return 0;
+            if(b.magic!=827085896u||b.count!=240||b.volume>100)return 1;
+            for(int j=0;j<480;j++)if(b.samples[j]!=(b.volume?(j-240)/256.f:0))return 1;
+            if(exists("speaker.fail"))return 2;
+            printf("HLSP %u 0 0 0 1440 %u\n",240*(i+1),b.volume);
+        }else{
+            b.seq=i;
+            if(exists("switch.output"))return 4;
+            for(int j=0;j<480;j++)b.samples[j]=(j-240)/256.f;
+            if(fwrite(&b,1,sizeof(b),stdout)!=sizeof(b))return 1;
+            delay();
+        }
+    }
+}
 static int adb(int n,char **v){
+    if(n==6&&!strcmp(v[3],"push")&&strstr(v[5],"hoshilink-p04-speaker-"))return 0;
+    if(n==7&&!strcmp(v[3],"shell")&&!strcmp(v[4],"rm")&&strstr(v[6],"hoshilink-p04-speaker-"))return 0;
+    if(n==6&&!strcmp(v[3],"shell")&&!strcmp(v[4],"-T")&&strstr(v[5],"link.hoshi.Speaker"))return speaker(1);
     if(n==2&&!strcmp(v[1],"start-server"))return 0;
     if(n>=5&&!strcmp(v[3],"push"))return strstr(v[n-1],"hoshilink-p03b-")?0:1;
     if(n>=5&&!strcmp(v[3],"shell")){
@@ -59,6 +83,7 @@ static int adb(int n,char **v){
 }
 int main(int argc,char **argv){
     setbuf(stdout,NULL);
+    if(strstr(argv[0],"Speaker.exe"))return speaker(0);
     if(strstr(argv[0],"adb.exe"))return adb(argc,argv);
     if(strstr(argv[0],"Broker.exe")){
         puts("ready");int seq=0;char s[32];

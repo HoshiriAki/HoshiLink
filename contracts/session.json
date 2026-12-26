@@ -1,12 +1,14 @@
 {
-  "protocol": 5,
+  "protocol": 6,
   "commands": [
     "devices",
     "status",
     "start",
     "stop",
     "quit",
-    "mic"
+    "mic",
+    "speaker",
+    "volume"
   ],
   "modes": [
     "3",
@@ -42,11 +44,13 @@
   "outputMs": 5,
   "channels": [
     "camera",
-    "mic"
+    "mic",
+    "speaker"
   ],
   "devicePaths": [
     "/data/local/tmp/hoshilink-p03b-camera.jar",
-    "/data/local/tmp/hoshilink-p03b-mic.jar"
+    "/data/local/tmp/hoshilink-p03b-mic.jar",
+    "/data/local/tmp/hoshilink-p04-speaker.jar"
   ],
   "orientations": [
     "0",
@@ -64,5 +68,14 @@
   "soakSeconds": 60,
   "jitterUs": 2000,
   "refreshMs": 4000,
-  "statusMs": 500
+  "statusMs": 500,
+  "speakerMagic": 827085896,
+  "speakerFrames": 240,
+  "speakerHeader": 16,
+  "speakerBuffers": [
+    30,
+    20,
+    50,
+    80
+  ]
 }

@@ -17,7 +17,7 @@ with scratch() as temp:
     os.chdir(folder)
     cc=[sys.executable,'-m','ziglang','cc','-target','x86_64-windows-gnu'] if win else ['gcc']
     subprocess.run(cc+[str(root/'tests/device.c'),'-o','adb.exe'],check=True)
-    for f in ('Broker.exe','scrcpy-mf.exe'):shutil.copy('adb.exe',f)
+    for f in ('Broker.exe','scrcpy-mf.exe','Speaker.exe'):shutil.copy('adb.exe',f)
     host=subprocess.Popen([str(folder/'LinkHost.exe'),'serve'] if win else ['./LinkHost','simulate'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
     def send(cmd):
         if win:
@@ -96,6 +96,39 @@ with scratch() as temp:
         send('stop');wait('Idle','Idle')
         both(start);drop('mic.fail');wait('Live','Retry');send('stop mic');resume('mic.fail')
         time.sleep(2.2);wait('Live','Idle')
+        send("stop");wait("Idle","Idle")
+        def speaker(state):
+            until=time.monotonic()+18
+            while time.monotonic()<until:
+                r=send('status speaker')
+                if r['Speaker']['State']==state:return r
+                time.sleep(.08)
+            raise AssertionError(r)
+        assert send('speaker default 30 60')['State']=='Starting'
+        speaker('Playing')
+        assert send('mic mic 33 listen')['State']=='Error'
+        assert send('volume 101')['State']=='Error'
+        assert send('volume 0')['State']!='Error'
+        speaker('Muted')
+        send('volume 100');speaker('Playing')
+        for fault in ('switch.output','speaker.fail'):
+            drop(fault);speaker('Retry');resume(fault);speaker('Playing')
+        live=both(start)
+        assert live['State']=='Triple' and live['Speaker']['State']=='Playing'
+        send('stop speaker');speaker('Idle')
+        time.sleep(.35)
+        result=wait('Live','Audio')
+        for k in ('Mic','Camera'):same(live,result,k)
+        send('stop');wait('Idle','Idle')
+        send('mic mic 33 listen');wait('Idle','Audio')
+        assert send('speaker default 30 60')['State']=='Error'
+        send('stop mic')
+        assert send('speaker default 1 60')['State']=='Error'
+        assert send('speaker default 30 60')['State']=='Starting'
+        speaker('Playing')
+        drop('unplug');speaker('Retry');resume('unplug');speaker('Playing')
+        drop('revoked');speaker('Failed');resume('revoked')
+        print('PASS P04 float transfer, mute, volume, route exclusion both orders, output change, three channels, unplug, revoke',flush=True)
         send('quit');assert host.wait(timeout=10)==0 and not links()
         print('PASS stop during retry, quit, no residual leases',flush=True)
     finally:

@@ -61,7 +61,7 @@ sealed partial class PanelApp {
         window=new Window{Title="HoshiLink  ·  设备控制台"};
         if(Microsoft.UI.Composition.SystemBackdrops.MicaController.IsSupported())window.SystemBackdrop=new MicaBackdrop();
         window.ExtendsContentIntoTitleBar=true;
-        var title=new TitleBar{Title="HoshiLink",Subtitle="0.2.5",IconSource=new FontIconSource{Glyph="\uE720"}};
+        var title=new TitleBar{Title="HoshiLink",Subtitle="0.3.0",IconSource=new FontIconSource{Glyph="\uE720"}};
         Trace(Desktop.Fit(window));
         status=Text("正在连接后台",25);sync=Text("正在同步…",12,.75);message=Text();
         refresh=ActionButton("刷新设备",()=>_=Run("devices",true));
@@ -100,13 +100,14 @@ sealed partial class PanelApp {
         var drivers=ActionButton("驱动目录",()=>Open(@"..\Drivers"));
         var tools=Card(Stack(Text("诊断与工具",18),Text("自检会向虚拟麦克风发送测试音。请先关麦并离开语音通话。",13,.82),
             Row(check,drivers),ActionButton("打开样本目录工具",()=>Open(@"..\Tools\03-Samples.cmd"))));
-        var right=Stack(camera,tools);
+        var right=Stack(SpeakerPanel(),camera);
+        var left=Stack(sound,tools);
         var channels=new Grid{ColumnSpacing=14,RowSpacing=14};
         foreach(var i in new[]{0,1}){
             channels.ColumnDefinitions.Add(new(){Width=new GridLength(1,GridUnitType.Star)});
             channels.RowDefinitions.Add(new(){Height=GridLength.Auto});
         }
-        channels.Children.Add(sound);channels.Children.Add(right);
+        channels.Children.Add(left);channels.Children.Add(right);
         bool? compact=null;
         void Layout(double width){
             bool small=width<790;
@@ -119,7 +120,7 @@ sealed partial class PanelApp {
         }
         quit=ActionButton("退出后台",()=>_=Run("quit"));
         var page=Stack(Row(Stack(status,sync),refresh),device,message,channels,
-            Row(Text("关闭窗口会保留采集。退出后台会停止两路采集。",13,.75),quit));
+            Row(Text("关闭窗口会保留采集。退出后台会停止全部会话。",13,.75),quit));
         page.Margin=new Thickness(24,12,24,24);page.MaxWidth=1120;
         page.SizeChanged+=(_,e)=>Layout(e.NewSize.Width);
         Layout(900);
@@ -131,7 +132,7 @@ sealed partial class PanelApp {
         title.Loaded+=(_,_)=>Trace($"WinUI TitleBar={window.ExtendsContentIntoTitleBar}");
         window.Content=shell;window.SetTitleBar(title);
         timer=new(){Interval=TimeSpan.FromMilliseconds(Contract.StatusMs)};
-        timer.Tick+=(_,_)=>{if(!pending&&!command)_=Run(!devices.IsDropDownOpen&&Environment.TickCount64>=nextScan?"devices":"status");};
+        timer.Tick+=(_,_)=>Tick();
         window.Closed+=(_,_)=>{closed=true;timer.Stop();};
         mode.SelectionChanged+=(_,_)=>Update();route.SelectionChanged+=(_,_)=>Update();
         Update();window.Activate();timer.Start();_=Run("devices");
@@ -142,7 +143,7 @@ sealed partial class PanelApp {
             devices.Items.Clear();list=next;
             foreach(var d in list)devices.Items.Add($"{d.Model}  ·  {d.Id}  ·  "+(d.State switch{"device"=>"已连接","unauthorized"=>"待授权",_=>"离线"}));
         }
-        bool pinned=automatic.IsChecked!=true||runningMic||runningCam&&mode.SelectedIndex!=Array.IndexOf(Contract.Modes,"pattern");
+        bool pinned=automatic.IsChecked!=true||runningSpeaker||runningMic||runningCam&&mode.SelectedIndex!=Array.IndexOf(Contract.Modes,"pattern");
         var index=Selection.Pick(list,selected,pinned);
         if(devices.SelectedIndex!=index)devices.SelectedIndex=index;
         if(devices.SelectedIndex>=0)selected=list[devices.SelectedIndex].Id;
@@ -162,7 +163,7 @@ sealed partial class PanelApp {
         usb.Text=Ready?"已授权   ·   "+list[devices.SelectedIndex].Model:
             list.Any(x=>x.State=="unauthorized")?"请在平板上允许 USB 调试":
             list.Length==0?"等待 USB 连接":devices.SelectedIndex<0?"请选择已授权的设备，或等待原设备重新连接":"设备离线";
-        bool busy=runningMic||runningCam&&!pattern;
+        bool busy=runningSpeaker||runningMic||runningCam&&!pattern;
         automatic.IsEnabled=devices.IsEnabled=!busy;
         route.IsEnabled=source.IsEnabled=!runningMic;
         buffer.IsEnabled=!runningMic&&(pair||output=="listen");
@@ -170,6 +171,9 @@ sealed partial class PanelApp {
         mic.Content=runningMic?"停止麦克风":"开启麦克风";
         cam.Content=runningCam?"停止相机":pattern?"测试彩条":"开启相机";
         mic.IsEnabled=!command&&online&&(runningMic||Ready);cam.IsEnabled=!command&&online&&(runningCam||pattern||Ready);
+        this.output.IsEnabled=latency.IsEnabled=!runningSpeaker;
+        play.Content=runningSpeaker?"停止扬声器":"开启扬声器";
+        play.IsEnabled=!command&&online&&(runningSpeaker||Ready&&this.output.SelectedIndex>=0);
         refresh.IsEnabled=!command&&!scanning;quit.IsEnabled=!command;
         message.Visibility=message.Text.Length==0?Visibility.Collapsed:Visibility.Visible;
     }
@@ -230,7 +234,11 @@ sealed partial class PanelApp {
         try{
             if(cmd=="devices"){
                 nextScan=Environment.TickCount64+Contract.RefreshMs;
-                sync.Text="刷新中…";_=Scan();
+                sync.Text="刷新中…";_=Scan();_=Outputs();
+            }
+            if(cmd=="speaker"){
+                if(!Ready||output.SelectedIndex<0)return;
+                cmd=$"speaker {playbackId} {Contract.SpeakerBuffers[latency.SelectedIndex]} {Level} {list[devices.SelectedIndex].Id}";
             }
             if(cmd=="mic"){
                 if(!Ready)return;
@@ -251,6 +259,10 @@ sealed partial class PanelApp {
             }
             online=true;
             if(reply.Mic is {} m&&reply.Camera is {} c)Show(m,c);
+            if(reply.Speaker is {} speaker){
+                ShowSpeaker(speaker);
+                if(runningSpeaker)status.Text=runningMic||runningCam?"多路设备会话":"扬声器会话";
+            }
             if(cmd=="devices"||!devices.IsDropDownOpen)Bind(cmd=="devices"?reply.Devices:list);
             sync.Text=$"后台在线   ·   状态更新于 {DateTime.Now:HH:mm:ss}";
             if(cmd=="devices"){
@@ -259,7 +271,7 @@ sealed partial class PanelApp {
             }
         }catch(Exception ex){
             Trace(ex.ToString());online=false;status.Text="等待后台连接";sync.Text="状态已过期 · 正在重试   "+ex.GetType().Name;
-            audio.Text=video.Text="状态未知";peak.Value=0;frames.Text=detail.Text="";
+            feed.Text=audio.Text=video.Text="状态未知";peak.Value=0;frames.Text=detail.Text="";
         }finally{pending=false;if(action||manual)command=false;if(!closed)Update();}
     }
 }
