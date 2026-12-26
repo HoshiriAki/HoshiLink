@@ -24,6 +24,7 @@ sealed partial class PanelApp : Application, IXamlMetadataProvider {
         Trace("Main");
         AppDomain.CurrentDomain.UnhandledException+=(_,e)=>Trace(e.ExceptionObject.ToString()??"Unhandled");
         WinRT.ComWrappersSupport.InitializeComWrappers();
+        Desktop.PrepareLanguages();
         Application.Start(_=>{
             SynchronizationContext.SetSynchronizationContext(
                 new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
@@ -52,7 +53,7 @@ sealed partial class PanelApp : Application, IXamlMetadataProvider {
         Trace("Controls");
         devices=new(){HorizontalAlignment=HorizontalAlignment.Stretch,PlaceholderText="请连接已授权的 USB 设备"};
         mode=new(){HorizontalAlignment=HorizontalAlignment.Stretch};
-        status=new(){FontSize=17};video=new(){TextWrapping=TextWrapping.Wrap};
+        status=new(){FontSize=17,TextWrapping=TextWrapping.Wrap};video=new(){TextWrapping=TextWrapping.Wrap};
         details=new(){TextWrapping=TextWrapping.Wrap};
         message=new(){TextWrapping=TextWrapping.Wrap};
         timer=new(){Interval=TimeSpan.FromMilliseconds(500)};
@@ -60,7 +61,7 @@ sealed partial class PanelApp : Application, IXamlMetadataProvider {
         window=new Window{Title="HoshiLink  ·  USB Audio & Camera"};
         if(Microsoft.UI.Composition.SystemBackdrops.MicaController.IsSupported())window.SystemBackdrop=new MicaBackdrop();
         Trace("Content");
-        window.AppWindow.Resize(new SizeInt32(720,870));
+        Trace(Desktop.Fit(window));
         var page=new StackPanel{Spacing=10,Margin=new Thickness(32)};
         void Label(string text,double size=14)=>page.Children.Add(new TextBlock{Text=text,FontSize=size,TextWrapping=TextWrapping.Wrap});
         Button Action(string text,string cmd){
@@ -86,11 +87,25 @@ sealed partial class PanelApp : Application, IXamlMetadataProvider {
             "mic"=>"普通麦克风","mic-voice-recognition"=>"语音识别","mic-voice-communication"=>"语音通话",_=>x}));
         route=Choose(Contract.Routes.Select(x=>x switch{
             "meter"=>"仅看电平   ·   不播放，不录音",
+            "cable"=>"虚拟麦克风   ·   VB-CABLE → CABLE Output",
             "listen"=>"输出到 Windows   ·   耳机 / MIXLINE，请勿外放",
             "sample"=>"保存 10 秒原音 WAV   ·   不播放，完成后自动停止",_=>x}));
         buffer=Choose(Contract.Buffers.Select(b=>$"播放缓冲目标   {b} ms   +   输出请求 {Contract.OutputMs} ms"+(b==24?"   ·   实验":"")));
         buffer.IsEnabled=false;
-        route.SelectionChanged+=(_,_)=>buffer.IsEnabled=Contract.Routes[route.SelectedIndex]=="listen";
+        var help=new StackPanel{Spacing=6,Visibility=Visibility.Collapsed};
+        help.Children.Add(new TextBlock{Text="首次使用请单独解压驱动包，运行 VBCABLE_Setup_x64.exe。重启后在游戏中选择 CABLE Output。",TextWrapping=TextWrapping.Wrap});
+        var driver=new Button{Content="打开驱动文件夹"};
+        driver.Click+=(_,_)=>{
+            var path=Path.GetFullPath(@"..\Drivers",AppContext.BaseDirectory);
+            if(Directory.Exists(path))System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path){UseShellExecute=true});
+            else message.Text="未找到 Drivers，请查看使用说明";
+        };
+        help.Children.Add(driver);page.Children.Add(help);
+        route.SelectionChanged+=(_,_ )=>{
+            var selected=route.SelectedIndex<0?"":Contract.Routes[route.SelectedIndex];
+            buffer.IsEnabled=selected is "listen" or "cable";
+            help.Visibility=selected=="cable"?Visibility.Visible:Visibility.Collapsed;
+        };
         var audioRow=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8};
         audioRow.Children.Add(Action("启动麦克风","mic"));
         audioRow.Children.Add(Action("停止麦克风","stop mic"));
@@ -111,7 +126,11 @@ sealed partial class PanelApp : Application, IXamlMetadataProvider {
         Label("在面捕软件中选择 scrcpy MF 5.2。相机模式不采音。");
         Label("关闭本窗口后采集会继续。重新打开可管理同一会话，或点击退出后台按钮停止采集并退出后台。");
 
-        window.Content=new ScrollViewer{Content=page};
+        page.SizeChanged+=(_,e)=>{
+            var direction=e.NewSize.Width<410?Orientation.Vertical:Orientation.Horizontal;
+            row.Orientation=audioRow.Orientation=direction;
+        };
+        window.Content=new ScrollViewer{Content=page,HorizontalScrollMode=ScrollMode.Disabled};
         window.Closed+=(_,_)=>{closed=true;timer.Stop();};
         window.Activate();
         Trace("Activated");

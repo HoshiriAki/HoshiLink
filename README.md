@@ -4,7 +4,7 @@ Use an Android device as a webcam, microphone, extra display or speaker for Wind
 
 HoshiLink 是一个个人开源项目，目标是让闲置的 Android 手机和平板承担电脑外设的工作。你可以只开麦克风进行语音通话，也可以把前置摄像头交给面捕软件，同时将平板屏幕用作第二块桌面。
 
-**P03b · Windows 11 x64 实机候选。** 现可分别启停 USB 麦克风和虚拟摄像头，或在同一台设备上同时开启。系统录音端点仍依赖外部路由。
+**0.2.2 · Windows 11 x64 实机候选。** 现可分别启停 USB 麦克风和虚拟摄像头，或在同一台设备上同时开启。支持直连 VB-CABLE，无需混音软件。驱动按原厂许可单独安装。
 
 [双路验收](packaging/START-HERE.md) · [构建与测试](docs/P03b.md) · [Windows Actions](https://github.com/HoshiriAki/HoshiLink/actions/workflows/windows.yml)
 

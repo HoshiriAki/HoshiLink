@@ -30,3 +30,18 @@ with tempfile.TemporaryDirectory() as temp,socket.socket() as sock:
             proc.communicate(b'quit\n',timeout=8)
     finally:
         if proc.poll() is None:proc.kill();proc.wait()
+
+    # A dummy SDL driver has no matching endpoints. The production client must not
+    # substitute its default output even if a playback device exists.
+    env.update(HOSHI_MIC='cable',SDL_AUDIO_DRIVER='dummy')
+    proc=subprocess.Popen(proc.args,cwd=tmp,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE)
+    try:
+        conn,_=sock.accept()
+        with conn:
+            conn.sendall(b'\0'+b'Tablet'.ljust(64,b'\0')+b'\0raw'+struct.pack('>QI',0,len(chunk))+chunk)
+            time.sleep(1)
+        out,_=proc.communicate(timeout=12)
+        assert b'HLERR cable' in out and b'HLPCM' not in out,out
+        print('PASS missing VB-CABLE, no default output fallback')
+    finally:
+        if proc.poll() is None:proc.kill();proc.wait()

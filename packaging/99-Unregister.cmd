@@ -1,5 +1,6 @@
 @echo off
 setlocal
+set "PSModulePath="
 set "PATH=%SystemRoot%\System32;%SystemRoot%\System32\WindowsPowerShell\v1.0"
 set "D=%ProgramFiles%\ScrcpyMF52"
 set "F=%ProgramData%\ScrcpyMF52-Frames"

@@ -5,7 +5,7 @@ Windows 11 x64 · Android 11+ · USB 调试 · 不需要注册摄像头，也不
 ## 先听原音
 
 1. 普通权限打开 HoshiLink.exe。选平板，保留「优先原音」和「仅看电平」，点启动麦克风。说话时 peak 和 RMS 应变化。此档不播放也不保存文件。停止麦克风后再切换模式。
-2. 选「保存 10 秒原音 WAV」。启动后前 2 秒安静，后 8 秒用平时语音的距离说话。收到 480000 帧后自动停止，显示 Saved。双击 03-Samples.cmd 查看本机样本分析并打开目录。该文件来自播放缓冲之前，默认不会上传。样本请自行管理。
+2. 选「保存 10 秒原音 WAV」。启动后前 2 秒安静，后 8 秒用平时语音的距离说话。收到 480000 帧后自动停止，显示 Saved。双击 Tools/03-Samples.cmd 查看本机样本分析并打开目录。该文件来自播放缓冲之前，默认不会上传。样本请自行管理。
 3. 对照「普通麦克风」「语音识别」「语音通话」。同一位置、音量、话术，每种至少两次。未处理请求可能被系统忽略或拒绝。无声或启动失败先试普通麦克风，检查系统麦克风开关及其他录音程序。程序不会偷偷切换输入源。
 4. First2sDbFS 是前两秒的均方根电平，安静时可估计背景声。Last8sDbFS 是后八秒，PeakDbFS 为全段峰值。FullScaleSamples 统计达到数字极值的样本，频繁出现应降低声压或拉远距离。IdenticalChannels 为 true 表示两路逐样本相同。数字静音用 -120 表示。
 
@@ -20,19 +20,19 @@ Windows 11 x64 · Android 11+ · USB 调试 · 不需要注册摄像头，也不
 
 ## 命令行
 
-在解压目录打开 PowerShell，以下命令逐条运行。启动后等几秒再查询。多设备时在 mic 命令最后追加 devices 显示的临时别名。
+在便携包根目录打开 PowerShell，以下命令逐条运行。启动后等几秒再查询。多设备时在 mic 命令最后追加 devices 显示的临时别名。
 
 ```powershell
-.\LinkHost.exe devices
-.\LinkHost.exe mic mic-unprocessed 33 meter
-.\LinkHost.exe status
-.\LinkHost.exe stop mic
-.\LinkHost.exe mic mic-unprocessed 33 listen
-.\LinkHost.exe status
-.\LinkHost.exe quit
+.\Dependencies\LinkHost.exe devices
+.\Dependencies\LinkHost.exe mic mic-unprocessed 33 meter
+.\Dependencies\LinkHost.exe status
+.\Dependencies\LinkHost.exe stop mic
+.\Dependencies\LinkHost.exe mic mic-unprocessed 33 listen
+.\Dependencies\LinkHost.exe status
+.\Dependencies\LinkHost.exe quit
 ```
 
-第二个参数可用 mic-unprocessed、mic、mic-voice-recognition、mic-voice-communication。最后一项可用 meter、listen、sample。仅 listen 使用缓冲。分析单个样本可运行 .\LinkHost.exe analyze "完整文件路径"。
+第二个参数可用 mic-unprocessed、mic、mic-voice-recognition、mic-voice-communication。最后一项可用 meter、cable、listen、sample。cable 和 listen 使用缓冲。分析单个样本可运行 .\Dependencies\LinkHost.exe analyze "完整文件路径"。
 
 ## 退出与回退
 

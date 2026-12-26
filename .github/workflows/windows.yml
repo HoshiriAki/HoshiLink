@@ -34,11 +34,6 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           Copy-Item work/host/LinkHost.* dist
           python tools/resources.py dist
-      - name: WinUI window and pipe
-        id: window
-        timeout-minutes: 2
-        continue-on-error: true
-        run: ./tools/smoke.ps1
       - name: PCM sample integrity
         timeout-minutes: 4
         run: |
@@ -51,6 +46,14 @@ jobs:
       - name: Native scrcpy, MF and NV12
         timeout-minutes: 9
         run: python tools/windows.py
+      - name: WinUI window and pipe
+        id: window
+        timeout-minutes: 2
+        continue-on-error: true
+        run: |
+          python tools/layout.py dist "work/Portable Test"
+          if ($LASTEXITCODE) { exit 1 }
+          ./tools/smoke.ps1
       - name: Native MF source, color and stale frames
         timeout-minutes: 1
         run: |
@@ -89,7 +92,7 @@ jobs:
       - name: Hash first-party binaries
         run: |
           Set-Location dist
-          $files = 'HoshiLink.exe','HoshiLink.dll','LinkHost.exe','LinkHost.dll','Probe.exe','Broker.exe','Pattern.exe','ScrcpySource.dll','scrcpy-mf.exe','LinkHost.deps.json','HoshiLink.deps.json','LinkHost.runtimeconfig.json','HoshiLink.runtimeconfig.json'
+          $files = 'Launch.exe','HoshiLink.exe','HoshiLink.dll','LinkHost.exe','LinkHost.dll','Probe.exe','Broker.exe','Pattern.exe','ScrcpySource.dll','scrcpy-mf.exe','LinkHost.deps.json','HoshiLink.deps.json','LinkHost.runtimeconfig.json','HoshiLink.runtimeconfig.json'
           $files | ForEach-Object { "$((Get-FileHash $_).Hash.ToLower())  $_" } | Set-Content SHA256SUMS -Encoding ascii
           Get-Content SHA256SUMS
       - uses: actions/upload-artifact@v6
@@ -97,6 +100,7 @@ jobs:
           name: HoshiLink-native-test-${{ github.sha }}
           path: |
             dist/SHA256SUMS
+            dist/Launch.exe
             dist/LinkHost.deps.json
             dist/HoshiLink.deps.json
             dist/LinkHost.runtimeconfig.json

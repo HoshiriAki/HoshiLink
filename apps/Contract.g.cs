@@ -10,7 +10,7 @@ internal static class Contract
     public const int PollMs = 250;
     public static readonly string[] Sources = ["mic-unprocessed", "mic", "mic-voice-recognition", "mic-voice-communication"];
     public static readonly int[] Buffers = [33, 24, 36, 60];
-    public static readonly string[] Routes = ["meter", "listen", "sample"];
+    public static readonly string[] Routes = ["meter", "cable", "listen", "sample"];
     public const int OutputMs = 5;
     public static readonly string[] Channels = ["camera", "mic"];
     public static readonly string[] DevicePaths = ["/data/local/tmp/hoshilink-p03b-camera.jar", "/data/local/tmp/hoshilink-p03b-mic.jar"];

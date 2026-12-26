@@ -35,6 +35,7 @@ sealed partial class Session {
                         line=p.StandardOutput.ReadLineAsync(token).AsTask();
                         if(data=="HLSAVED" && mic.Route=="sample")
                             return File.Exists(file)&&new FileInfo(file).Length==1920044?"Saved "+Path.GetFileName(file):"PCM error · WAV length";
+                        if(data=="HLERR cable")return "PCM error · VB-CABLE 未就绪，请检查 CABLE Input 和 CABLE Output";
                         if(data.StartsWith("HLERR "))return data=="HLERR write"?"PCM error · WAV write":"PCM error · format";
                         var parts=data.Split(' ');
                         if(parts.Length==12 && parts[0]=="HLPCM"){
@@ -42,7 +43,7 @@ sealed partial class Session {
                             if(v[0]>frames){
                                 if(firstSample==0)firstSample=now;
                                 frames=v[0];last=now;
-                                var route=mic.Route=="listen"?$" · {mic.Buffer}+{Contract.OutputMs}ms target · output {v[8]}Hz/{v[9]}ch/{v[10]}f · fill {v[5]} skip {v[6]} drift {v[7]}":"";
+                                var route=mic.Route is "listen" or "cable"?$" · {mic.Buffer}+{Contract.OutputMs}ms target · output {v[8]}Hz/{v[9]}ch/{v[10]}f · fill {v[5]} skip {v[6]} drift {v[7]}":"";
                                 Detail=$"{mic.Source} · {mic.Route} · 48k S16LE ×2 · {frames/48000.0:F1}s · peak {v[1]/10.0:F1} RMS {v[2]/10.0:F1} dBFS · clips {v[3]} gaps {v[4]}{route}";
                                 State="Audio";
                             }

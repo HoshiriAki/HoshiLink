@@ -1,6 +1,7 @@
 @echo off
 setlocal
-cd /d "%~dp0"
+set "PSModulePath="
+cd /d "%~dp0..\Dependencies" || exit /b 1
 set "D=%ProgramFiles%\ScrcpyMF52"
 set "F=%ProgramData%\ScrcpyMF52-Frames"
 set "K=HKLM\SOFTWARE\Classes\CLSID\{C83EB462-5CCA-4312-8991-7BB46E130C92}\InprocServer32"

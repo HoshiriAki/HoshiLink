@@ -9,7 +9,7 @@ if not exist "%D%\*.wav" (
 )
 for %%F in ("%D%\*.wav") do (
     echo %%~nxF
-    LinkHost.exe analyze "%%~fF"
+    "..\Dependencies\LinkHost.exe" analyze "%%~fF"
 )
 explorer.exe "%D%"
 pause

@@ -40,3 +40,6 @@ run(sys.executable,'test.py')
 print('PASS native targets',len(objects),'objects')
 run(*zig,'-I.','-std=c++17','-nostdlib++','-fno-exceptions','-fno-rtti','-s',
     '../tests/source.cpp','-o',out/'SourceTest.exe','-lmfplat','-lmf','-lole32','-luuid')
+run(*zig,'-s','launch.c','-Wl,--subsystem,windows','-luser32','-o',out/'Launch.exe')
+run(*zig,'-I.','-ISDL-release-3.4.22/include','../tests/cable.c','-o','selector.exe')
+run(str(P('selector.exe').resolve()))

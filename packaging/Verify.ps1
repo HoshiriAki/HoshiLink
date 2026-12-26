@@ -1,10 +1,11 @@
 $ErrorActionPreference = 'Stop'
-Set-Location $PSScriptRoot
-foreach ($line in Get-Content SHA256SUMS) {
+Set-Location "$PSScriptRoot/.."
+foreach ($line in Get-Content Tools/SHA256SUMS) {
     $hash,$name=$line -split '  ',2
     if ((Get-FileHash -LiteralPath $name).Hash -ne $hash) {throw "File mismatch: $name"}
 }
 "PASS hashes"
+Set-Location Dependencies
 function Invoke-Link([string[]]$Words) {
     $out = & .\LinkHost.exe @Words
     if ($LASTEXITCODE -gt 1) {throw "CLI failed $out"}
@@ -16,7 +17,7 @@ try {
     $s=Invoke-Link @('start','pattern')
     if ($s.State -ne 'Pattern'){throw 'Pattern did not start'}
     Start-Sleep -Seconds 2
-    $p=Start-Process -FilePath "$PSScriptRoot\Probe.exe" -PassThru -NoNewWindow
+    $p=Start-Process -FilePath "$PWD\Probe.exe" -PassThru -NoNewWindow
     if(!$p.WaitForExit(15000)){$p.Kill();throw 'Probe timeout'}
     if($p.ExitCode -ne 0){throw "Probe exit $($p.ExitCode)"}
     $s2=Invoke-Link @('status','camera')

@@ -25,3 +25,4 @@ cp native/{Broker.exe,Pattern.exe,Probe.exe,ScrcpySource.dll,scrcpy-mf.exe} dist
 cp native/scrcpy-win64-v5.2/{adb.exe,AdbWinApi.dll,AdbWinUsbApi.dll,SDL3.dll,av*.dll,swresample*.dll,scrcpy-server,*.png} dist/
 cp packaging/* dist/
 grep -q "$(sha256sum dist/ScrcpySource.dll|cut -d' ' -f1)" packaging/01-Register.cmd || { echo 'Review new DLL before updating registration pins'; exit 1; }
+(cd native; source ./env; zig cc -target x86_64-windows-gnu -O2 -s launch.c -Wl,--subsystem,windows -luser32 -o ../dist/Launch.exe)

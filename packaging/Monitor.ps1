@@ -1,6 +1,6 @@
 param([ValidateRange(1,120)][int]$Minutes=30)
 $ErrorActionPreference='Stop'
-Set-Location $PSScriptRoot
+Set-Location "$PSScriptRoot/../Dependencies"
 function Read-State {
     $json = & .\LinkHost.exe status
     if(!$json){throw 'No response from Host'}

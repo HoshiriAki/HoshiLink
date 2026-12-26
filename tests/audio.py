@@ -48,11 +48,11 @@ with tempfile.TemporaryDirectory() as tmp:
                         assert expect('Idle').startswith('Saved ')
                     else:
                         detail=expect('Audio');assert 'peak -6.0' in detail and src in detail
-                        assert ('output 48000Hz' in detail)==(route=='listen')
+                        assert ('output 48000Hz' in detail)==(route in ('listen','cable'))
                         assert send(cmd)['State']=='Error'
                     assert send('stop')['State']=='Idle' and P('links').read_text()==base
                     assert P('request').read_text()==cmd
-        print('PASS 48 generated configurations, no camera binary or Broker, clean leases')
+        print('PASS 64 generated configurations, no camera binary or Broker, clean leases')
         for mode,target in [('stallmic','Retry'),('badmic','Failed'),('2','Retry')]:
             P('mode').write_text(mode);send('mic mic 24 listen');expect(target)
             send('stop');assert P('links').read_text()==base

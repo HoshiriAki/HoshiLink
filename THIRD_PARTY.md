@@ -7,3 +7,9 @@ HoshiLink's original sources use Apache-2.0. The repository does not ship the th
 - DLLs from scrcpy's Windows x64 archive include [FFmpeg 9.1](https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz) (LGPL-2.1-or-later, avcodec, avformat, avutil, swresample), [dav1d 1.5.5](https://code.videolan.org/videolan/dav1d/-/tree/1.5.5) (BSD) and [SDL 3.4.22](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.22) (zlib). No local changes to those binaries. See [upstream builds](https://github.com/Genymobile/scrcpy/tree/v5.2/app/deps). DLLs can be replaced alongside scrcpy-mf.exe with ABI-compatible builds. The integrity check will flag changes. No libusb in the kit.
 - ADB and its two companion DLLs come from the same scrcpy archive. See PlatformTools.txt. .NET runtime 10.0.16 and Windows App SDK runtime 1.8.260921001 carry their own license and notices. Build tools include Zig 0.14.1 with MinGW and the .NET 10 SDK.
 - Before wider redistribution verify exact corresponding library sources, build flags and notices, ADB redistribution, runtime terms and applicable codec rights. See [P01](docs/P01.md).
+
+## Optional independent driver archive
+
+[VB-CABLE](https://vb-audio.com/Cable/) by Vincent Burel (www.vb-cable.com) is third-party donationware. Contributions are welcome. The hardware kit may carry the **unaltered** VBCABLE_Driver_Pack46.zip separately under Drivers. Its readme.txt governs use and permits redistribution as is. The installer is not integrated or automatically invoked. No VB-CABLE binary is part of the Apache-licensed source. Check the vendor's licensing terms for professional or multi-PC use.
+
+[Original archive](https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack46.zip) SHA-256 `bc44e8974191a5a2427d6c979e2dab08dbb09925f3f435dfa2f0ba3e45b6eb90`.
