@@ -33,6 +33,7 @@ jobs:
           dotnet publish apps/Host -c Release -r win-x64 --self-contained -o work/host
           if ($LASTEXITCODE) { exit 1 }
           Copy-Item work/host/LinkHost.* dist
+          python tools/resources.py dist
       - name: WinUI window and pipe
         id: window
         timeout-minutes: 2
@@ -88,7 +89,7 @@ jobs:
       - name: Hash first-party binaries
         run: |
           Set-Location dist
-          $files = 'HoshiLink.exe','HoshiLink.dll','LinkHost.exe','LinkHost.dll','Probe.exe','Broker.exe','Pattern.exe','ScrcpySource.dll','scrcpy-mf.exe'
+          $files = 'HoshiLink.exe','HoshiLink.dll','LinkHost.exe','LinkHost.dll','Probe.exe','Broker.exe','Pattern.exe','ScrcpySource.dll','scrcpy-mf.exe','LinkHost.deps.json','HoshiLink.deps.json','LinkHost.runtimeconfig.json','HoshiLink.runtimeconfig.json'
           $files | ForEach-Object { "$((Get-FileHash $_).Hash.ToLower())  $_" } | Set-Content SHA256SUMS -Encoding ascii
           Get-Content SHA256SUMS
       - uses: actions/upload-artifact@v6
@@ -96,6 +97,10 @@ jobs:
           name: HoshiLink-native-test-${{ github.sha }}
           path: |
             dist/SHA256SUMS
+            dist/LinkHost.deps.json
+            dist/HoshiLink.deps.json
+            dist/LinkHost.runtimeconfig.json
+            dist/HoshiLink.runtimeconfig.json
             dist/HoshiLink.exe
             dist/HoshiLink.dll
             dist/LinkHost.exe

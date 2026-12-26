@@ -25,4 +25,3 @@ try {
     } finally { if(!$ui.HasExited){$ui.Kill()} }
     "PASS named pipe and Host"
 } finally { .\LinkHost.exe quit }
-

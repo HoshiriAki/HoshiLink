@@ -12,7 +12,7 @@ def sha(path):return hashlib.sha256(path.read_bytes()).hexdigest()
 with tempfile.TemporaryDirectory() as temp:
     d=Path(temp)/'HoshiLink'
     shutil.copytree(a.dist,d,ignore=shutil.ignore_patterns('*.pdb','SourceTest.exe','*.log','*.wav','SHA256SUMS'))
-    for n in ('HoshiLink.exe','LinkHost.exe','LinkHost.dll','HoshiLink.dll','scrcpy-mf.exe','Broker.exe','Probe.exe','Pattern.exe','ScrcpySource.dll','scrcpy-server','adb.exe','SDL3.dll','avcodec-63.dll','Microsoft.UI.Xaml.Controls.pri'):
+    for n in ('HoshiLink.exe','LinkHost.exe','LinkHost.dll','HoshiLink.dll','scrcpy-mf.exe','Broker.exe','Probe.exe','Pattern.exe','ScrcpySource.dll','scrcpy-server','adb.exe','SDL3.dll','avcodec-63.dll','Microsoft.UI.Xaml.Controls.pri','resources.pri'):
         if not (d/n).is_file():raise SystemExit('Missing '+n)
     for n in ('LICENSE','THIRD_PARTY.md'):shutil.copy2(root/n,d/n)
     shutil.copytree(root/'packaging',d,dirs_exist_ok=True)
