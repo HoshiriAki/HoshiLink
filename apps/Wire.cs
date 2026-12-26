@@ -4,8 +4,30 @@ using System.Text.Json;
 using System.Security.Principal;
 
 record Device(string Id,string Model,string State);
-record Lens(string Id,string Facing,string[] Sizes,int[] Fps);
-record Capture(string Size="1920x1080",int Fps=30,int Profile=0){
+record Lens(string Id,string Facing,string[] Sizes,int[] Fps,Dictionary<string,int[]>? Limits=null){
+    public int[] Rates(string size)=>Limits?.GetValueOrDefault(size)??Fps;
+    public bool Supports(string size,int fps)=>Sizes.Contains(size)&&Rates(size).Contains(fps);
+}
+record VideoMode(string Size,int Fps,int Pixel){
+    public override string ToString()=>$"{Size} · {Fps} fps · {Contract.VideoPixels[Pixel]}";
+    public string Code=>$"{Size}@{Fps}/{Pixel}";
+    public static int Area(string size){
+        if(size.Split('x') is not [var a,var b]||!int.TryParse(a,out int w)||!int.TryParse(b,out int h)
+            ||w<2||h<2||w>Contract.MaxAxis||h>Contract.MaxAxis||((w|h)&1)!=0||w*h>Contract.MaxPixels)return 0;
+        return w*h;
+    }
+    public static VideoMode[] Plan(Capture c,Lens? lens){
+        if(c.Policy=="compat")return (from size in Contract.VideoSizes from rate in Contract.VideoFps
+            from pixel in Enumerable.Range(0,3) select new VideoMode(size,rate,pixel)).ToArray();
+        var selected=new VideoMode(c.Size,c.Fps,0);
+        if(c.Policy=="native"||lens==null)return [selected];
+        return (from size in lens.Sizes.Prepend(c.Size).Distinct()
+            from rate in lens.Rates(size).OrderByDescending(r=>r==c.Fps)
+            from pixel in Enumerable.Range(0,3)
+            select new VideoMode(size,rate,pixel)).Take(Contract.MaxModes).ToArray();
+    }
+}
+record Capture(string Size="1920x1080",int Fps=30,int Profile=0,string Policy="compat"){
     public static int Count=>Contract.VideoSizes.Length*Contract.VideoFps.Length*Contract.VideoPixels.Length;
     public static int Index(int size,int fps,int pixel)=>(size*Contract.VideoFps.Length+fps)*Contract.VideoPixels.Length+pixel;
     public static int Match(string size,int fps)=>Index(Math.Max(0,Array.IndexOf(Contract.VideoSizes,size)),Math.Max(0,Array.IndexOf(Contract.VideoFps,fps)),0);

@@ -61,7 +61,7 @@ sealed partial class PanelApp {
         window=new Window{Title="HoshiLink  ·  设备控制台"};
         if(Microsoft.UI.Composition.SystemBackdrops.MicaController.IsSupported())window.SystemBackdrop=new MicaBackdrop();
         window.ExtendsContentIntoTitleBar=true;
-        var title=new TitleBar{Title="HoshiLink",Subtitle="0.3.4",IconSource=new BitmapIconSource{UriSource=new Uri(AppIcon),ShowAsMonochrome=false}};
+        var title=new TitleBar{Title="HoshiLink",Subtitle="0.3.5",IconSource=new BitmapIconSource{UriSource=new Uri(AppIcon),ShowAsMonochrome=false}};
         window.AppWindow.SetIcon(AppIcon);
         Trace(Desktop.Fit(window));
         status=Text("正在连接后台",25);sync=Text("正在同步…",12,.75);message=Text();
@@ -173,6 +173,7 @@ sealed partial class PanelApp {
         trim.IsEnabled=noise.IsEnabled=adaptive.IsEnabled=output!="sample";
         detect.IsEnabled=Ready&&!runningCam&&!command;
         resolution.IsEnabled=rate.IsEnabled=!runningCam&&!pattern&&lenses.Length>0;
+        SetPolicy();
         virtualSize.IsEnabled=virtualFps.IsEnabled=virtualPixel.IsEnabled=!runningCam&&!command;
         mode.IsEnabled=!runningCam&&!command;orient.IsEnabled=!runningCam&&!pattern;
         mic.Content=runningMic?"停止麦克风":"开启麦克风";
@@ -221,7 +222,8 @@ sealed partial class PanelApp {
                 mode.SelectedIndex=lenses.Length==0?Array.IndexOf(Contract.Modes,v.Mode):v.Mode=="pattern"?lenses.Length:Array.FindIndex(lenses,l=>l.Id==v.Mode);
                 resolution.SelectedItem=v.Camera.Size;rate.SelectedItem=v.Camera.Fps.ToString();
             }
-            if(Preferred!=v.Camera.Profile)Profile(v.Camera.Profile);
+            if(v.Mode!="pattern")policy.SelectedIndex=Array.IndexOf(Contract.CameraPolicies,v.Camera.Policy);
+            if(v.Camera.Policy=="compat"&&Preferred!=v.Camera.Profile)Profile(v.Camera.Profile);
             orient.SelectedIndex=Array.IndexOf(Contract.Orientations,v.Orientation);
         }
         status.Text=(runningMic,runningCam) switch{
@@ -237,7 +239,8 @@ sealed partial class PanelApp {
             if(level.Silent+level.Skipped>0)audio.Text+=$"\n累计补零 {level.Silent} 帧 / 跳过 {level.Skipped} 帧";
             detail.Text+=$"\n源 PTS 偏差超过 5 ms · {level.Gaps} 次，独立于输出补零与跳帧。";
         }else if(m.State is "Failed" or "Retry"||m.Detail.StartsWith("Saved "))audio.Text+="   ·   "+m.Detail;
-        video.Text=State(c)+"   ·   首选 "+Capture.Describe(Preferred);
+        video.Text=State(c)+"   ·   "+(Policy=="compat"?"首选 "+Capture.Describe(Preferred):
+            $"起始 {resolution.SelectedItem} · {rate.SelectedItem} fps · NV12");
         frames.Text=c.State=="Idle"?"NV12   ·   相机不采集声音":c.Detail;
     }
     async Task Run(string cmd,bool manual=false){
@@ -269,7 +272,7 @@ sealed partial class PanelApp {
             if(cmd=="start"){
                 var preset=CameraId;
                 if(preset!="pattern"&&!Ready)return;
-                cmd="start "+preset+(preset=="pattern"?"":" "+list[devices.SelectedIndex].Id+(lenses.Length>0?$" {resolution.SelectedItem} {rate.SelectedItem}":"")+" --orientation="+Contract.Orientations[orient.SelectedIndex])+" --profile="+Preferred;
+                cmd="start "+preset+(preset=="pattern"?"":" "+list[devices.SelectedIndex].Id+(lenses.Length>0?$" {resolution.SelectedItem} {rate.SelectedItem}":"")+" --orientation="+Contract.Orientations[orient.SelectedIndex])+" --profile="+Preferred+" --policy="+Policy;
             }
             var reply=await Wire.Send(cmd);
             if(closed)return;

@@ -19,7 +19,8 @@ struct Mode {
         TRY(t->SetUINT32(MF_MT_INTERLACE_MODE,MFVideoInterlace_Progressive));
         TRY(t->SetUINT32(MF_MT_DEFAULT_STRIDE,stride()));
         TRY(t->SetUINT32(MF_MT_SAMPLE_SIZE,bytes()));
-        TRY(t->SetUINT32(MF_MT_AVG_BITRATE,bytes()*fps*8));
+        UINT64 bits=(UINT64)bytes()*fps*8;
+        if(bits<=0xffffffffu)TRY(t->SetUINT32(MF_MT_AVG_BITRATE,(DWORD)bits));
         TRY(t->SetUINT32(MF_MT_FIXED_SIZE_SAMPLES,1));
         TRY(t->SetUINT32(MF_MT_ALL_SAMPLES_INDEPENDENT,1));
         return t.get(o);
@@ -33,20 +34,17 @@ struct Mode {
     }
     static BYTE clip(int x){return (BYTE)(x<0?0:x>=65536?255:x>>8);}
     void convert(BYTE *out,const BYTE *src,unsigned sw,unsigned sh) const {
-        // The shared buffer may include padding. Only read the validated active rectangle.
-        if(sw<2||sh<2||sw>WIDTH||sh>HEIGHT||((sw|sh)&1)){sw=WIDTH;sh=HEIGHT;}
-        unsigned sx=((WIDTH-sw)/2)&~1u,sy=((HEIGHT-sh)/2)&~1u;
         unsigned dw=w,dh=h;
         if(sw*h>sh*w)dh=(sh*w/sw)&~1u;
         else dw=(sw*h/sh)&~1u;
         if(dw!=w||dh!=h)black(out);
         if(!dw||!dh)return;
         unsigned dx=((w-dw)/2)&~1u,dy=((h-dh)/2)&~1u;
-        unsigned col[WIDTH];
-        for(unsigned x=0;x<dw;x++)col[x]=sx+x*sw/dw;
+        unsigned col[HL_MAXAXIS];
+        for(unsigned x=0;x<dw;x++)col[x]=x*sw/dw;
         for(unsigned y=0;y<dh;y++){
-            unsigned row=sy+y*sh/dh;
-            const BYTE *l=src+row*WIDTH,*uv=src+YLEN+row/2*WIDTH;
+            unsigned row=y*sh/dh;
+            const BYTE *l=src+row*sw,*uv=src+sw*sh+row/2*sw;
             BYTE *dst=out+(dy+y)*stride();
             if(!pixel){
                 for(unsigned x=0;x<dw;x++)dst[dx+x]=l[col[x]];
@@ -76,17 +74,18 @@ struct Mode {
 static constexpr Mode modes[]={
 #include "video.inc"
 };
-static DWORD preferredMode(){
-    DWORD index=0;
+static Frame *openFrame(DWORD *capacity){
     HANDLE file=frameFile(FALSE);
-    if(file!=INVALID_HANDLE_VALUE){
-        HANDLE map=CreateFileMappingW(file,NULL,PAGE_READONLY,0,0,NULL);
-        CloseHandle(file);
-        if(map){
-            const Frame *f=(const Frame*)MapViewOfFile(map,FILE_MAP_READ,0,0,sizeof(Frame));
-            if(f){index=f->preferred;UnmapViewOfFile(f);}
-            CloseHandle(map);
-        }
-    }
-    return index<ARRAYSIZE(modes)?index:0;
+    if(file==INVALID_HANDLE_VALUE)return nullptr;
+    LARGE_INTEGER len={};
+    HANDLE map=nullptr;
+    if(GetFileSizeEx(file,&len)&&len.QuadPart>HL_FRAMEHEADER&&len.QuadPart<=HL_FRAMEHEADER+HL_MAXPIXELS*3/2)
+        map=CreateFileMappingW(file,nullptr,PAGE_READONLY,0,0,nullptr);
+    CloseHandle(file);
+    if(!map)return nullptr;
+    Frame *f=(Frame*)MapViewOfFile(map,FILE_MAP_READ,0,0,(SIZE_T)len.QuadPart);
+    CloseHandle(map);
+    *capacity=(DWORD)len.QuadPart-HL_FRAMEHEADER;
+    if(f&&(f->magic!=HL_FRAMEMAGIC||f->capacity!=*capacity)){UnmapViewOfFile(f);return nullptr;}
+    return f;
 }

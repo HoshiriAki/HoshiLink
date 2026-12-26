@@ -69,8 +69,11 @@ static int adb(int n,char **v){
     }
     if(n==6&&!strcmp(v[3],"push")&&strstr(v[5],"hoshilink-list-"))return 0;
     if(n==7&&!strcmp(v[3],"shell")&&!strcmp(v[4],"rm")&&strstr(v[6],"hoshilink-list-"))return 0;
+    if(n==5&&!strcmp(v[3],"shell")&&strstr(v[4],"CameraLimits")){
+        puts("HLCAP 4 1440x1440 24");return 0;
+    }
     if(n==5&&!strcmp(v[3],"shell")&&strstr(v[4],"list_camera_sizes")){
-        puts("--camera-id=4 (front, 1920x1080, fps={24, 30})\n    - 1280x720");return 0;
+        puts("--camera-id=4 (front, 1920x1080, fps={24, 30})\n    - 1280x720\n    - 1440x1440");return 0;
     }
     if(n==6&&!strcmp(v[3],"push")&&strstr(v[5],"hoshilink-p04-speaker-"))return 0;
     if(n==7&&!strcmp(v[3],"shell")&&!strcmp(v[4],"rm")&&strstr(v[6],"hoshilink-p04-speaker-"))return 0;
@@ -141,7 +144,10 @@ int main(int argc,char **argv){
         while(fgets(s,sizeof(s),stdin)){
             if(*s=='q')break;
             if(*s=='c')seq=0;else if(!exists("frozen"))seq+=2;
-            printf("%d 0\n",seq);
+            if(exists("switch.cam")){
+                unsigned side=exists("square.active");
+                printf("%d 0 %u %u 1440 1440 24 1 %d 0\n",seq,side?1440:1280,side?1440:720,seq);
+            }else printf("%d 0\n",seq);
         }
         return 0;
     }
@@ -153,6 +159,13 @@ int main(int argc,char **argv){
     int mic=getenv("HOSHI_MIC")!=NULL,ok=0;
     for(int i=1;i<argc;i++)if(!strcmp(argv[i],mic?"--no-video":"--no-audio"))ok=1;
     if(!ok)return 1;
+    if(!mic&&exists("switch.cam")){
+        if(!getenv("HOSHI_MODES")||!strstr(getenv("HOSHI_MODES"),"1440x1440@24/1"))return 1;
+        for(int i=1;i<argc;i++)if(!strcmp(argv[i],"--camera-size=1440x1440")){
+            if(exists("deny.square"))return 1;
+            fclose(fopen("square.active","w"));
+        }
+    }
     const char *route=getenv("HOSHI_MIC");
     int automatic=mic&&!strcmp(route,"auto");
     int steam=mic&&(automatic||!strcmp(route,"steam"))&&!exists("no.steam");

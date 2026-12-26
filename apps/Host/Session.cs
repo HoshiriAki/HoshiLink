@@ -17,8 +17,9 @@ sealed partial class Session {
     public bool Busy=>!Running.IsCompleted;
     string orientation="0";
     long firstSample;
-    public void Begin(string mode,string? serial,Mic? mic,string transform,Output? speaker,Capture camera){
+    public void Begin(string mode,string? serial,Mic? mic,string transform,Output? speaker,Capture camera,Lens? lens){
         if(Busy)throw new InvalidOperationException();
+        if(mic==null&&speaker==null)Plan(camera,lens);
         preview=null;format=camera;orientation=transform;
         config=new(serial==null?null:Devices.Alias(serial),mode,transform,mic?.Source,speaker?.Id??mic?.Route,speaker?.Buffer??mic?.Buffer??0,format,mic?.Direction??"system",speaker?.Solo??false);
         meter=null;
@@ -54,8 +55,8 @@ sealed partial class Session {
         var lease=await Devices.Create(serial,Generation,"camera",id);
         try{
             token.ThrowIfCancellationRequested();
-            using var p=Devices.Spawn("scrcpy-mf.exe",["-s",serial,"--virtual-camera","--force-adb-forward","--video-source=camera","--capture-orientation="+orientation,"--camera-id="+mode,"--camera-size="+format.Size,"--camera-fps="+format.Fps,"--video-codec=h264","--video-bit-rate=24M","--stay-awake","--no-audio","--no-clipboard-autosync","--no-window"],
-                new(){["HOSHI_MAP"]=map,["HOSHI_SCID"]=id,["HOSHI_FORWARD"]=lease.Local[4..],["ADB"]=Path.Combine(Wire.Root,"adb.exe")});
+            using var p=Devices.Spawn("scrcpy-mf.exe",["-s",serial,"--virtual-camera","--force-adb-forward","--video-source=camera","--capture-orientation="+orientation,"--camera-id="+mode,"--camera-size="+input.Size,"--camera-fps="+input.Fps,"--video-codec=h264","--video-bit-rate="+Math.Clamp((long)VideoMode.Area(input.Size)*input.Fps/3,24000000L,100000000L),"--stay-awake","--no-audio","--no-clipboard-autosync","--no-window"],
+                new(){["HOSHI_MAP"]=map,["HOSHI_MODES"]=offer,["HOSHI_CAPACITY"]=capacity,["HOSHI_SCID"]=id,["HOSHI_FORWARD"]=lease.Local[4..],["ADB"]=Path.Combine(Wire.Root,"adb.exe")});
             try{
                 void CameraMessage(object sender,DataReceivedEventArgs line){
                     if(line.Data?.Contains("Camera disconnected")==true)Log.Event("camera android_disconnect");
@@ -64,9 +65,11 @@ sealed partial class Session {
                 p.OutputDataReceived+=CameraMessage;p.ErrorDataReceived+=CameraMessage;
                 p.BeginOutputReadLine();
                 long last=Environment.TickCount64,report=last,previous=last;
+                var measurement=new Measurement();
                 int seq=0,black=0;
                 while(!p.HasExited){
                     await Task.Delay(Contract.PollMs,token);
+                    if(p.HasExited)break;
                     long now=Environment.TickCount64;
                     if(watch?.Failure is string disconnected)return disconnected;
                     if(now-report>=5000||now-previous>=750){
@@ -79,7 +82,11 @@ sealed partial class Session {
                     if(current>0&&current!=seq){
                         if(firstSample==0)firstSample=now;
                         last=now;seq=current;black=fields[1]=="1"?black+1:0;
-                        State=black>=8?"Dark":"Live"; Detail=$"Camera {mode} · frame {seq/2}";
+                        var (line,change)=measurement.Observe(this,fields,seq,now);
+                        if(change)return "renegotiate";
+                        if(format.Policy=="native"&&fields.Length==10&&$"{fields[2]}x{fields[3]}"!=input.Size)
+                            return "原生尺寸与请求不匹配";
+                        State=black>=8?"Dark":"Live";Detail=$"Camera {mode} · frame {seq/2} "+line;
                     }
                     if(now-last>(seq==0?Contract.StartupMs:Contract.StallMs))return seq==0?"no first frame":"stalled";
                 }
@@ -108,7 +115,7 @@ sealed partial class Session {
             }
             string map="Local\\HoshiLink-"+Guid.NewGuid().ToString("N");
             preview=map;
-            using var broker=mic!=null||speaker!=null?null:Devices.Spawn("Broker.exe",[],new(){["HOSHI_MAP"]=map,["HOSHI_PROFILE"]=format.Profile.ToString()});
+            using var broker=mic!=null||speaker!=null?null:Devices.Spawn("Broker.exe",[],new(){["HOSHI_MAP"]=map,["HOSHI_MODES"]=offer,["HOSHI_CAPACITY"]=capacity,["HOSHI_PROFILE"]=format.Profile.ToString()});
             try{
                 if(broker!=null && await broker.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(12),token)!="ready")throw new IOException();
                 for(int n=0;;n++){
@@ -131,11 +138,18 @@ sealed partial class Session {
                     Log.Event($"{channel} gen={Generation} attempt={Attempt} end="+(reason.StartsWith("Saved ")?"saved":reason));
                     token.ThrowIfCancellationRequested();
                     if(broker!=null)await Ask(broker,"clear",token);
+                    if(reason=="renegotiate"){
+                        Log.Event($"MF switch {input.Code}");n=-1;continue;
+                    }
+                    if(broker!=null&&previousInput!=null&&firstSample==0&&reason is "startup error" or "no first frame" or "worker crash" or "ended"){
+                        refused.Add(input);input=previousInput;previousInput=null;
+                        Log.Event($"MF fallback {input.Code}");n=-1;continue;
+                    }
                     if(reason.StartsWith("Saved ")){Detail=reason;State="Idle";break;}
                     if(firstSample!=0 && Environment.TickCount64-firstSample>=Contract.StableMs)n=0;
                     Detail=reason;
                     if(reason=="ended"){State="Idle";break;}
-                    if(reason.StartsWith("电脑静音")||reason.StartsWith("无法静音")||mic?.Route=="sample"||reason.StartsWith("PCM error")||reason=="unauthorized"||n>=Contract.RetrySeconds.Length||reason=="startup error"&&Attempt==1){State="Failed";break;}
+                    if(reason.StartsWith("原生尺寸")||reason.StartsWith("电脑静音")||reason.StartsWith("无法静音")||mic?.Route=="sample"||reason.StartsWith("PCM error")||reason=="unauthorized"||n>=Contract.RetrySeconds.Length||reason=="startup error"&&Attempt==1){State="Failed";break;}
                     State="Retry";Detail=reason+" · "+Contract.RetrySeconds[n]+"s";
                     await Task.Delay(TimeSpan.FromSeconds(Contract.RetrySeconds[n]),token);
                 }

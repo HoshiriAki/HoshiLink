@@ -5,6 +5,8 @@
 #include <mfidl.h>
 #include <stdio.h>
 #include "shared.h"
+#include "feedback.h"
+#define CAPACITY (4000*3000*3/2)
 #define OK(x) do{ HRESULT hr=(x); if(FAILED(hr)){printf("FAIL line %d HRESULT %08lx\n",__LINE__,(unsigned long)hr);return 1;} }while(0)
 #define REQUIRE(x) do{ if(!(x)){printf("FAIL line %d\n",__LINE__);return 2;} }while(0)
 int main(){
@@ -19,8 +21,10 @@ int main(){
     IMFMediaSource *src;OK(a->ActivateObject(IID_IMFMediaSource,(void**)&src));
     IMFPresentationDescriptor *pd;OK(src->CreatePresentationDescriptor(&pd));
     HANDLE file=frameFile(TRUE);REQUIRE(file!=INVALID_HANDLE_VALUE);
-    HANDLE map=CreateFileMappingW(file,NULL,PAGE_READWRITE,0,sizeof(Frame),NULL);REQUIRE(map);
-    Frame *frame=(Frame*)MapViewOfFile(map,FILE_MAP_WRITE,0,0,sizeof(Frame));REQUIRE(frame);
+    HANDLE map=CreateFileMappingW(file,NULL,PAGE_READWRITE,0,HL_FRAMEHEADER+CAPACITY,NULL);REQUIRE(map);
+    Frame *frame=(Frame*)MapViewOfFile(map,FILE_MAP_WRITE,0,0,HL_FRAMEHEADER+CAPACITY);REQUIRE(frame);
+    frame->magic=HL_FRAMEMAGIC;frame->capacity=CAPACITY;
+    frame->activeWidth=WIDTH;frame->activeHeight=HEIGHT;
     PROPVARIANT pos={};OK(src->Start(pd,&GUID_NULL,&pos));pd->Release();
     IMFMediaEvent *e;OK(src->GetEvent(0,&e));
     MediaEventType type;OK(e->GetType(&type));REQUIRE(type==MENewStream);
@@ -30,10 +34,10 @@ int main(){
     OK(st->GetEvent(0,&e));OK(e->GetType(&type));REQUIRE(type==MEStreamStarted);e->Release();
     for(int n=0;n<62;n++){
         InterlockedIncrement(&frame->seq);
-        memset(frame->data,16+n,YLEN);
-        frame->data[0]=235;frame->data[WIDTH-1]=81;
-        memset(frame->data+YLEN,128,LEN-YLEN);
-        frame->data[YLEN]=90;frame->data[YLEN+1]=240;
+        memset(pixels(frame),16+n,YLEN);
+        pixels(frame)[0]=235;pixels(frame)[WIDTH-1]=81;
+        memset(pixels(frame)+YLEN,128,LEN-YLEN);
+        pixels(frame)[YLEN]=90;pixels(frame)[YLEN+1]=240;
         frame->stamp=GetTickCount()-(n==60?2000:0);
         InterlockedIncrement(&frame->seq);
         OK(st->RequestSample(NULL));OK(st->GetEvent(0,&e));
@@ -43,7 +47,7 @@ int main(){
         IMFMediaBuffer *buf;OK(sample->ConvertToContiguousBuffer(&buf));
         BYTE *b;DWORD len;OK(buf->Lock(&b,NULL,&len));REQUIRE(len==LEN);
         if(n==60){REQUIRE(b[0]==16 && b[YLEN]==128);}
-        else REQUIRE(!memcmp(b,frame->data,LEN));
+        else REQUIRE(!memcmp(b,pixels(frame),LEN));
         OK(buf->Unlock());buf->Release();sample->Release();PropVariantClear(&v);e->Release();
     }
     // Request each type via a separate descriptor, so ignoring Start(pd) fails.
@@ -86,6 +90,44 @@ int main(){
     catalog->Release();desc->Release();
     puts("PASS 84 independent MF selections: NV12 YUY2 RGB32, frame duration, stride, bytes and pixels");
     OK(src->Stop());st->Release();OK(src->Shutdown());src->Release();a->ShutdownObject();a->Release();
+    HANDLE statsFile;Feedback *stats=openFeedback(TRUE,NULL,&statsFile);REQUIRE(stats);
+    Profile cases[]={{4000,3000,15,0},{2992,2992,24,0},{1728,1080,30,0},{2032,1144,20,0},{1440,1440,24,0}};
+    frame->count=sizeof(cases)/sizeof(cases[0]);
+    memcpy(frame->profiles,cases,sizeof(cases));
+    OK(factory(clsid,IID_IClassFactory,(void**)&cf));
+    OK(cf->CreateInstance(NULL,IID_IMFActivate,(void**)&a));cf->Release();
+    OK(a->ActivateObject(IID_IMFMediaSource,(void**)&src));
+    OK(src->CreatePresentationDescriptor(&pd));
+    BOOL chosen;OK(pd->GetStreamDescriptorByIndex(0,&chosen,&desc));REQUIRE(chosen);
+    OK(desc->GetMediaTypeHandler(&catalog));OK(catalog->GetMediaTypeCount(&count));
+    REQUIRE(count==frame->count);
+    for(DWORD i=0;i<count;i++){
+        Profile p=cases[i];
+        IMFMediaType *mt;OK(catalog->GetMediaTypeByIndex(i,&mt));OK(catalog->SetCurrentMediaType(mt));mt->Release();
+        OK(src->Start(pd,&GUID_NULL,&pos));
+        if(!i){
+            OK(src->GetEvent(0,&e));OK(e->GetValue(&v));REQUIRE(v.vt==VT_UNKNOWN);
+            OK(v.punkVal->QueryInterface(IID_IMFMediaStream,(void**)&st));PropVariantClear(&v);e->Release();
+        }
+        OK(st->GetEvent(0,&e));OK(e->GetType(&type));REQUIRE(type==MEStreamStarted);e->Release();
+        DWORD bytes=p.w*p.h*3/2;
+        InterlockedIncrement(&frame->seq);
+        frame->activeWidth=p.w;frame->activeHeight=p.h;
+        for(DWORD j=0;j<bytes;j++)pixels(frame)[j]=(BYTE)(j*7+j/211);
+        frame->stamp=GetTickCount();InterlockedIncrement(&frame->seq);
+        OK(st->RequestSample(NULL));OK(st->GetEvent(0,&e));OK(e->GetType(&type));REQUIRE(type==MEMediaSample);
+        OK(e->GetValue(&v));e->Release();
+        IMFSample *sample;OK(v.punkVal->QueryInterface(IID_IMFSample,(void**)&sample));
+        LONGLONG duration;OK(sample->GetSampleDuration(&duration));REQUIRE(duration==10000000/p.fps);
+        IMFMediaBuffer *buf;OK(sample->ConvertToContiguousBuffer(&buf));
+        BYTE *b;DWORD len;OK(buf->Lock(&b,NULL,&len));REQUIRE(len==bytes&&!memcmp(b,pixels(frame),len));
+        OK(buf->Unlock());buf->Release();sample->Release();PropVariantClear(&v);
+        REQUIRE(!memcmp(&stats->mode,&p,sizeof(p))&&stats->samples==i+1&&stats->black==0);
+    }
+    catalog->Release();desc->Release();pd->Release();
+    OK(src->Stop());st->Release();OK(src->Shutdown());src->Release();a->ShutdownObject();a->Release();
+    UnmapViewOfFile(stats);CloseHandle(statsFile);
+    puts("PASS dynamic MF 5 profiles through 4000x3000 exact NV12 bytes, duration and delivery feedback");
     UnmapViewOfFile(frame);CloseHandle(map);CloseHandle(file);
     MFShutdown();CoUninitialize();
     puts("PASS MF DLL 60 NV12 frames, stale black and resumed image");

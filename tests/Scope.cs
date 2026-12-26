@@ -33,3 +33,12 @@ var scan=Cameras.Parse("""
 """);
 if(scan.Length!=2||scan[1].Id!="3"||scan[0].Sizes.Length!=2||scan[1].Fps.Length!=4)throw new Exception("camera parser");
 Console.WriteLine("PASS camera ids, normal sizes, rates, high speed isolation");
+var dynamicLens=Cameras.Refine([new Lens("3","front",["4000x3000","2992x2992","1920x1440","1728x1080","1440x1440","1280x720"],[15,20,24,30])],
+    "HLCAP 3 4000x3000 15\nHLCAP 3 2992x2992 15 20 24\nHLCAP 3 1728x1080 30")[0];
+var selected=new Capture("1440x1440",24,0,"auto");
+var plan=VideoMode.Plan(selected,dynamicLens);
+if(plan[0]!=new VideoMode("1440x1440",24,0)||plan.Any(v=>!dynamicLens.Supports(v.Size,v.Fps))
+   ||plan.Length!=51||plan.Any(v=>v.Size=="4000x3000"&&v.Fps==30)||VideoMode.Area("4001x3000")!=0
+   ||VideoMode.Plan(selected with{Policy="native"},dynamicLens).Length!=1
+   ||VideoMode.Plan(selected with{Policy="compat"},dynamicLens).Length!=84)throw new Exception("video policy");
+Console.WriteLine("PASS device sizes, per-size FPS intersection, native and compatibility catalogs");

@@ -20,7 +20,7 @@ if(!harness&&(args.Length!=1||args[0]!="serve")){
 }
 using var mutex=new Mutex(false,Wire.Name+".owner"+(harness?"."+Environment.ProcessId:""),out bool first);
 if(!first)return 0;
-Log.Event("host start 0.3.4");
+Log.Event("host start 0.3.5");
 var camera=new Session();
 var audio=new Session();
 var speaker=new Session();
@@ -57,6 +57,12 @@ async Task<Snapshot> Handle(string command){
             speaker.SetVolume(level);return Reply(null,speaker);
         case "start":case "mic":case "speaker":
             if(session.Busy)return Reject("Already running");
+            string policy="compat";
+            Lens? lens=null;
+            if(a[0]=="start"&&a.Length>=3&&a[^1].StartsWith("--policy=")){
+                policy=a[^1][9..];a=a[..^1];
+                if(!Contract.CameraPolicies.Contains(policy))return Reject("输出模式无效");
+            }
             int profile=-1;
             if(a[0]=="start"&&a.Length>=3&&a[^1].StartsWith("--profile=")){
                 if(!int.TryParse(a[^1][10..],out profile)||profile<0||profile>=Capture.Count)return Reject("无效虚拟输出");
@@ -76,10 +82,11 @@ async Task<Snapshot> Handle(string command){
             }
             if(a[0]=="start"&&a.Length==5){
                 if(!int.TryParse(a[4],out int rate)||!catalog.TryGetValue(a[2],out var options)||
-                    !options.Any(x=>x.Id==a[1]&&x.Sizes.Contains(a[3])&&x.Fps.Contains(rate)))return Reject("请重新扫描相机");
+                    (lens=options.FirstOrDefault(x=>x.Id==a[1]&&x.Supports(a[3],rate)))==null)return Reject("请重新扫描相机");
                 capture=new(a[3],rate);a=a[..3];
             }
-            capture=capture with{Profile=profile>=0?profile:Capture.Match(capture.Size,capture.Fps)};
+            if(policy!="compat"&&lens==null)return Reject("原生与自动模式需要先扫描镜头");
+            capture=capture with{Policy=policy,Profile=policy=="compat"?(profile>=0?profile:Capture.Match(capture.Size,capture.Fps)):0};
             Mic? mic=null;
             Output? output=null;
             if(a[0]=="speaker"){
@@ -106,7 +113,7 @@ async Task<Snapshot> Handle(string command){
                 if(chosen==null||chosen.State!="device")return Reject(chosen?.State??"Select one USB device");
                 serial=Devices.Serial(chosen.Id);
             }
-            session.Begin(a[1],serial,mic,orientation,output,capture);last=session;return Reply(null,session);
+            session.Begin(a[1],serial,mic,orientation,output,capture,lens);last=session;return Reply(null,session);
         case "status":case "quit":case "stop":
             if(a.Length>2 || a.Length==2 && (a[0]=="quit"||!Contract.Channels.Contains(a[1])))
                 return Reject("status [camera|mic|speaker], stop [camera|mic|speaker], quit");

@@ -6,6 +6,7 @@
 #include <windows.h>
 #include "shared.h"
 #include <stdlib.h>
+#include <stdio.h>
 // Windows SDK IMFVirtualCamera inherits IMFAttributes. MinGW lacks
 // mfvirtualcamera.h.
 typedef struct Camera Camera;
@@ -27,6 +28,30 @@ static Camera *cam;
 static HANDLE bridge;
 static BOOL owner;
 static Frame *frame;
+static DWORD payload;
+static Frame plan;
+static int configure(void){
+  char raw[24576];
+  DWORD n=GetEnvironmentVariableA("HOSHI_MODES",raw,sizeof(raw));
+  if(n>=sizeof(raw))return 0;
+  plan.magic=HL_FRAMEMAGIC;
+  plan.capacity=LEN;
+  if(n){
+    for(char *t=raw;*t;){
+      Profile p;
+      if(plan.count==HL_MAXMODES||sscanf(t,"%lux%lu@%lu/%lu",&p.w,&p.h,&p.fps,&p.pixel)!=4||!validProfile(p))return 0;
+      plan.profiles[plan.count++]=p;
+      t=strchr(t,';');if(!t)break;t++;
+    }
+    char cap[32];
+    n=GetEnvironmentVariableA("HOSHI_CAPACITY",cap,sizeof(cap));
+    if(!n||n>=sizeof(cap))return 0;
+    plan.capacity=strtoul(cap,NULL,10);
+    if(!plan.capacity||plan.capacity>HL_MAXPIXELS*3/2)return 0;
+  }
+  payload=plan.capacity;
+  return 1;
+}
 static HANDLE file = INVALID_HANDLE_VALUE;
 static HMODULE dll;
 static BOOL com, mf;
@@ -47,7 +72,7 @@ static void finish(struct sc_frame_sink *s) {
   }
   if (frame) {
     if (file != INVALID_HANDLE_VALUE)
-      SecureZeroMemory(frame, sizeof(Frame));
+      SecureZeroMemory(frame, HL_FRAMEHEADER+payload);
     UnmapViewOfFile(frame);
     frame = NULL;
   }
@@ -69,15 +94,17 @@ static bool startvc(struct sc_frame_sink *s, const AVCodecContext *c,
   char raw[96]={0};
   DWORD count=GetEnvironmentVariableA("HOSHI_MAP",raw,sizeof(raw));
   if(count>=sizeof(raw))return false;
+  if(!configure())return false;
   if (!owner && count) {
     HANDLE h=OpenFileMappingA(FILE_MAP_WRITE,FALSE,raw);
     if(!h)return false;
-    frame = MapViewOfFile(h, FILE_MAP_WRITE, 0, 0, sizeof(Frame));
+    frame = MapViewOfFile(h, FILE_MAP_WRITE, 0, 0, HL_FRAMEHEADER+payload);
     CloseHandle(h);
     if (!frame) {
       LOGE("MF bridge map failed");
       return false;
     }
+    if(frame->magic!=HL_FRAMEMAGIC||frame->capacity!=payload){UnmapViewOfFile(frame);frame=NULL;return false;}
     LOGI("MF session attached to persistent host");
     return true;
   }
@@ -93,17 +120,18 @@ static bool startvc(struct sc_frame_sink *s, const AVCodecContext *c,
   if (file == INVALID_HANDLE_VALUE)
     goto systemerr;
   HANDLE mapping =
-      CreateFileMappingA(file, NULL, PAGE_READWRITE, 0, sizeof(Frame), count ? raw : NULL);
+      CreateFileMappingA(file, NULL, PAGE_READWRITE, 0, HL_FRAMEHEADER+payload, count ? raw : NULL);
   if(mapping && count && GetLastError()==ERROR_ALREADY_EXISTS){CloseHandle(mapping);goto systemerr;}
   if (!mapping)
     goto systemerr;
-  frame = MapViewOfFile(mapping, FILE_MAP_WRITE, 0, 0, sizeof(Frame));
+  frame = MapViewOfFile(mapping, FILE_MAP_WRITE, 0, 0, HL_FRAMEHEADER+payload);
   if (owner)
     bridge = mapping;
   else
     CloseHandle(mapping);
   if (!frame)
     goto systemerr;
+  memcpy(frame,&plan,sizeof(plan));
   char mode[16];
   DWORD mlen=GetEnvironmentVariableA("HOSHI_PROFILE",mode,sizeof(mode));
   if(mlen && mlen<sizeof(mode))frame->preferred=(DWORD)atoi(mode);
@@ -140,48 +168,19 @@ static enum sc_sink_result sendframe(struct sc_frame_sink *s,
          f->format);
     return SC_SINK_KO;
   }
+  int w=f->width,h=f->height;
+  if(!validSize(w,h)||(unsigned)(w*h*3/2)>payload)return SC_SINK_KO;
   InterlockedIncrement(&frame->seq);
-  frame->activeWidth=WIDTH;frame->activeHeight=HEIGHT;
-  BYTE *p = frame->data;
-  if(f->width!=WIDTH||f->height!=HEIGHT){
-    // Keep the MF media type and preserve the input aspect ratio.
-    int w=WIDTH,h=HEIGHT;
-    if(f->width*HEIGHT>f->height*WIDTH)h=(f->height*WIDTH/f->width)&~1;
-    else w=(f->width*HEIGHT/f->height)&~1;
-    if(w<2)w=2;
-    if(h<2)h=2;
-    frame->activeWidth=w;frame->activeHeight=h;
-    int dx=((WIDTH-w)/2)&~1,dy=((HEIGHT-h)/2)&~1,cols[WIDTH];
-    for(int x=0;x<w;x++)cols[x]=x*f->width/w;
-    memset(p,16,YLEN);memset(p+YLEN,128,YLEN/2);
-    for(int y=0;y<h;y++){
-      int sy=y*f->height/h;
-      BYTE *dst=p+(dy+y)*WIDTH+dx,*src=f->data[0]+sy*f->linesize[0];
-      for(int x=0;x<w;x++)dst[x]=src[cols[x]];
-      if(y&1)continue;
-      dst=p+YLEN+((dy+y)/2)*WIDTH+dx;
-      BYTE *u=f->data[1]+(sy/2)*f->linesize[1];
-      for(int x=0;x<w;x+=2){
-        int k=cols[x]>>1;
-        if(f->format==AV_PIX_FMT_NV12){dst[x]=u[2*k];dst[x+1]=u[2*k+1];}
-        else{dst[x]=u[k];dst[x+1]=f->data[2][(sy/2)*f->linesize[2]+k];}
-      }
+  frame->activeWidth=w;frame->activeHeight=h;
+  BYTE *p=pixels(frame);
+  for(int y=0;y<h;y++,p+=w)memcpy(p,f->data[0]+y*f->linesize[0],w);
+  for(int y=0;y<h/2;y++,p+=w){
+    BYTE *u=f->data[1]+y*f->linesize[1];
+    if(f->format==AV_PIX_FMT_NV12)memcpy(p,u,w);
+    else{
+      BYTE *v=f->data[2]+y*f->linesize[2];
+      for(int x=0;x<w/2;x++){p[2*x]=u[x];p[2*x+1]=v[x];}
     }
-  }else{
-  for (int y = 0; y < HEIGHT; y++, p += WIDTH)
-    memcpy(p, f->data[0] + y * f->linesize[0], WIDTH);
-  for (int y = 0; y < HEIGHT / 2; y++, p += WIDTH) {
-    BYTE *u = f->data[1] + y * f->linesize[1];
-    if (f->format == AV_PIX_FMT_NV12)
-      memcpy(p, u, WIDTH);
-    else {
-      BYTE *v = f->data[2] + y * f->linesize[2];
-      for (int x = 0; x < WIDTH / 2; x++) {
-        p[2 * x] = u[x];
-        p[2 * x + 1] = v[x];
-      }
-    }
-  }
   }
   frame->stamp = GetTickCount();
   InterlockedIncrement(&frame->seq);

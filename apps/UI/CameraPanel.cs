@@ -18,13 +18,34 @@ sealed partial class PanelApp {
         virtualFps.SelectedIndex=id%Contract.VideoFps.Length;
         virtualSize.SelectedIndex=id/Contract.VideoFps.Length;
     }
+    ComboBox policy=null!;
+    StackPanel fixedOutput=null!;
+    TextBlock policyHint=null!;
+    bool Dynamic=>lenses.Length>0&&mode.SelectedIndex>=0&&mode.SelectedIndex<lenses.Length;
+    string Policy=>Dynamic&&policy.SelectedIndex>=0?Contract.CameraPolicies[policy.SelectedIndex]:"compat";
+    void SetRates(){
+        if(resolution.SelectedItem is not string size)return;
+        int[] fps=Dynamic?lenses[mode.SelectedIndex].Rates(size):[30];
+        rate.Items.Clear();
+        foreach(var n in fps)rate.Items.Add(n.ToString());
+        rate.SelectedIndex=Math.Max(0,rate.Items.IndexOf("30"));
+    }
+    void SetPolicy(){
+        policy.IsEnabled=!runningCam&&!command&&Dynamic;
+        policy.Visibility=Dynamic?Visibility.Visible:Visibility.Collapsed;
+        fixedOutput.Visibility=Policy=="compat"?Visibility.Visible:Visibility.Collapsed;
+        policyHint.Text=Policy switch{
+            "native"=>"仅提供选定的采集尺寸、帧率和 NV12。解码后不缩放。",
+            "auto"=>"按当前镜头能力协商。客户端改选尺寸或帧率后可能短暂停顿。",
+            _=>"常规输出尺寸，按比例留边。可先试 1280×720 / 30 fps / YUY2。"};
+    }
     Image preview=null!;
     ToggleSwitch showPreview=null!;
     Button detect=null!;
     WriteableBitmap? bitmap;
     int sequence;
-    const int Width=384,Height=216,Y=1920*1080;
-    readonly byte[] pixels=new byte[Width*Height*4],nv12=new byte[Y*3/2];
+    const int Width=384,Height=216;
+    readonly byte[] pixels=new byte[Width*Height*4],lum=new byte[Contract.MaxAxis],chroma=new byte[Contract.MaxAxis];
     string CameraId=>mode.SelectedIndex<0?"":lenses.Length==0?Contract.Modes[mode.SelectedIndex]:
         mode.SelectedIndex>=lenses.Length?"pattern":lenses[mode.SelectedIndex].Id;
     void Options(){
@@ -32,9 +53,9 @@ sealed partial class PanelApp {
         Lens? lens=mode.SelectedIndex<lenses.Length?lenses[mode.SelectedIndex]:null;
         resolution.Items.Clear();rate.Items.Clear();
         foreach(var s in lens?.Sizes??["1920x1080"])resolution.Items.Add(s);
-        foreach(var f in lens?.Fps??[30])rate.Items.Add(f.ToString());
+
         resolution.SelectedIndex=Math.Max(0,resolution.Items.IndexOf("1920x1080"));
-        rate.SelectedIndex=Math.Max(0,rate.Items.IndexOf("30"));
+        SetRates();SetPolicy();
     }
     void Catalog(Lens[] options){
         string old=CameraId;
@@ -55,7 +76,13 @@ sealed partial class PanelApp {
         virtualSize=Choice("首选输出分辨率",Contract.VideoSizes);
         virtualFps=Choice("输出帧率",Contract.VideoFps.Select(n=>n.ToString()));
         virtualPixel=Choice("输出格式",Contract.VideoPixels);
+        policy=Choice("虚拟相机输出",["原生直通","自动协商","兼容模式"]);
+        policy.SelectedIndex=1;
+        policyHint=Text("",12,.8);
+        fixedOutput=Stack(Row(virtualSize,virtualFps),virtualPixel);
+        policy.SelectionChanged+=(_,_)=>SetPolicy();
         resolution.SelectionChanged+=(_,_)=>{
+            SetRates();
             if(!runningCam&&resolution.SelectedItem is string size)
                 virtualSize.SelectedIndex=Math.Max(0,Array.IndexOf(Contract.VideoSizes,size));
         };
@@ -72,28 +99,35 @@ sealed partial class PanelApp {
             area.Visibility=showPreview.IsOn?Visibility.Visible:Visibility.Collapsed;
             if(!showPreview.IsOn)Preview(null);
         };
-        return Stack(showPreview,area,Row(mode,detect),Row(resolution,rate),orient,Row(virtualSize,virtualFps),virtualPixel,
-            Text("OBS 和 VTube Studio 可另选输出格式。建议先试 1280×720 / 30 fps / YUY2。",12,.8));
+        return Stack(showPreview,area,Row(mode,detect),Row(resolution,rate),orient,policy,fixedOutput,policyHint);
     }
     void Preview(string? name){
         if(name!=null&&!showPreview.IsOn)return;
         if(name==null){preview.Source=null;sequence=0;return;}
         try{
             using var map=MemoryMappedFile.OpenExisting(name,MemoryMappedFileRights.Read);
-            using var view=map.CreateViewAccessor(0,Y*3/2+8,MemoryMappedFileAccess.Read);
+            using var view=map.CreateViewAccessor(0,0,MemoryMappedFileAccess.Read);
             int seq=view.ReadInt32(0);
             if(seq==0||(seq&1)!=0||seq==sequence)return;
-            view.ReadArray(8,nv12,0,nv12.Length);
-            if(seq!=view.ReadInt32(0))return;
-            sequence=seq;
+            int w=view.ReadInt32(8),h=view.ReadInt32(12);
+            if(view.ReadInt32(16)!=Contract.FrameMagic||w<2||h<2||w>Contract.MaxAxis||h>Contract.MaxAxis||
+                ((w|h)&1)!=0||w*h>Contract.MaxPixels||Contract.FrameHeader+w*h*3/2>view.Capacity)return;
             static byte Clip(int v)=>(byte)Math.Clamp(v>>8,0,255);
-            for(int y=0,i=0;y<Height;y++){
-                for(int x=0;x<Width;x++){
-                    int u=Y+(y*5/2)*1920+(x*5&~1);
-                    int l=298*(nv12[y*5*1920+x*5]-16)+128,a=nv12[u]-128,b=nv12[u+1]-128;
+            int dw=Math.Max(1,Math.Min(Width,Height*w/h)),dh=Math.Max(1,Math.Min(Height,Width*h/w));
+            Array.Clear(pixels);
+            for(int y=0;y<dh;y++){
+                int sy=y*h/dh;
+                view.ReadArray(Contract.FrameHeader+sy*w,lum,0,w);
+                view.ReadArray(Contract.FrameHeader+w*h+sy/2*w,chroma,0,w);
+                int i=4*((y+(Height-dh)/2)*Width+(Width-dw)/2);
+                for(int x=0;x<dw;x++){
+                    int sx=x*w/dw,u=sx&~1;
+                    int l=298*(lum[sx]-16)+128,a=chroma[u]-128,b=chroma[u+1]-128;
                     pixels[i++]=Clip(l+516*a);pixels[i++]=Clip(l-100*a-208*b);pixels[i++]=Clip(l+409*b);pixels[i++]=255;
                 }
             }
+            if(seq!=view.ReadInt32(0))return;
+            sequence=seq;
             bitmap??=new WriteableBitmap(Width,Height);
             using(var dest=bitmap.PixelBuffer.AsStream())dest.Write(pixels);
             bitmap.Invalidate();preview.Source=bitmap;

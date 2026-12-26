@@ -48,13 +48,34 @@ with scratch() as temp:
     try:
         wait('Idle','Idle')
         usb=send("devices")["Devices"][0]["Id"]
-        assert send("cameras "+usb)["Lenses"][0]["Sizes"]==["1280x720"]
+        assert send("cameras "+usb)["Lenses"][0]["Sizes"]==["1280x720","1440x1440"]
         assert send("start 4 "+usb+" 1280x720 120 --orientation=0")["State"]=="Error"
         assert send("start 4 "+usb+" 1280x720 24 --orientation=0 --profile=84")["State"]=="Error"
         assert send("start 4 "+usb+" 1280x720 24 --orientation=0 --profile=13")["State"]=="Starting"
         assert wait("Live","Idle")["Camera"]["Config"]["Camera"]["Fps"]==24
         assert send("status")["Camera"]["Config"]["Camera"]["Profile"]==13
         send("stop camera")
+        assert send("start 4 "+usb+" 1440x1440 30 --policy=native")["State"]=="Error"
+        assert send("start 4 "+usb+" 1440x1440 24 --policy=native")["State"]=="Starting"
+        assert wait("Live","Idle")["Camera"]["Config"]["Camera"]["Policy"]=="native"
+        send("stop camera")
+        drop("switch.cam")
+        for reject in [False,True]:
+            if reject:drop("deny.square")
+            send("start 4 "+usb+" 1280x720 30 --policy=auto")
+            initial=wait("Live","Idle")["Camera"]
+            deadline=time.monotonic()+18
+            while time.monotonic()<deadline:
+                state=send("status")["Camera"]
+                if state["State"]=="Live" and state["Attempt"]>=(3 if reject else 2):break
+                time.sleep(.12)
+            assert state["State"]=="Live" and state["Attempt"]>=(3 if reject else 2),state
+            assert state["Generation"]==initial["Generation"] and "1440x1440" in state["Detail"],state
+            assert P("square.active").exists()!=reject,state
+            send("stop camera")
+            resume("deny.square" if reject else "square.active")
+        resume("switch.cam")
+        print("PASS native selection, auto retarget, telemetry, fallback on capture failure",flush=True)
         assert send("mic mic 33 meter "+usb+" front 800")["State"]=="Starting"
         assert wait("Idle","Audio")["Mic"]["Config"]["Direction"]=="front"
         assert send("voice 1023")["State"]=="Error"

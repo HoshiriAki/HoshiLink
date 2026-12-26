@@ -1,5 +1,12 @@
 {
-  "protocol": 9,
+  "protocol": 10,
+  "cameraPolicies": ["native","auto","compat"],
+  "frameHeader": 16384,
+  "frameMagic": 892095560,
+  "maxModes": 768,
+  "maxAxis": 8192,
+  "maxPixels": 16777216,
+  "maxFps": 120,
   "videoSizes": ["1920x1080","1280x720","960x540","640x360","1440x1080","960x720","640x480"],
   "videoFps": [30,24,20,15],
   "videoPixels": ["NV12","YUY2","RGB32"],

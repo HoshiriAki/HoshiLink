@@ -123,25 +123,25 @@ jobs:
             dist/hoshilink-speaker.jar
           retention-days: 5
       - name: Assemble and verify portable release
-        if: startsWith(github.event.head_commit.message, 'Release v0.3.4 ')
+        if: startsWith(github.event.head_commit.message, 'Release v0.3.5 ')
         run: python tools/release.py
       - uses: actions/upload-artifact@v6
-        if: startsWith(github.event.head_commit.message, 'Release v0.3.4 ')
+        if: startsWith(github.event.head_commit.message, 'Release v0.3.5 ')
         with:
-          name: portable-0.3.4
+          name: portable-0.3.5
           path: release/*
           if-no-files-found: error
           retention-days: 7
   publish:
     needs: windows
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v0.3.4 ')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v0.3.5 ')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v7
         with:
-          name: portable-0.3.4
+          name: portable-0.3.5
       - name: Publish tested preview and verify remote asset digests
         env:
           GH_TOKEN: ${{ github.token }}
@@ -149,10 +149,10 @@ jobs:
         run: |
           set -eu
           sha256sum -c SHA256SUMS.txt
-          gh release create v0.3.4 --target "$GITHUB_SHA" --prerelease --title 'HoshiLink 0.3.4 · 自定义相机格式与音频突发保护' --notes 'Windows 11 x64。请下载 HoshiLink-0.3.4-win-x64.zip。升级相机必须退出后台、OBS 和 VTube Studio，以管理员身份依次运行新版 Drivers/99-Unregister.cmd 和 Drivers/01-Register.cmd。首次安装只注册。支持客户端选择 NV12、YUY2、RGB32 和多个尺寸及帧率，建议先试 1280×720 30 fps YUY2。新增实际音频到达间隔触发的缓冲保护，启用期间有额外延迟。设备、系统与应用组合仍需实测。' HoshiLink-0.3.4-win-x64.zip HoshiLink-0.3.4-library-sources.zip SHA256SUMS.txt
-          gh release view v0.3.4 --json url,assets,isPrerelease,targetCommitish
+          gh release create v0.3.5 --target "$GITHUB_SHA" --prerelease --title 'HoshiLink 0.3.5 · 按镜头协商虚拟相机输出' --notes 'Windows 11 x64。请下载 HoshiLink-0.3.5-win-x64.zip。升级相机必须退出后台、OBS 和 VTube Studio，以管理员身份依次运行新版 Drivers/99-Unregister.cmd 和 Drivers/01-Register.cmd。首次安装只注册。先扫描镜头并启动相机，再打开客户端。自动协商按镜头提供格式，原生直通保留解码尺寸和 NV12，兼容模式可试 1280×720 30 fps YUY2。请对照采集和 MF 实际交付读数。设备、系统与应用组合仍需实测。' HoshiLink-0.3.5-win-x64.zip HoshiLink-0.3.5-library-sources.zip SHA256SUMS.txt
+          gh release view v0.3.5 --json url,assets,isPrerelease,targetCommitish
           mkdir remote
-          gh release download v0.3.4 --dir remote
+          gh release download v0.3.5 --dir remote
           cmp SHA256SUMS.txt remote/SHA256SUMS.txt
           cd remote
           sha256sum -c SHA256SUMS.txt

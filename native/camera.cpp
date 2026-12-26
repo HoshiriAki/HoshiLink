@@ -98,13 +98,47 @@ struct Guard {
   ~Guard() { ReleaseSRWLockExclusive(l); }
 };
 #include "profiles.h"
+#include "feedback.h"
 struct Stream : IMFMediaStream {
   IMFMediaSource *parent = nullptr;
   Ptr<IMFStreamDescriptor> desc;
   Frame *frame = nullptr;
   LONGLONG next = 0;
   Mode mode=modes[0];
-  BYTE snapshot[LEN];
+  BYTE *snapshot=nullptr;
+  DWORD capacity=0,scratch=0,count=0;
+  Mode catalog[HL_MAXMODES];
+  Feedback *stats=nullptr;
+  DWORD retry=0;
+  DWORD load(){
+    frame=openFrame(&capacity);
+    DWORD preferred=0;
+    if(frame){
+      DWORD n=frame->count;
+      if(n<=HL_MAXMODES){
+        for(DWORD i=0;i<n;i++){
+          Profile p=frame->profiles[i];
+          if(!validProfile(p)){count=0;break;}
+          catalog[count++]={p.w,p.h,p.fps,p.pixel};
+        }
+      }
+      preferred=frame->preferred;
+    }
+    if(!count)for(auto m:modes)catalog[count++]=m;
+    return preferred<count?preferred:0;
+  }
+  void report(bool black){
+    DWORD now=GetTickCount();
+    if(!stats&&(!retry||now-retry>=1000)){
+      retry=now;stats=openFeedback(FALSE,nullptr,nullptr);
+    }
+    if(!stats)return;
+    LONG seq=stats->seq;
+    if((seq&1)||InterlockedCompareExchange(&stats->seq,seq+1,seq)!=seq)return;
+    stats->mode={mode.w,mode.h,mode.fps,mode.pixel};
+    stats->stamp=now;stats->samples++;if(black)stats->black++;
+    InterlockedIncrement(&stats->seq);
+  }
   HRESULT select(IMFPresentationDescriptor *pd) {
     Ptr<IMFStreamDescriptor> sd;
     BOOL chosen=FALSE;
@@ -122,7 +156,8 @@ struct Stream : IMFMediaStream {
     TRY(mt->GetGUID(MF_MT_SUBTYPE,&subtype));
     TRY(mt->GetUINT64(MF_MT_FRAME_SIZE,&size));
     TRY(mt->GetUINT64(MF_MT_FRAME_RATE,&rate));
-    for(const Mode &m:modes){
+    for(DWORD i=0;i<count;i++){
+      const Mode &m=catalog[i];
       if(major!=MFMediaType_Video||m.subtype()!=subtype||m.size()!=size||
          !(DWORD)rate||(rate>>32)!=m.fps*(UINT64)(DWORD)rate)continue;
       Ptr<IMFMediaTypeHandler> target;
@@ -138,6 +173,8 @@ struct Stream : IMFMediaStream {
   LONG state = 0;
   SRWLOCK lock = SRWLOCK_INIT;
   ~Stream() {
+    if(snapshot)HeapFree(GetProcessHeap(),0,snapshot);
+    if(stats)UnmapViewOfFile(stats);
     if (frame)
       UnmapViewOfFile(frame);
   }
@@ -181,17 +218,7 @@ struct Stream : IMFMediaStream {
     TRY(MFCreateSample(s.out()));
     TRY(MFCreateMemoryBuffer(mode.bytes(), b.out()));
     TRY(b->Lock(&p, nullptr, nullptr));
-    if (!frame) {
-      HANDLE h = frameFile(FALSE);
-      if (h != INVALID_HANDLE_VALUE) {
-        HANDLE m = CreateFileMappingW(h, nullptr, PAGE_READONLY, 0, 0, nullptr);
-        CloseHandle(h);
-        if (m) {
-          frame = (Frame *)MapViewOfFile(m, FILE_MAP_READ, 0, 0, sizeof(Frame));
-          CloseHandle(m);
-        }
-      }
-    }
+    if(!frame)frame=openFrame(&capacity);
     bool ok = false;
     if (frame) {
       for (int k = 0; k < 4; k++) {
@@ -204,8 +231,15 @@ struct Stream : IMFMediaStream {
           continue;
         }
         DWORD w=frame->activeWidth,h=frame->activeHeight;
-        bool direct=mode.pixel==0 && mode.w==WIDTH && mode.h==HEIGHT;
-        memcpy(direct?p:snapshot, frame->data, LEN);
+        if(!validSize(w,h)||w*h*3/2>capacity)break;
+        bool direct=mode.pixel==0 && mode.w==w && mode.h==h;
+        if(!direct&&scratch<capacity){
+          BYTE *nextBuffer=(BYTE*)HeapAlloc(GetProcessHeap(),0,capacity);
+          if(!nextBuffer)break;
+          if(snapshot)HeapFree(GetProcessHeap(),0,snapshot);
+          snapshot=nextBuffer;scratch=capacity;
+        }
+        memcpy(direct?p:snapshot,pixels(frame),w*h*3/2);
         MemoryBarrier();
         if (seq == frame->seq) {
           if(!direct)mode.convert(p,snapshot,w,h);
@@ -228,7 +262,9 @@ struct Stream : IMFMediaStream {
     TRY(s->SetSampleDuration(duration));
     if (token)
       TRY(s->SetUnknown(MFSampleExtension_Token, token));
-    return q->QueueEventParamUnk(MEMediaSample, GUID_NULL, S_OK, s.p);
+    TRY(q->QueueEventParamUnk(MEMediaSample,GUID_NULL,S_OK,s.p));
+    report(!ok);
+    return S_OK;
   }
   virtual HRESULT WINAPI SetStreamState(MF_STREAM_STATE v) {
     Guard guard(&lock);
@@ -295,16 +331,16 @@ struct Source final : IMFMediaSourceEx,
     TRY(sa->SetUINT32(streamid, 0));
     TRY(sa->SetUINT32(shared, 1));
     TRY(sa->SetUINT32(color, 1));
-    DWORD first=preferredMode();
-    Ptr<IMFMediaType> types[ARRAYSIZE(modes)];
-    IMFMediaType *list[ARRAYSIZE(modes)];
-    for(unsigned i=0;i<ARRAYSIZE(modes);i++){
+    DWORD first=stream.load();
+    Ptr<IMFMediaType> types[HL_MAXMODES];
+    IMFMediaType *list[HL_MAXMODES];
+    for(unsigned i=0;i<stream.count;i++){
       unsigned index=i==0?first:i==first?0:i;
-      TRY(modes[index].create(types[i].out()));
+      TRY(stream.catalog[index].create(types[i].out()));
       list[i]=types[i].p;
     }
-    stream.mode=modes[first];
-    TRY(MFCreateStreamDescriptor(0,ARRAYSIZE(modes),list,stream.desc.out()));
+    stream.mode=stream.catalog[first];
+    TRY(MFCreateStreamDescriptor(0,stream.count,list,stream.desc.out()));
     TRY(sa->CopyAllItems(stream.desc.p));
     Ptr<IMFMediaTypeHandler> mh;
     TRY(stream.desc->GetMediaTypeHandler(mh.out()));
