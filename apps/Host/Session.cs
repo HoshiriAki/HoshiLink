@@ -1,0 +1,112 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+
+sealed class Session {
+    public volatile string State="Idle", Detail="Ready";
+    public long Generation;
+    public Task Running=Task.CompletedTask;
+    CancellationTokenSource? stop;
+    public bool Busy=>!Running.IsCompleted;
+    public void Begin(string mode,string? serial){
+        if(Busy)throw new InvalidOperationException();
+        stop?.Dispose();stop=new();
+        Generation++;State="Starting";Detail=mode=="pattern"?"Pattern":"Camera "+mode;
+        Running=Run(mode,serial,stop.Token);
+    }
+    public async Task Stop(){
+        if(!Busy){State="Idle";Detail="Stopped";return;}
+        stop!.Cancel(); await Running; State="Idle"; Detail="Stopped";
+    }
+    static async Task Close(Process p,bool owner){
+        if(p.HasExited)return;
+        if(owner || OperatingSystem.IsWindows()){
+            try {await p.StandardInput.WriteLineAsync("quit");await p.StandardInput.FlushAsync();
+                 await p.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(2));return;}catch{}
+        }
+        if(!p.HasExited)try{p.Kill();}catch(InvalidOperationException){}
+        await p.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(3));
+    }
+    static async Task<string> Ask(Process p,string request,CancellationToken token){
+        await p.StandardInput.WriteLineAsync(request);await p.StandardInput.FlushAsync();
+        return await p.StandardOutput.ReadLineAsync(token).AsTask().WaitAsync(TimeSpan.FromSeconds(3),token)??throw new IOException();
+    }
+    static async Task<string> Access(string serial){
+        try{return (await Devices.List()).FirstOrDefault(d=>d.Id==Devices.Alias(serial))?.State??"unplugged";}
+        catch{return "adb unavailable";}
+    }
+    async Task<string> Capture(Process broker,string map,string serial,string mode,CancellationToken token){
+        var access=await Access(serial);if(access!="device")return access;
+        token.ThrowIfCancellationRequested();
+        string id=RandomNumberGenerator.GetInt32(1,int.MaxValue).ToString("x8");
+        var lease=await Devices.Create(serial,Generation,"camera",id);
+        try{
+            token.ThrowIfCancellationRequested();
+            using var p=Devices.Spawn("scrcpy-mf.exe",["-s",serial,"--virtual-camera","--force-adb-forward","--video-source=camera","--camera-id="+mode,"--camera-size=1920x1080","--camera-fps=30","--video-codec=h264","--video-bit-rate=24M","--stay-awake","--no-audio","--no-clipboard-autosync","--no-window"],
+                new(){["HOSHI_MAP"]=map,["HOSHI_SCID"]=id,["HOSHI_FORWARD"]=lease.Local[4..],["ADB"]=Path.Combine(Wire.Root,"adb.exe")});
+            try{
+                p.BeginOutputReadLine();
+                long last=Environment.TickCount64,check=last;
+                int seq=0,black=0;
+                while(!p.HasExited){
+                    await Task.Delay(Contract.PollMs,token);
+                    long now=Environment.TickCount64;
+                    if(now-check>=1500){
+                        check=now;access=await Access(serial);if(access!="device")return access;
+                    }
+                    var fields=(await Ask(broker,"sample",token)).Split(' ');
+                    int current=int.Parse(fields[0]);
+                    if(current>0&&current!=seq){
+                        last=now;seq=current;black=fields[1]=="1"?black+1:0;
+                        State=black>=8?"Dark":"Live"; Detail=$"Camera {mode} · frame {seq/2}";
+                    }
+                    if(now-last>(seq==0?Contract.StartupMs:Contract.StallMs))return seq==0?"no first frame":"stalled";
+                }
+                access=await Access(serial);if(access!="device")return access;
+                return p.ExitCode switch{0=>"ended",1=>"startup error",2=>"disconnected",_=>"worker crash"};
+            }finally{await Close(p,false);}
+        }finally{
+            try{await Devices.Release(lease,Generation);}
+            catch{pending.Add(lease);}
+        }
+    }
+    readonly List<Lease> pending=[];
+    public async Task Reconcile(){
+        foreach(var lease in pending.ToArray()){
+            try{await Devices.Release(lease,lease.Generation);pending.Remove(lease);}catch{}
+        }
+    }
+    async Task Run(string mode,string? serial,CancellationToken token){
+        try{
+            if(mode=="pattern"){
+                using var bars=Devices.Spawn("Pattern.exe",[],new(){["HOSHI_MAP"]=""});
+                try{bars.BeginOutputReadLine();State="Pattern";Detail="Open Probe.exe";
+                    await bars.WaitForExitAsync(token);State="Failed";Detail="Pattern exited "+bars.ExitCode;}
+                finally{await Close(bars,false);}
+                return;
+            }
+            string map="Local\\HoshiLink-"+Guid.NewGuid().ToString("N");
+            using var broker=Devices.Spawn("Broker.exe",[],new(){["HOSHI_MAP"]=map});
+            try{
+                if(await broker.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(12),token)!="ready")throw new IOException();
+                for(int n=0;;n++){
+                    token.ThrowIfCancellationRequested();
+                    await Reconcile();
+                    State="Starting";Detail=$"Camera {mode} · attempt {n+1}";
+                    string reason;
+                    try{reason=await Capture(broker,map,serial!,mode,token);}
+                    catch(IOException) when(!broker.HasExited){reason="transport error";}
+                    catch(TimeoutException) when(!broker.HasExited){reason="timeout";}
+                    token.ThrowIfCancellationRequested();
+                    await Ask(broker,"clear",token);
+                    Detail=reason;
+                    if(reason=="ended"){State="Idle";break;}
+                    if(reason=="unauthorized"||n>=Contract.RetrySeconds.Length||reason=="startup error"&&n==0){State="Failed";break;}
+                    State="Retry";Detail=reason+" · "+Contract.RetrySeconds[n]+"s";
+                    await Task.Delay(TimeSpan.FromSeconds(Contract.RetrySeconds[n]),token);
+                }
+            }finally{await Close(broker,true);}
+        }catch(OperationCanceledException){State="Idle";Detail="Stopped";}
+        catch(Exception ex){State="Failed";Detail="Check registration and files · "+ex.GetType().Name;}
+        finally{if(pending.Count!=0)Detail+=" · cleanup pending";}
+    }
+}

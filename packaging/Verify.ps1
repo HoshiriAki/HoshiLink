@@ -1,0 +1,27 @@
+$ErrorActionPreference = 'Stop'
+Set-Location $PSScriptRoot
+foreach ($line in Get-Content SHA256SUMS) {
+    $hash,$name=$line -split '  ',2
+    if ((Get-FileHash -LiteralPath $name).Hash -ne $hash) {throw "File mismatch: $name"}
+}
+"PASS hashes"
+function Invoke-Link([string[]]$Words) {
+    $out = & .\LinkHost.exe @Words
+    if ($LASTEXITCODE -ne 0) {throw "CLI failed $out"}
+    $out | ConvertFrom-Json
+}
+$before=Invoke-Link @('status')
+if($before.State -notin 'Idle','Failed'){throw 'Close existing capture before testing.'}
+try {
+    $s=Invoke-Link @('start','pattern')
+    if ($s.State -ne 'Pattern'){throw 'Pattern did not start'}
+    Start-Sleep -Seconds 2
+    $p=Start-Process -FilePath "$PSScriptRoot\Probe.exe" -PassThru -NoNewWindow
+    if(!$p.WaitForExit(15000)){$p.Kill();throw 'Probe timeout'}
+    if($p.ExitCode -ne 0){throw "Probe exit $($p.ExitCode)"}
+    $s2=Invoke-Link @('status')
+    if($s2.Generation -ne $s.Generation -or $s2.State -ne 'Pattern'){throw 'Session changed'}
+    "PASS CLI, host, moving MF frames"
+} finally {
+    if($s -and $s.State -eq 'Pattern'){Invoke-Link @('stop') | Out-Host}
+}

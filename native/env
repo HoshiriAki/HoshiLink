@@ -1,0 +1,3 @@
+export Z=$(python -c 'import ziglang;print(ziglang.__path__[0])')
+export H=$Z/lib/libc/include/any-windows-any
+export PATH=$Z:$HOME/.local/bin:$PATH

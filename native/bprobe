@@ -1,0 +1,2 @@
+source ./env
+zig cc -target x86_64-windows-gnu -std=c++17 -nostdlib++ -fno-exceptions -fno-rtti -O2 -s probe.cpp -o Probe.exe -lmfplat -lmf -lmfreadwrite -lole32 -luuid

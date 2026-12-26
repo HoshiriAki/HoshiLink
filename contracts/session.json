@@ -1,0 +1,9 @@
+{
+  "protocol": 1,
+  "commands": ["devices","status","start","stop","quit"],
+  "modes": ["3","1","pattern"],
+  "retrySeconds": [2,3,5,8],
+  "startupMs": 20000,
+  "stallMs": 4000,
+  "pollMs": 250
+}

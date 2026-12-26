@@ -1,0 +1,21 @@
+@echo off
+setlocal
+set "PATH=%SystemRoot%\System32;%SystemRoot%\System32\WindowsPowerShell\v1.0"
+set "D=%ProgramFiles%\ScrcpyMF52"
+set "F=%ProgramData%\ScrcpyMF52-Frames"
+set "K=HKLM\SOFTWARE\Classes\CLSID\{C83EB462-5CCA-4312-8991-7BB46E130C92}"
+if /i not "%PROCESSOR_ARCHITECTURE%"=="AMD64" goto fail
+if exist "%F%\live.nv12" goto fail
+powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; $k=Get-Item -LiteralPath ('Registry::HKEY_LOCAL_MACHINE'+$env:K.Substring(4)+'\InprocServer32'); if($k.GetValue('') -ne ($env:D+'\ScrcpySource.dll')){throw 'Registration mismatch'}; if((Get-FileHash -LiteralPath ($env:D+'\ScrcpySource.dll')).Hash -ne '910683f7e70810928117f0a37293086c83c2ce7fde4532c90641daf223e34c27'){throw 'DLL mismatch'}" || goto fail
+del "%D%\ScrcpySource.dll"
+if exist "%D%\ScrcpySource.dll" goto fail
+reg delete "%K%" /f /reg:64 || goto fail
+rd "%D%"
+rd "%F%"
+echo Registration removed.
+pause
+exit /b 0
+:fail
+echo Close camera apps and producers. Check ownership and run as administrator. If DLL is busy, restart and retry.
+pause
+exit /b 1

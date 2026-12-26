@@ -1,0 +1,6 @@
+<Project>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)Contract.g.cs"/>
+    <Compile Include="$(MSBuildThisFileDirectory)Wire.cs"/>
+  </ItemGroup>
+</Project>

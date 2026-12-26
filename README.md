@@ -4,7 +4,7 @@ Use an Android device as a webcam, microphone, extra display or speaker for Wind
 
 HoshiLink 是一个个人开源项目，目标是让闲置的 Android 手机和平板承担电脑外设的工作。你可以只开麦克风进行语音通话，也可以把前置摄像头交给面捕软件，同时将平板屏幕用作第二块桌面。
 
-**当前阶段 · P01 完成，尚无可安装版本。** 本仓库提供源码复用审计、依赖快照和开发路线。摄像头原型曾在 Windows 上出帧，也出现过 Android 相机断开。新版恢复逻辑、实际延迟及多路并发仍待验证。
+**P02 · Windows 11 x64 摄像头实机验收中。** 已有 WinUI 3、CLI、ADB 会话与 MF 摄像头源码。[本地构建与验证](docs/P02.md) · [实机步骤](packaging/START-HERE.md)。本阶段仅传视频，未发布正式二进制。
 
 [项目跟踪 #1](https://github.com/HoshiriAki/HoshiLink/issues/1) · [P02 任务 #2](https://github.com/HoshiriAki/HoshiLink/issues/2) · [开发路线](docs/ROADMAP.md) · [源码与许可审计](docs/P01.md)
 
@@ -26,4 +26,4 @@ HoshiLink 是一个个人开源项目，目标是让闲置的 Android 手机和�
 
 ## 许可与致谢
 
-原创内容采用 [Apache License 2.0](LICENSE)。感谢 [scrcpy](https://github.com/Genymobile/scrcpy)、[TabletMonitor](https://github.com/hpixsel/TabletMonitor) 和 [AudioShare](https://github.com/ysbing/AudioShare)。第三方组件保留各自许可，当前未随仓库分发。
+原创内容采用 [Apache License 2.0](LICENSE)。感谢 [scrcpy](https://github.com/Genymobile/scrcpy)、[TabletMonitor](https://github.com/hpixsel/TabletMonitor) 和 [AudioShare](https://github.com/ysbing/AudioShare)。第三方组件保留各自许可，详见 [第三方清单](THIRD_PARTY.md)。

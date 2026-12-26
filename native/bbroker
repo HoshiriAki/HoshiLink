@@ -1,0 +1,2 @@
+source ./env
+zig cc -target x86_64-windows-gnu -O2 -s -I. -Iscrcpy-5.2/app/src -ISDL-release-3.4.22/include -Iffmpeg-9.1 broker.c scrcpy-win64-v5.2/SDL3.dll -lmfplat -lole32 -o Broker.exe

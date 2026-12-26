@@ -1,0 +1,3 @@
+set -e
+source ./env
+zig cc -target x86_64-windows-gnu -std=c++17 -nostdlib++ -fno-exceptions -fno-rtti -shared -O2 -s camera.cpp -o ScrcpySource.dll -lmfplat -lole32 -luuid

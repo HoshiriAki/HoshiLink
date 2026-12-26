@@ -1,0 +1,12 @@
+set -e
+source ./env
+export APP=scrcpy-5.2/app
+compile(){
+ local o=obj/${1//\//_}.o
+ if [[ ! -f $o || $1 -nt $o || config.h -nt $o ]];then
+ zig cc -target x86_64-windows-gnu -O2 -DNDEBUG -D_GNU_SOURCE  -I. -I$APP/src -ISDL-release-3.4.22/include -Iffmpeg-9.1 -c "$1" -o "$o"
+ fi
+}
+export -f compile
+(sed -n '1,90p' $APP/meson.build|grep -o "src/[^']*\.c'"|tr -d "'"|sed "s!^!$APP/!";echo sink.c) | xargs -P5 -n1 bash -c 'compile "$1"' _
+zig cc -target x86_64-windows-gnu -O2 -s obj/*.o scrcpy-win64-v5.2/{av*,SDL*,swres*}.dll -lws2_32 -lshell32 -lole32 -lmfplat -o scrcpy-mf.exe
