@@ -10,6 +10,9 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 3
     steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v6
         with:
           run-id: 51911219589
@@ -22,14 +25,10 @@ jobs:
           if ((Get-FileHash win.zip).Hash -ne 'f5f70ed1f7fa09577f1b6d79743623bfd52f325c5e4d3c37eec6771d8234e0fa'){throw 'archive'}
           tar.exe -xf win.zip
           Copy-Item scrcpy-win64-v5.2/SDL3.dll .
-          $d="$env:ProgramFiles/ScrcpyMF52"
-          $f="$env:ProgramData/ScrcpyMF52-Frames"
-          $k='HKLM:\SOFTWARE\Classes\CLSID\{C83EB462-5CCA-4312-8991-7BB46E130C92}'
-          foreach($i in @($d,$f,$k)){if(Test-Path $i){throw 'Existing camera setup'}}
-          New-Item -Type Directory $d,$f | Out-Null
-          Copy-Item ScrcpySource.dll $d
-          $null=New-Item "$k\InprocServer32" -Force -Value "$d\ScrcpySource.dll"
-          Set-ItemProperty "$k\InprocServer32" -Name ThreadingModel -Value Both
+          Copy-Item packaging/01-Register.cmd .
+          cmd.exe /c "01-Register.cmd < nul"
+          if($LASTEXITCODE){throw 'registration'}
+          Get-Process -Id $PID | Select-Object SessionId
           $p=Start-Process -FilePath .\Pattern.exe -PassThru -NoNewWindow
           Start-Sleep 5
           if($p.HasExited){Write-Output "Pattern exit $($p.ExitCode)"}else{.\Probe.exe; $p.Kill()}
