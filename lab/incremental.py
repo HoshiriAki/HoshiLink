@@ -33,6 +33,7 @@ def lab(mode):
     if states:check(valid(states,False),'need screen off')
     item=dict(mode=mode,power=states)
     result['runs'].append(item)
+    old=set((root/'Results').glob('*'))
     with sp.Popen([dep/'MicLab.exe',*cmd,'--yes'],stdout=sp.DEVNULL,stderr=sp.DEVNULL) as p:
         try:
             end=now()+110
@@ -44,18 +45,25 @@ def lab(mode):
         finally:
             if p.poll() is None:p.kill()
     item['exit']=p.returncode
-    folder,=(root/'Results').glob('*-'+str(p.pid))
+    folders=sorted(set((root/'Results').glob('*-'+str(p.pid)))-old)
+    if not folders:return False
+    folder=folders[-1]
     for name in ['return','clock.device','clock.take','clock.timing','error']:
         f=folder/(name+'.json')
         if f.exists():item[name]=json.loads(f.read_bytes())
     if mode=='steam':
         return p.returncode==0 and item.get('return',{}).get('code')==0
-    if p.returncode:return False
+    if p.returncode or 'clock.take' not in item:return False
     with (folder/'clock.csv').open(encoding='utf-8-sig') as f:
         rows=[list(map(int,r)) for r in list(csv.reader(f))[1:]]
     item['delivery']=grade(rows,60)
     tail=item['clock.take']['end']
-    return (valid(states,False) and item['delivery']['ok'] and not tail.get('overflow')
+    head=item['clock.device']
+    clock=tail.get('clock',{})
+    device_ok=(not head.get('silenced') and not tail.get('silenced') and
+               head.get('route',{}).get('id')==tail.get('route',{}).get('id') and
+               clock.get('offBlocks')==clock.get('blocks') and not clock.get('positionBackwards'))
+    return (device_ok and valid(states,False) and item['delivery']['ok'] and not tail.get('overflow')
             and (mode!='aaudio' or tail.get('xruns')==0))
 
 def host(s):
@@ -71,13 +79,11 @@ def observe(mic,cam,duration,awake=None):
         x=host('status')
         a,b=x['Mic'],x['Camera']
         m=a['Meter'] or {}
-        pos=re.search(r'([0-9]+[.,][0-9]+)s · peak',a['Detail'])
-        frame=re.search(r'frame (\d+)',b['Detail'])
         row=dict(t=round(now()-begin,2),mic=a['State'],cam=b['State'],
-                 audio=float(pos[1].replace(',','.')) if pos else 0,frame=int(frame[1]) if frame else 0,
+                 audio=m.get('Frames',0),frame=b.get('VideoFrames',0),
                  ids=[[c['Generation'],c['Attempt']] for c in (a,b)],
                  counters=[m.get(k) for k in ('Silent','Skipped','Gaps')],route=m.get('Route'),
-                 guard='突发保护' in a['Detail'],panel='requested' in m.get('Direction',''))
+                 guard=m.get('Protected',False),panel=m.get('PanelAccepted',False))
         result['runs'].append(row)
         if awake is not None:
             row['power']=power()
@@ -89,10 +95,13 @@ def observe(mic,cam,duration,awake=None):
             continue
         if mic:check(row['route']=='steam','unexpected route')
         if first is None:first=row
+        elif args.case=='panel' and row['t']-first['t']>=9 and not row['panel']:
+            raise ValueError('panel not acknowledged')
         else:
             check(first['ids']==row['ids'],'worker restart')
             if cam:check(row['frame']>prev['frame'],'video stalled')
             if mic:
+                if row['guard']:result['warnings'].append('burst protection active')
                 check(row['audio']>prev['audio'],'audio stalled')
                 if first['counters']!=row['counters']:result['warnings'].append('counter delta')
         prev=row
@@ -114,19 +123,26 @@ def main():
         time.sleep(.5)
         h=json.loads(host('health')['Detail'])
         result['initial']=h
-        check(h['version']=='0.4.2-a04.2' and h['written']>0,'log startup')
+        check(h['location'] in ('local','temp'),'log target')
+        check(h['version']=='0.4.2-a04.2.1' and h['written']>0,'log startup')
         mic='mic mic 33 steam'
         if case=='camera':
             for reverse in [False,True]:
-                host('start 3' if reverse else mic)
-                one=observe(not reverse,reverse,6,True)
-                host(mic if reverse else 'start 3')
-                both=observe(True,True,60,True)
-                host('stop mic' if reverse else 'stop camera')
-                last=observe(not reverse,reverse,6,True)
-                i=int(reverse)
-                check(one['ids'][i]==both['ids'][i]==last['ids'][i],'survivor restart')
-                host('stop')
+                result['runs'].append(dict(order='camera-first' if reverse else 'mic-first'))
+                try:
+                    host('start 3' if reverse else mic)
+                    one=observe(not reverse,reverse,6,True)
+                    host(mic if reverse else 'start 3')
+                    both=observe(True,True,60,True)
+                    host('stop mic' if reverse else 'stop camera')
+                    last=observe(not reverse,reverse,6,True)
+                    i=int(reverse)
+                    check(one['ids'][i]==both['ids'][i]==last['ids'][i],'survivor restart')
+                    host('stop')
+                except ValueError as ex:
+                    result.setdefault('cameraFailures',[]).append(dict(cameraFirst=reverse,error=str(ex)))
+                    host('stop')
+            check(not result.get('cameraFailures'),'camera order failure')
         else:
             host(mic)
             if case=='panel':
@@ -136,7 +152,9 @@ def main():
             if case=='panel':check(last['panel'],'panel not acknowledged')
     finally:
         try:
-            if case=='panel':host('panel on')
+            if case=='panel' and host('status')['Mic']['State']=='Audio':
+                host('panel on')
+                time.sleep(1)
         finally:
             try:
                 host('stop')
@@ -144,6 +162,9 @@ def main():
                 result['diagnostics']=data
                 h2=data['report']
                 check(h2['run']==h['run'] and h2['written']>h['written'] and h2['alive'],'stale logs')
+                directory=(Path(os.environ['LOCALAPPDATA'])/'HoshiLink'/'Logs' if h2['location']=='local'
+                           else Path(os.environ['TEMP'])/('HoshiLink-'+h2['run']))
+                check(('run='+h['run']+' ').encode() in (directory/'session.log').read_bytes(),'log file missing run')
                 if h2['errors'] or h2['drops'] or h2['malformed']:result['warnings'].append('diagnostics')
             finally:host('quit')
 

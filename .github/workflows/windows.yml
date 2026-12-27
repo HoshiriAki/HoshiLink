@@ -35,7 +35,7 @@ jobs:
           Copy-Item work/host/LinkHost.* dist
           python tools/resources.py dist
       - name: Mic Lab Windows x64
-        if: startsWith(github.event.head_commit.message, 'Release v0.4.2-a04.2 ')
+        if: startsWith(github.event.head_commit.message, 'Release v0.4.2-a04.2.1 ')
         run: dotnet publish lab -c Release -r win-x64 --self-contained -o work/HoshiLink-MicLab/Dependencies
       - name: PCM sample integrity
         timeout-minutes: 4
@@ -52,7 +52,7 @@ jobs:
       - name: Android receiver and wire verification
         run: python tools/android.py
       - name: Lab native engine and extracted portable verification
-        if: startsWith(github.event.head_commit.message, 'Release v0.4.2-a04.2 ')
+        if: startsWith(github.event.head_commit.message, 'Release v0.4.2-a04.2.1 ')
         run: python -u tools/miclab.py
       - name: WinUI window and pipe
         id: window
@@ -68,6 +68,8 @@ jobs:
           $env:ProgramData = Join-Path $env:RUNNER_TEMP 'hl-frame-test'
           New-Item -Type Directory -Force "$env:ProgramData/ScrcpyMF52-Frames" | Out-Null
           ./dist/SourceTest.exe
+          if ($LASTEXITCODE) { exit 1 }
+          python tests/broker.py
       - name: Native RAW protocol and WAV round trip
         timeout-minutes: 2
         run: |
@@ -129,25 +131,25 @@ jobs:
             dist/hoshilink-speaker.jar
           retention-days: 5
       - name: Assemble and verify portable release
-        if: startsWith(github.event.head_commit.message, 'Release v0.4.2-a04.2 ')
+        if: startsWith(github.event.head_commit.message, 'Release v0.4.2-a04.2.1 ')
         run: python tools/release.py
       - uses: actions/upload-artifact@v6
-        if: startsWith(github.event.head_commit.message, 'Release v0.4.2-a04.2 ')
+        if: startsWith(github.event.head_commit.message, 'Release v0.4.2-a04.2.1 ')
         with:
-          name: portable-0.4.2-a04.2
+          name: portable-0.4.2-a04.2.1
           path: release/*
           if-no-files-found: error
           retention-days: 7
   publish:
     needs: windows
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v0.4.2-a04.2 ')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v0.4.2-a04.2.1 ')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v7
         with:
-          name: portable-0.4.2-a04.2
+          name: portable-0.4.2-a04.2.1
       - name: Publish tested preview and verify remote asset digests
         env:
           GH_TOKEN: ${{ github.token }}
@@ -155,10 +157,10 @@ jobs:
         run: |
           set -eu
           sha256sum -c SHA256SUMS.txt
-          gh release create v0.4.2-a04.2 --target "$GITHUB_SHA" --prerelease --title 'HoshiLink 0.4.2-a04.2 · 采集对照与并发诊断' --notes 'Windows x64 预览。退出托盘后解压到新目录。日常使用只需主包。实机增量测试另下载 MicLab，内含 A042.md 和 incremental.py。保留 Steam 软件补偿，新增阻塞读取、可选关闭显示面板（仍可交互，不锁屏）、并发诊断及两种实验采集路径。真熄屏、回环连续性与实际相机兼容性待实机验证。' HoshiLink-*.zip SHA256SUMS.txt
-          gh release view v0.4.2-a04.2 --json url,assets,isPrerelease,targetCommitish
+          gh release create v0.4.2-a04.2.1 --target "$GITHUB_SHA" --prerelease --title 'HoshiLink 0.4.2-a04.2.1 · 采集对照与并发诊断' --notes 'A04.2 修订包，取代首轮预览。修正面板状态判定，增加结构化帧计数和实际日志校验。托管机 MF 启动拒绝访问，待本机验收。Windows x64 预览。退出托盘后解压到新目录。日常使用只需主包。实机增量测试另下载 MicLab，内含 A042.md 和 incremental.py。保留 Steam 软件补偿，新增阻塞读取、可选关闭显示面板（仍可交互，不锁屏）、并发诊断及两种实验采集路径。真熄屏、回环连续性与实际相机兼容性待实机验证。' HoshiLink-*.zip SHA256SUMS.txt
+          gh release view v0.4.2-a04.2.1 --json url,assets,isPrerelease,targetCommitish
           mkdir remote
-          gh release download v0.4.2-a04.2 --dir remote
+          gh release download v0.4.2-a04.2.1 --dir remote
           cmp SHA256SUMS.txt remote/SHA256SUMS.txt
           cd remote
           sha256sum -c SHA256SUMS.txt

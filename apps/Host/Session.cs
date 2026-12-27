@@ -15,7 +15,8 @@ sealed partial class Session {
     Capture format=new();
     Settings? config;
     volatile Levels? meter;
-    public ChannelState View()=>new(Busy && (State is "Failed" or "Idle")?"Closing":State,Generation,Detail,Attempt,config,State=="Audio"?meter:null,volume,voice,State is "Live" or "Dark"?preview:null);
+    volatile int videoFrames;
+    public ChannelState View()=>new(Busy && (State is "Failed" or "Idle")?"Closing":State,Generation,Detail,Attempt,config,State=="Audio"?meter:null,volume,voice,State is "Live" or "Dark"?preview:null,videoFrames);
     public async Task Shutdown(){await Stop();await Reconcile();}
     public Task Running=Task.CompletedTask;
     CancellationTokenSource? stop;
@@ -27,7 +28,7 @@ sealed partial class Session {
         if(mic==null&&speaker==null)Plan(camera,lens);
         preview=null;format=camera;orientation=transform;
         config=new(serial==null?null:Devices.Alias(serial),mode,transform,mic?.Source,speaker?.Id??mic?.Route,speaker?.Buffer??mic?.Buffer??0,format,mic?.Direction??"system",speaker?.Solo??false);
-        meter=null;
+        meter=null;videoFrames=0;
         stop?.Dispose();stop=new();
         Generation++;legacyCapture=false;Attempt=0;State="Starting";Detail=mic?.Source??(speaker!=null?"Speaker":mode=="pattern"?"Pattern":"Camera "+mode);
         Running=Run(mode,serial,stop.Token,mic,speaker);
@@ -59,8 +60,13 @@ sealed partial class Session {
         catch(IOException e){return "pipe "+e.HResult.ToString("X8");}
     }
     static async Task<string> Ask(Process p,string request,CancellationToken token){
-        await p.StandardInput.WriteLineAsync(request);await p.StandardInput.FlushAsync();
-        return await p.StandardOutput.ReadLineAsync(token).AsTask().WaitAsync(TimeSpan.FromSeconds(3),token)??throw new IOException();
+        try{
+            await p.StandardInput.WriteLineAsync(request);await p.StandardInput.FlushAsync();
+            return await p.StandardOutput.ReadLineAsync(token).AsTask().WaitAsync(TimeSpan.FromSeconds(3),token)??throw new EndOfStreamException();
+        }catch(Exception ex) when(ex is IOException or TimeoutException or InvalidOperationException){
+            Log.Event($"broker {request} failure={ex.GetType().Name} hr={ex.HResult:X8} exited={p.HasExited}");
+            throw;
+        }
     }
     static async Task<string> Access(string serial){
         try{return (await Devices.List()).FirstOrDefault(d=>d.Id==Devices.Alias(serial))?.State??"unplugged";}
@@ -102,7 +108,7 @@ sealed partial class Session {
                     }
                     if(current>0&&current!=seq){
                         if(firstSample==0)firstSample=now;
-                        last=now;seq=current;black=fields[1]=="1"?black+1:0;
+                        last=now;seq=current;videoFrames=seq/2;black=fields[1]=="1"?black+1:0;
                         var (line,change)=measurement.Observe(this,fields,seq,now);
                         if(change)return "renegotiate";
                         if(format.Policy=="native"&&fields.Length==10&&$"{fields[2]}x{fields[3]}"!=input.Size)

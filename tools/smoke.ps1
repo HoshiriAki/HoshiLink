@@ -8,6 +8,11 @@ function Invoke-Link([string[]]$words) {
 try {
     $s=Invoke-Link @('status')
     if($s.State -ne 'Idle'){throw 'pipe startup'}
+    Start-Sleep -Milliseconds 600
+    $h=(Invoke-Link @('health')).Detail | ConvertFrom-Json
+    if (!$h.alive -or $h.written -lt 1 -or $h.location -ne 'local'){throw 'Host log not written'}
+    if (!(Select-String -LiteralPath "$env:LOCALAPPDATA/HoshiLink/Logs/session.log" -SimpleMatch "run=$($h.run) " -Quiet)){throw 'Stale log'}
+    Write-Output 'PASS A042 current host canary on disk'
     $env:HOSHILINK_UI_TEST="1"
     $launcher=Start-Process -FilePath "$PWD/../HoshiLink.exe" -PassThru
     if(!$launcher.WaitForExit(8000) -or $launcher.ExitCode){throw 'Portable launcher failed'}

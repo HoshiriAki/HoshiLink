@@ -6,6 +6,7 @@ from voice_notices import voice_notices
 def run(*args,**kw):subprocess.run(args,check=True,**kw)
 def sha(path):return hashlib.sha256(path.read_bytes()).hexdigest()
 run(sys.executable,"lab/incremental.py","--selftest")
+run(sys.executable,"-B","tests/incremental.py")
 plan=json.loads(P("contracts/miclab.json").read_text())
 session=json.loads(P("contracts/session.json").read_text())
 for key in ["sources","directions"]:plan[key]=session[key]
@@ -88,7 +89,7 @@ assert len(times)==4 and sorted(t["periodic200"] for t in times)==[0,0,0,58]
 assert sorted(t["shared"]+t["deviceOnly"] for t in times)==[0,0,0,59]
 assert all(t["intervals"]==1199 for t in times)
 assert subprocess.run([fake/"MicLab.exe","clock","invalid","mic","12","--yes"]).returncode==1
-print("PASS A04.1 matched replay, six modes, paired report and 3 timing policies including 200ms batches")
+print("PASS A04.2 matched replay, six modes, paired report and 4 timing policies including 200ms batches")
 assert subprocess.run([fake/"MicLab.exe","voice","mic","back","0.5","--yes"],timeout=30).returncode==1
 assert len(list((fixture/"Results").rglob("voice.wav")))==1
 print("PASS ADB fixture: active metadata, 1200 blocks, 12s, six comparisons, truncated PCM rejection")

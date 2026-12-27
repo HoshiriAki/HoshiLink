@@ -9,6 +9,7 @@ sealed class UsbWatch {
     int users;
     public volatile string? Failure;
     public volatile bool PanelOff;
+    public volatile bool PanelAccepted;
     public volatile string PanelState="";
     readonly Task worker;
     UsbWatch(string id){
@@ -61,6 +62,7 @@ sealed class UsbWatch {
             p.OutputDataReceived+=(_,e)=>{
                 if(e.Data is "HLPANEL requested" or "HLPANEL normal" or "HLPANEL unavailable" or "HLPANEL restore_failed"){
                     string state=e.Data[8..];
+                    PanelAccepted=state=="requested";
                     PanelState=state=="normal"?"":state=="requested"?"黑屏请求已接受 · 触摸仍有效":"显示控制 "+state;
                     Log.Event("panel "+state);
                 }

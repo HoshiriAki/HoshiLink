@@ -7,7 +7,7 @@ import android.os.SystemClock;
 import org.json.JSONObject;
 import java.io.IOException;
 
-// Avoid waiting for a large server notification when the display is off.
+// Nonblocking polling is a lab control only.
 // Never pace cached audio artificially. Keep real completion times visible.
 final class CaptureClock extends PcmPull implements AutoCloseable {
     final PowerManager power;

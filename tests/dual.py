@@ -51,12 +51,13 @@ with scratch() as temp:
         send("mic mic 33 meter")
         wait("Idle","Audio");time.sleep(.6)
         h=json.loads(send("health")["Detail"])
+        assert send("status")["Mic"]["Meter"]["Frames"]>0
         assert h["written"]>0 and h["malformed"]>=2,h
         assert "badvalue" not in send("export")["Detail"]
         drop("broker.fail");send("start 3")
         assert "80070005" in wait("Failed","Audio")["Camera"]["Detail"]
         send("stop camera");resume("broker.fail");resume("malformed")
-        drop("broker.chat");send("start 3");wait("Live","Audio")
+        drop("broker.chat");send("start 3");assert wait("Live","Audio")["Camera"]["VideoFrames"]>0
         send("stop");wait("Idle","Idle");resume("broker.chat")
         print("PASS A042 telemetry isolation, log health, broker stage, recovery",flush=True)
         usb=send("devices")["Devices"][0]["Id"]
