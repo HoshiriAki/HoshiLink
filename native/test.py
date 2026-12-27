@@ -4,7 +4,7 @@ p=pathlib.Path
 s=p('sink.c').read_text()
 body=s[s.index('static enum sc_sink_result sendframe'):s.index('static const struct sc_frame_sink_ops')]
 test=r'''
-#include <assert.h>
+#include "../tests/check.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -32,26 +32,26 @@ int main(){
  for(int y=0;y<HEIGHT/2;y++)for(int x=0;x<WIDTH/2;x++){
   if(k==2){a[y][2*x]=y;a[y][2*x+1]=x;}else{a[y][x]=y;b[y][x]=x;}
  }
- assert(sendframe(0,&f)==SC_SINK_OK);
- for(int y=0;y<HEIGHT;y++)assert(!memcmp(pixels(frame)+y*WIDTH,lum[y],WIDTH));
+ HL_CHECK(sendframe(0,&f)==SC_SINK_OK);
+ for(int y=0;y<HEIGHT;y++)HL_CHECK(!memcmp(pixels(frame)+y*WIDTH,lum[y],WIDTH));
  for(int y=0;y<HEIGHT/2;y++)for(int x=0;x<WIDTH/2;x++){
- int j=YLEN+y*WIDTH+2*x;assert(pixels(frame)[j]==(BYTE)y&&pixels(frame)[j+1]==(BYTE)x);}
- assert(frame->seq==2*(k+1));}
- f.width=1280;f.height=960;assert(sendframe(0,&f)==SC_SINK_OK);
- assert(frame->activeWidth==1280&&frame->activeHeight==960&&!memcmp(pixels(frame)+1280,lum[1],1280));
- f.width=1279;assert(sendframe(0,&f)==SC_SINK_KO);f.width=WIDTH;f.format=AV_PIX_FMT_RGB24;
- assert(sendframe(0,&f)==SC_SINK_KO&&frame->seq==8);
+ int j=YLEN+y*WIDTH+2*x;HL_CHECK(pixels(frame)[j]==(BYTE)y&&pixels(frame)[j+1]==(BYTE)x);}
+ HL_CHECK(frame->seq==2*(k+1));}
+ f.width=1280;f.height=960;HL_CHECK(sendframe(0,&f)==SC_SINK_OK);
+ HL_CHECK(frame->activeWidth==1280&&frame->activeHeight==960&&!memcmp(pixels(frame)+1280,lum[1],1280));
+ f.width=1279;HL_CHECK(sendframe(0,&f)==SC_SINK_KO);f.width=WIDTH;f.format=AV_PIX_FMT_RGB24;
+ HL_CHECK(sendframe(0,&f)==SC_SINK_KO&&frame->seq==8);
  int dims[][2]={{4000,3000},{2992,2992},{1920,1440},{1728,1080},{2032,1144}};
  for(int i=0;i<5;i++){
     int w=dims[i][0],h=dims[i][1];
     payload=w*h*3/2;
     frame=calloc(1,HL_FRAMEHEADER+payload);
-    BYTE *buf=malloc(payload);assert(buf&&frame);
+    BYTE *buf=malloc(payload);HL_CHECK(buf&&frame);
     for(unsigned j=0;j<payload;j++)buf[j]=(j*7+j/211)%256;
     AVFrame big={.width=w,.height=h,.format=AV_PIX_FMT_NV12,.data={buf,buf+w*h},.linesize={w,w}};
-    payload--;assert(sendframe(0,&big)==SC_SINK_KO&&frame->seq==0);payload++;
-    assert(sendframe(0,&big)==SC_SINK_OK&&frame->activeWidth==w&&frame->activeHeight==h);
-    assert(!memcmp(pixels(frame),buf,payload));free(buf);free(frame);
+    payload--;HL_CHECK(sendframe(0,&big)==SC_SINK_KO&&frame->seq==0);payload++;
+    HL_CHECK(sendframe(0,&big)==SC_SINK_OK&&frame->activeWidth==w&&frame->activeHeight==h);
+    HL_CHECK(!memcmp(pixels(frame),buf,payload));free(buf);free(frame);
  }
  puts("PASS host sendframe: padded I420, YUVJ420P, NV12 byte comparison, native up to 4000x3000 and capacity, odd size and format rejected");
 }

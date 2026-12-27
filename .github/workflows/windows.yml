@@ -35,7 +35,7 @@ jobs:
           Copy-Item work/host/LinkHost.* dist
           python tools/resources.py dist
       - name: Mic Lab Windows x64
-        if: startsWith(github.event.head_commit.message, 'Release v0.4.0-a04.1 ')
+        if: startsWith(github.event.head_commit.message, 'Release v0.4.0-a04.2 ')
         run: dotnet publish lab -c Release -r win-x64 --self-contained -o work/HoshiLink-MicLab/Dependencies
       - name: PCM sample integrity
         timeout-minutes: 4
@@ -52,7 +52,7 @@ jobs:
       - name: Android receiver and wire verification
         run: python tools/android.py
       - name: Lab native engine and extracted portable verification
-        if: startsWith(github.event.head_commit.message, 'Release v0.4.0-a04.1 ')
+        if: startsWith(github.event.head_commit.message, 'Release v0.4.0-a04.2 ')
         run: python -u tools/miclab.py
       - name: WinUI window and pipe
         id: window
@@ -129,25 +129,25 @@ jobs:
             dist/hoshilink-speaker.jar
           retention-days: 5
       - name: Assemble and verify portable release
-        if: startsWith(github.event.head_commit.message, 'Release v0.4.0-a04.1 ')
+        if: startsWith(github.event.head_commit.message, 'Release v0.4.0-a04.2 ')
         run: python tools/release.py
       - uses: actions/upload-artifact@v6
-        if: startsWith(github.event.head_commit.message, 'Release v0.4.0-a04.1 ')
+        if: startsWith(github.event.head_commit.message, 'Release v0.4.0-a04.2 ')
         with:
-          name: portable-0.4.0-a04.1
+          name: portable-0.4.0-a04.2
           path: release/*
           if-no-files-found: error
           retention-days: 7
   publish:
     needs: windows
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v0.4.0-a04.1 ')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v0.4.0-a04.2 ')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v7
         with:
-          name: portable-0.4.0-a04.1
+          name: portable-0.4.0-a04.2
       - name: Publish tested preview and verify remote asset digests
         env:
           GH_TOKEN: ${{ github.token }}
@@ -155,10 +155,10 @@ jobs:
         run: |
           set -eu
           sha256sum -c SHA256SUMS.txt
-          gh release create v0.4.0-a04.1 --target "$GITHUB_SHA" --prerelease --title 'HoshiLink 0.4.0-a04.1 · 麦克风增益与连续切换' --notes 'Windows x64。主程序下载 HoshiLink-0.4.0-a04.1-win-x64.zip。完全退出旧后台后解压到新目录，0.3.5 相机无需重注册。自适应音量独立判定语音，降噪切换按同一时间位置平滑过渡。另附独立 Mic Lab，可用 R 回放旧版 12 秒原始 WAV，不用重录。A04 预览，尚待实机听感和延迟验收。' HoshiLink-*.zip SHA256SUMS.txt
-          gh release view v0.4.0-a04.1 --json url,assets,isPrerelease,targetCommitish
+          gh release create v0.4.0-a04.2 --target "$GITHUB_SHA" --prerelease --title 'HoshiLink 0.4.0-a04.2 · 麦克风增益与连续切换' --notes 'Windows x64。主程序下载 HoshiLink-0.4.0-a04.2-win-x64.zip。完全退出旧后台后解压到新目录，0.3.5 相机无需重注册。自适应音量独立判定语音，降噪切换按同一时间位置平滑过渡。另附独立 Mic Lab，可用 R 回放旧版 12 秒原始 WAV，不用重录。替代 a04.1，Windows 优化构建使用始终执行的测试检查。A04 预览，尚待实机听感和延迟验收。' HoshiLink-*.zip SHA256SUMS.txt
+          gh release view v0.4.0-a04.2 --json url,assets,isPrerelease,targetCommitish
           mkdir remote
-          gh release download v0.4.0-a04.1 --dir remote
+          gh release download v0.4.0-a04.2 --dir remote
           cmp SHA256SUMS.txt remote/SHA256SUMS.txt
           cd remote
           sha256sum -c SHA256SUMS.txt

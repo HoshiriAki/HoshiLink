@@ -1,4 +1,4 @@
-#include <assert.h>
+#include "check.h"
 #include <stdio.h>
 #include "queue.h"
 static struct fifo q;
@@ -27,17 +27,17 @@ int main(void){
                 next+=packet==230?observed[(i/200)%10]:packet;
             }
             pull(&q,block,period*48);
-            if(i==1000){silence=q.silence;skips=q.skips;assert(q.burst==1);}
+            if(i==1000){silence=q.silence;skips=q.skips;HL_CHECK(q.burst==1);}
             if(i>1000){
-                assert(q.silence==silence&&q.skips==skips);
-                for(int j=0;j<period*96;j++)assert(block[j]==tone[j]/32768.f);
+                HL_CHECK(q.silence==silence&&q.skips==skips);
+                for(int j=0;j<period*96;j++)HL_CHECK(block[j]==tone[j]/32768.f);
             }
         }
         for(int i=24000;i<85000;i+=period){
             inject(1000+i,period*48);pull(&q,block,period*48);
         }
-        assert(!q.burst&&q.target==buffers[b]*48);
-        assert(q.silence==silence&&q.skips==skips);
+        HL_CHECK(!q.burst&&q.target==buffers[b]*48);
+        HL_CHECK(q.silence==silence&&q.skips==skips);
         runs++;
     }
     printf("PASS %u burst schedules 180-220 ms, no further silence or skips after warmup, return to normal\n",runs);

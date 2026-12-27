@@ -1,4 +1,4 @@
-#include <assert.h>
+#include "check.h"
 #include <stdlib.h>
 #include "cable.h"
 #include "queue.h"
@@ -10,7 +10,7 @@ static const char *names[]={NULL,"Speakers","CABLE In 16 Ch (VB-Audio Virtual Ca
 static unsigned mask,deny,calls;
 static int attempt(struct hl_pair p,void *ctx){
     calls++;
-    assert(p.playback==3||p.playback==4);
+    HL_CHECK(p.playback==3||p.playback==4);
     return p.playback!=deny;
 }
 static unsigned choose(const char *mode){
@@ -32,10 +32,10 @@ static void quality(unsigned ms,unsigned period){
         reference(data,i,period);
         for(unsigned j=0;j<period;j++){
             track[i+j]=out[j*2];
-            assert(out[j*2]==data[j*2]/32768.f && out[j*2+1]==data[j*2+1]/32768.f);
+            HL_CHECK(out[j*2]==data[j*2]/32768.f && out[j*2+1]==data[j*2+1]/32768.f);
         }
     }
-    assert(!q.silence && !q.skips && assess(track,CHECK_LEN));
+    HL_CHECK(!q.silence && !q.skips && assess(track,CHECK_LEN));
 }
 static void timing(void){
     struct timeline t={0};
@@ -45,20 +45,20 @@ static void timing(void){
         observe(&t,&p,i?&prev:NULL,24000,CHECK_LEN);
         prev=p;
     }
-    assert(t.startup==1&&t.flags==109&&t.aligned==109&&t.before==49&&t.tone==60&&!t.forward&&!t.back&&!t.jitter);
+    HL_CHECK(t.startup==1&&t.flags==109&&t.aligned==109&&t.before==49&&t.tone==60&&!t.forward&&!t.back&&!t.jitter);
     struct packet bad={192480,40100000,40100000,192000,480,1,0,0};
     observe(&t,&bad,&prev,24000,CHECK_LEN);
-    assert(t.missing==480&&t.jitter==1&&t.late==1);
+    HL_CHECK(t.missing==480&&t.jitter==1&&t.late==1);
     prev=bad;bad.bad=1;
     observe(&t,&bad,&prev,24000,CHECK_LEN);
-    assert(t.overlap==480&&t.invalid==1);
+    HL_CHECK(t.overlap==480&&t.invalid==1);
     for(unsigned i=0;i<CHECK_LEN-200;i++)track[200+i]=code_sample(i)/40000.f;
-    assert(verify_code(track,CHECK_LEN,203));
+    HL_CHECK(verify_code(track,CHECK_LEN,203));
     memmove(track+48000,track+48001,(CHECK_LEN-48001)*sizeof(float));
-    assert(!verify_code(track,CHECK_LEN,203));
+    HL_CHECK(!verify_code(track,CHECK_LEN,203));
     memmove(track+48000,track+47999,(CHECK_LEN-48000)*sizeof(float));
     memmove(track+48000,track+47999,(CHECK_LEN-48000)*sizeof(float));
-    assert(!verify_code(track,CHECK_LEN,203));
+    HL_CHECK(!verify_code(track,CHECK_LEN,203));
     puts("PASS synthetic 109 aligned flags, position gap/overlap, timestamp, code insertion/deletion");
 }
 int main(void){
@@ -66,14 +66,14 @@ int main(void){
     for(mask=0;mask<512;mask+=2){
         int steam=(mask&16)&&!!(mask&64)!=!!(mask&256);
         int cable=(mask&8)&&(mask&128);
-        assert(choose("auto")== (steam?4:cable?3:0));
-        assert(choose("steam")== (steam?4:0));
-        assert(choose("cable")== (cable?3:0));
+        HL_CHECK(choose("auto")== (steam?4:cable?3:0));
+        HL_CHECK(choose("steam")== (steam?4:0));
+        HL_CHECK(choose("cable")== (cable?3:0));
     }
     mask=254;calls=0;deny=4;
-    assert(choose("auto")==3 && calls==2 && !choose("steam"));deny=0;
+    HL_CHECK(choose("auto")==3 && calls==2 && !choose("steam"));deny=0;
     names[4]="Localized (2- Steam Streaming Microphone)";
-    assert(choose("auto")==4);mask^=64;assert(choose("auto")==3 && !choose("steam"));
+    HL_CHECK(choose("auto")==4);mask^=64;HL_CHECK(choose("auto")==3 && !choose("steam"));
     puts("PASS 768 virtual route cases, localized names, failure fallback");
     unsigned ms[]={24,33,36,60};
     for(unsigned i=0;i<4;i++)for(unsigned p=240;p<=480;p+=240)quality(ms[i],p);
@@ -88,7 +88,7 @@ int main(void){
             if(fault==3 && i>=24000 && i<120000)track[i]=.125*sin(TAU*HL_CHECKHZ*i/44100.);
             if(fault==4)track[i]=0;
         }
-        assert(!assess(track,CHECK_LEN));
+        HL_CHECK(!assess(track,CHECK_LEN));
     }
     init_fifo(&q,24);
     int16_t dc[4800];float out[960];
@@ -96,9 +96,9 @@ int main(void){
     push(&q,dc,1440);
     for(int i=0;i<3;i++)pull(&q,out,480);
     pull(&q,out,480);
-    assert(q.silence==480 && out[0]>.89 && out[192]==0);
-    push(&q,dc,1440);pull(&q,out,480);assert(out[0]<.02 && out[192]>.9);
+    HL_CHECK(q.silence==480 && out[0]>.89 && out[192]==0);
+    push(&q,dc,1440);pull(&q,out,480);HL_CHECK(out[0]<.02 && out[192]>.9);
     for(int i=0;i<40;i++)push(&q,dc,2400);
-    assert(q.skips && q.size<=CAP);
+    HL_CHECK(q.skips && q.size<=CAP);
     puts("PASS eight bit-exact FIFO paths, five bad-signal rejections, underrun fade, re-prime, bounded overflow");
 }

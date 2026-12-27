@@ -30,11 +30,11 @@ for label,file in {'DotNet':runtime/'LICENSE.TXT','DotNet-Notices':runtime/'THIR
 for f in P('packaging/notices').glob('*.txt'):shutil.copyfile(f,notices/f.name)
 dav=P('work/dav1d-1.5.5.tar.xz')
 download('https://downloads.videolan.org/pub/videolan/dav1d/1.5.5/dav1d-1.5.5.tar.xz',dav,'ca96b1d0ba3f01f55de7231d775892b64994ba061aaeeaaa4f662a390b3abf9e')
-with zipfile.ZipFile(release/'HoshiLink-0.4.0-a04.1-library-sources.zip','w') as z:
+with zipfile.ZipFile(release/'HoshiLink-0.4.0-a04.2-library-sources.zip','w') as z:
     for path,name in [('native/rn.tar.gz','rnnoise-0.1.tar.gz'),('native/ffmpeg.tar.xz','ffmpeg-9.1.tar.xz'),('native/sdl.tar.gz','SDL-3.4.22.tar.gz'),
                       ('native/scrcpy.tar.gz','scrcpy-5.2.tar.gz'),(dav,dav.name)]:
         z.write(path,name)
-out=release/'HoshiLink-0.4.0-a04.1-win-x64.zip'
+out=release/'HoshiLink-0.4.0-a04.2-win-x64.zip'
 subprocess.run([sys.executable,'tools/portable.py','dist',notices,out],check=True)
 with zipfile.ZipFile(out) as z:
     for line in P('dist/SHA256SUMS').read_text(encoding='utf-8-sig').splitlines():
