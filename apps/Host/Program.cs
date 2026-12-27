@@ -20,7 +20,7 @@ if(!harness&&(args.Length!=1||args[0]!="serve")){
 }
 using var mutex=new Mutex(false,Wire.Name+".owner"+(harness?"."+Environment.ProcessId:""),out bool first);
 if(!first)return 0;
-Log.Event("host start 0.4.1-a04.1");
+Log.Event("host start 0.4.2-a04.2");
 var camera=new Session();
 var audio=new Session();
 var speaker=new Session();
@@ -42,6 +42,11 @@ async Task<Snapshot> Handle(string command){
     Snapshot Reject(string why)=>new("Error",session.Generation,why,[],camera.View(),audio.View(),speaker.View());
     if(a.Length==0||!Contract.Commands.Contains(a[0]))return Reject("Unknown request");
     switch(a[0]){
+        case "health":case "export":
+            return new("Diagnostics",0,Log.Health(a[0]=="export"),[]);
+        case "panel":
+            if(a.Length!=2||a[1] is not ("off" or "on")||!audio.Panel(a[1]=="off"))return Reject("先启动麦克风，再申请显示控制");
+            return Reply(null,audio);
         case "cameras":
             if(a.Length!=2||Devices.Serial(a[1]) is not string serialId||camera.Busy)return Reject("无法扫描相机");
             var lenses=await Cameras.Scan(serialId);

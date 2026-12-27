@@ -8,6 +8,8 @@ sealed class UsbWatch {
     readonly string serial;
     int users;
     public volatile string? Failure;
+    public volatile bool PanelOff;
+    public volatile string PanelState="";
     readonly Task worker;
     UsbWatch(string id){
         serial=id;
@@ -57,15 +59,21 @@ sealed class UsbWatch {
             using var p=Devices.Spawn("adb.exe",["-s",serial,"shell","-T",
                 $"chmod 444 {path} && export CLASSPATH={path} && exec app_process / link.hoshi.Power"]);
             p.OutputDataReceived+=(_,e)=>{
+                if(e.Data is "HLPANEL requested" or "HLPANEL normal" or "HLPANEL unavailable" or "HLPANEL restore_failed"){
+                    string state=e.Data[8..];
+                    PanelState=state=="normal"?"":state=="requested"?"黑屏请求已接受 · 触摸仍有效":"显示控制 "+state;
+                    Log.Event("panel "+state);
+                }
                 if(e.Data is string s && System.Text.RegularExpressions.Regex.IsMatch(s,@"^HLPOWER [01] [01] [01]$"))
                     Log.Event("screen/idle/lock "+s[8..]);
             };
             p.BeginOutputReadLine();
             try{
                 while(!p.HasExited){
-                    await p.StandardInput.WriteLineAsync("1".AsMemory(),token);
+                    bool panel=PanelOff;
+                    await p.StandardInput.WriteLineAsync((panel?"panel":"1").AsMemory(),token);
                     await p.StandardInput.FlushAsync();
-                    await Task.Delay(5000,token);
+                    for(int n=0;n<20&&panel==PanelOff;n++)await Task.Delay(250,token);
                 }
                 Log.Event("power exit="+p.ExitCode);
             }finally{
@@ -75,24 +83,5 @@ sealed class UsbWatch {
         }catch(OperationCanceledException){}
         catch(Exception e){Log.Event("power unavailable "+e.GetType().Name);}
         finally{try{await Devices.Adb("-s",serial,"shell","rm","-f",path);}catch{}}
-    }
-}
-
-static class Log {
-    static readonly Channel<string> events=Channel.CreateBounded<string>(256);
-    static readonly Task writer=Task.Run(Write);
-    public static void Event(string text)=>events.Writer.TryWrite($"{DateTime.UtcNow:O} t={Environment.TickCount64} {text}");
-    public static async Task Finish(){events.Writer.TryComplete();await writer;}
-    static async Task Write(){
-        var dir=Wire.LogDir;
-        var path=Path.Combine(dir,"session.log");
-        await foreach(var line in events.Reader.ReadAllAsync()){
-            try{
-                Directory.CreateDirectory(dir);
-                if(File.Exists(path)&&new FileInfo(path).Length>=2097152)
-                    File.Move(path,Path.Combine(dir,"previous.log"),true);
-                await File.AppendAllTextAsync(path,line+Environment.NewLine);
-            }catch(IOException){}catch(UnauthorizedAccessException){}
-        }
     }
 }

@@ -7,6 +7,11 @@ sealed partial class Session {
     public volatile int Attempt;
     string? preview;
     UsbWatch? watch;
+    public bool Panel(bool off){
+        var w=watch;
+        if(w==null||State!="Audio")return false;
+        w.PanelOff=off;return true;
+    }
     Capture format=new();
     Settings? config;
     volatile Levels? meter;
@@ -39,6 +44,19 @@ sealed partial class Session {
         }
         if(!p.HasExited)try{p.Kill();}catch(InvalidOperationException){}
         await p.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(3));
+    }
+    static async Task<string?> Handshake(Process p,CancellationToken token){
+        using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(12));
+        try{
+            while(true){
+                var line=await p.StandardOutput.ReadLineAsync(timeout.Token);
+                if(line=="ready")return null;
+                if(line==null)return "eof"+(p.HasExited?" exit="+p.ExitCode:"");
+                if(System.Text.RegularExpressions.Regex.IsMatch(line,@"^HLMF [a-z_]+ [a-fA-F0-9]{8}$"))return line;
+            }
+        }catch(OperationCanceledException) when(!token.IsCancellationRequested){return "timeout";}
+        catch(IOException e){return "pipe "+e.HResult.ToString("X8");}
     }
     static async Task<string> Ask(Process p,string request,CancellationToken token){
         await p.StandardInput.WriteLineAsync(request);await p.StandardInput.FlushAsync();
@@ -78,7 +96,10 @@ sealed partial class Session {
                     }
                     previous=now;
                     var fields=(await Ask(broker,"sample",token)).Split(' ');
-                    int current=int.Parse(fields[0]);
+                    if(fields.Length is not (2 or 10)||!int.TryParse(fields[0],out int current)
+                       ||fields.Skip(1).Any(x=>!uint.TryParse(x,out _))){
+                        Log.Invalid("MF",fields.Length,-1);return "broker telemetry";
+                    }
                     if(current>0&&current!=seq){
                         if(firstSample==0)firstSample=now;
                         last=now;seq=current;black=fields[1]=="1"?black+1:0;
@@ -108,8 +129,10 @@ sealed partial class Session {
         try{
             if(mode=="pattern"){
                 using var bars=Devices.Spawn("Pattern.exe",[],new(){["HOSHI_MAP"]="",["HOSHI_PROFILE"]=format.Profile.ToString()});
-                try{bars.BeginOutputReadLine();State="Pattern";Detail="Open Probe.exe";
-                    await bars.WaitForExitAsync(token);State="Failed";Detail="Pattern exited "+bars.ExitCode;}
+                try{var output=bars.StandardOutput.ReadToEndAsync(token);State="Pattern";Detail="Open Probe.exe";
+                    await bars.WaitForExitAsync(token);
+                    var diagnostic=(await output).Split('\n').FirstOrDefault(x=>x.StartsWith("HLMF "));
+                    State="Failed";Detail=$"Pattern exited {bars.ExitCode} {diagnostic?.Trim()}";Log.Event("broker "+Detail);}
                 finally{await Close(bars,false);}
                 return;
             }
@@ -117,7 +140,13 @@ sealed partial class Session {
             preview=map;
             using var broker=mic!=null||speaker!=null?null:Devices.Spawn("Broker.exe",[],new(){["HOSHI_MAP"]=map,["HOSHI_MODES"]=offer,["HOSHI_CAPACITY"]=capacity,["HOSHI_PROFILE"]=format.Profile.ToString()});
             try{
-                if(broker!=null && await broker.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(12),token)!="ready")throw new IOException();
+                if(broker!=null){
+                    var failure=await Handshake(broker,token);
+                    if(failure!=null){
+                        Detail="Broker "+failure;Log.Event("broker "+failure);State="Failed";return;
+                    }
+                    Log.Event("broker ready modes="+choices.Length+" bytes="+capacity);
+                }
                 for(int n=0;;n++){
                     token.ThrowIfCancellationRequested();
                     await Reconcile();
@@ -133,6 +162,7 @@ sealed partial class Session {
                     catch(TimeoutException) when(broker?.HasExited!=true){reason="timeout";}
                     finally{
                         if(firstSample!=0)Log.Event($"{channel} gen={Generation} last {Detail}");
+                        if(mic!=null)watch.PanelOff=false;
                         await watch.Leave();watch=null;
                     }
                     Log.Event($"{channel} gen={Generation} attempt={Attempt} end="+(reason.StartsWith("Saved ")?"saved":reason));
@@ -155,7 +185,7 @@ sealed partial class Session {
                 }
             }finally{if(broker!=null)await Close(broker,true);}
         }catch(OperationCanceledException){State="Idle";Detail="Stopped";}
-        catch(Exception ex){State="Failed";Detail=(speaker!=null?"Speaker · ":mic==null?"Check registration and files · ":"Microphone failed · ")+ex.GetType().Name;}
+        catch(Exception ex){Log.Event($"worker failure={ex.GetType().Name} hr={ex.HResult:X8} method={ex.TargetSite?.Name}");State="Failed";Detail=(speaker!=null?"Speaker · ":mic==null?"Check registration and files · ":"Microphone failed · ")+ex.GetType().Name;}
         finally{Log.Event($"session {config?.Mode} gen={Generation} state={State}");if(pending.Count!=0)Detail+=" · cleanup pending";}
     }
 }

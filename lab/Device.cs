@@ -31,26 +31,28 @@ static partial class Lab {
         int n=Int(s);if(pos!=magic.Length||n<2||n>1048576)throw new InvalidDataException("设备头错误");
         byte[] data=new byte[n];s.ReadExactly(data);return JsonSerializer.Deserialize<JsonElement>(data);
     }
-    static void Device(Action<string,string> action){
+    static void Device(Action<string,string> action,bool native=false){
         string id=Adb("-d","get-serialno").Trim();
         if(string.IsNullOrEmpty(id)||id=="unknown")throw new IOException("请仅连接一台已授权的 USB 设备");
-        string jar="/data/local/tmp/hl-lab-"+Guid.NewGuid().ToString("N")+".jar";
+        string jar="/data/local/tmp/hl-lab-"+Guid.NewGuid().ToString("N")+(native?"":".jar");
         try{
-            Adb("-s",id,"push",Path.Combine(Root,"hoshilink-speaker.jar"),jar);
-            Adb("-s",id,"shell","chmod","444",jar);
+            Adb("-s",id,"push",Path.Combine(Root,native?"hl-aaudio":"hoshilink-speaker.jar"),jar);
+            Adb("-s",id,"shell","chmod",native?"500":"444",jar);
             action(id,jar);
         }finally{Adb("-s",id,"shell","rm","-f",jar);}
     }
-    static void Take(string id,string jar,string label,string src="",string dir="system",double zoom=0,int seconds=0,bool space=false,string policy="paced"){
+    static void Take(string id,string jar,string label,string src="",string dir="system",double zoom=0,int seconds=0,bool space=false,string policy="lock"){
         string cmd=$"CLASSPATH={jar} app_process / link.hoshi.MicLab";
         if(label=="array")cmd+=" array";
         if(seconds>0)cmd+=$" {src} {dir} {zoom} {seconds} {policy}";
+        if(policy=="aaudio")cmd=$"{jar} {seconds}";
         using var p=Spawn("adb.exe","-s",id,"exec-out",cmd);
         using var timer=new Timer(_=>Kill(p),null,(seconds+25)*1000,Timeout.Infinite);
         p.StandardInput.Close();var errors=p.StandardError.ReadToEndAsync();
         try{
             Stream s=p.StandardOutput.BaseStream;var start=Header(s);
             Json(label+".device",start);
+            if(start.TryGetProperty("error",out _))throw new IOException("设备采集不可用，见 device.json");
             if(label=="array"){
                 if(!start.GetProperty("trials").EnumerateArray().Any(t=>t.GetProperty("status").GetString()=="measured"))Environment.ExitCode=3;
                 Console.WriteLine("阵列结果见 array.device.json，通道差异不证明独立物理输入");return;
@@ -82,9 +84,12 @@ static partial class Lab {
             }
             if(at!=pcm.Length)throw new InvalidDataException("录音不完整");
             var end=Header(s);var x=MemoryMarshal.Cast<byte,short>(pcm.AsSpan()).ToArray();
-            Save(label,x);File.WriteAllLines(PathOf(label+".csv"),timing);
+            if(label!="clock")Save(label,x);
+            File.WriteAllLines(PathOf(label+".csv"),timing);
             Timing(label,timing);
             Json(label+".take",new{policy,src,dir,zoom,seconds,end,maxDeviceReadGapMs=devGap,maxPcGapMs=pcGap,pcGaps120=late,metrics=Metrics(x,script)});
+            if(label=="clock"&&(!x.Any(v=>v!=0)||end.TryGetProperty("overflow",out var over)&&over.GetInt32()!=0))
+                throw new IOException("无有效输入或设备溢出");
             if(play!=null){
                 if(!play.Result)throw new IOException("默认播放设备不支持测试音");
                 Json(label+".space",Space(x));

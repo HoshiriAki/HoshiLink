@@ -89,6 +89,11 @@ static void finish(struct sc_frame_sink *s) {
     com = FALSE;
   }
 }
+static const char *startupStage="configuration";
+static HRESULT startupCode=E_INVALIDARG;
+static void reportStartup(void){
+  printf("HLMF %s %08lx\n",startupStage,(unsigned long)startupCode);fflush(stdout);
+}
 static bool startvc(struct sc_frame_sink *s, const AVCodecContext *c,
                     const struct sc_stream_session *v) {
   char raw[96]={0};
@@ -108,22 +113,37 @@ static bool startvc(struct sc_frame_sink *s, const AVCodecContext *c,
     LOGI("MF session attached to persistent host");
     return true;
   }
+  startupStage="com";
   HRESULT hr = CoInitializeEx(NULL, COINIT_MULTITHREADED);
   if (FAILED(hr))
     goto bad;
   com = TRUE;
+  startupStage="mf";
   hr = MFStartup(MF_VERSION, MFSTARTUP_FULL);
   if (FAILED(hr))
     goto bad;
   mf = TRUE;
-  file = frameFile(TRUE);
+  startupStage="frame_file";
+  // Frame Server may still be releasing the previous session. Never unlink a live file.
+  for(unsigned attempt=0;;attempt++){
+    file=frameFile(TRUE);
+    if(file!=INVALID_HANDLE_VALUE)break;
+    DWORD error=GetLastError();
+    if(attempt>=8 || (error!=ERROR_SHARING_VIOLATION && error!=ERROR_FILE_EXISTS &&
+       error!=ERROR_ALREADY_EXISTS && error!=ERROR_ACCESS_DENIED)){
+      SetLastError(error);break;
+    }
+    Sleep(200);
+  }
   if (file == INVALID_HANDLE_VALUE)
     goto systemerr;
+  startupStage="mapping";
   HANDLE mapping =
       CreateFileMappingA(file, NULL, PAGE_READWRITE, 0, HL_FRAMEHEADER+payload, count ? raw : NULL);
-  if(mapping && count && GetLastError()==ERROR_ALREADY_EXISTS){CloseHandle(mapping);goto systemerr;}
+  if(mapping && count && GetLastError()==ERROR_ALREADY_EXISTS){CloseHandle(mapping);SetLastError(ERROR_ALREADY_EXISTS);goto systemerr;}
   if (!mapping)
     goto systemerr;
+  startupStage="view";
   frame = MapViewOfFile(mapping, FILE_MAP_WRITE, 0, 0, HL_FRAMEHEADER+payload);
   if (owner)
     bridge = mapping;
@@ -135,16 +155,20 @@ static bool startvc(struct sc_frame_sink *s, const AVCodecContext *c,
   char mode[16];
   DWORD mlen=GetEnvironmentVariableA("HOSHI_PROFILE",mode,sizeof(mode));
   if(mlen && mlen<sizeof(mode))frame->preferred=(DWORD)atoi(mode);
+  startupStage="library";
   dll =
       LoadLibraryExW(L"mfsensorgroup.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
   if (!dll)
     goto systemerr;
+  startupStage="symbol";
   CreateVC create = (CreateVC)GetProcAddress(dll, "MFCreateVirtualCamera");
   if (!create)
     goto systemerr;
+  startupStage="create";
   hr = create(0, 0, 0, L"scrcpy MF 5.2", CLSID_TEXT, NULL, 0, &cam);
   if (FAILED(hr))
     goto bad;
+  startupStage="start";
   hr = cam->ops->start(cam, NULL);
   if (FAILED(hr))
     goto bad;
@@ -153,6 +177,7 @@ static bool startvc(struct sc_frame_sink *s, const AVCodecContext *c,
 systemerr:
   hr = HRESULT_FROM_WIN32(GetLastError());
 bad:
+  startupCode=hr;
   LOGE("MF startup failed 0x%08lx. Check setup, camera privacy and other "
        "sessions.",
        (unsigned long)hr);

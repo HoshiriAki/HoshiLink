@@ -5,6 +5,7 @@ import ziglang
 from voice_notices import voice_notices
 def run(*args,**kw):subprocess.run(args,check=True,**kw)
 def sha(path):return hashlib.sha256(path.read_bytes()).hexdigest()
+run(sys.executable,"lab/incremental.py","--selftest")
 plan=json.loads(P("contracts/miclab.json").read_text())
 session=json.loads(P("contracts/session.json").read_text())
 for key in ["sources","directions"]:plan[key]=session[key]
@@ -21,12 +22,13 @@ objects=[P("native/obj")/((model.name+"/"+f).replace("/","_")+".o") for f in rn[
 assert len(objects)==6
 zig=P(ziglang.__path__[0])/"zig.exe"
 run(zig,"cc","-target","x86_64-windows-gnu","-O2","-s","-Inative","-I"+str(model/"include"),"lab/engine.c",*objects,"native/obj/wasapi.c.o","-lole32","-luuid","-lavrt","-o",out/"Engine.exe")
+shutil.copy2("work/hl-aaudio",out/"hl-aaudio")
 for name in ["adb.exe","AdbWinApi.dll","AdbWinUsbApi.dll","hoshilink-speaker.jar"]:
     shutil.copy2(P("dist")/name,out/name)
 with zipfile.ZipFile(out/"hoshilink-speaker.jar") as z:
     assert b"Llink/hoshi/MicLab;" in z.read("classes.dex")
     assert b"Lcom/genymobile/scrcpy/audio/AudioDirectCapture;" in z.read("classes2.dex")
-for doc in ("GUIDE.md","CODEX.md","A041.md","Collect.ps1"):shutil.copy2(P("lab")/doc,root/doc)
+for doc in ("GUIDE.md","CODEX.md","A041.md","A042.md","incremental.py","Collect.ps1"):shutil.copy2(P("lab")/doc,root/doc)
 (root/"Start.cmd").write_bytes(b'@echo off\r\nchcp 65001 >nul\r\n"%~dp0Dependencies\\MicLab.exe" %*\r\nset "rc=%errorlevel%"\r\nif "%~1"=="" pause\r\nexit /b %rc%\r\n')
 lic=root/"Licenses";lic.mkdir(exist_ok=True)
 cache=P(os.getenv("NUGET_PACKAGES",P.home()/".nuget/packages"))
@@ -79,11 +81,11 @@ run(fake/"MicLab.exe","review",d/"voice.wav",timeout=60)
 review=next((fixture/"Results").rglob("review.json"))
 assert json.loads(review.read_text())["rows"][0]["oldMetrics"]==6
 assert len(review.with_suffix(".csv").read_text().splitlines())==7
-for policy in ["legacy","lock","paced"]:
+for policy in ["legacy","lock","paced","compact"]:
     run(fake/"MicLab.exe","clock",policy,"mic","12","--yes",timeout=30)
 times=[json.loads(p.read_text()) for p in (fixture/"Results").rglob("clock.timing.json")]
-assert len(times)==3 and sorted(t["periodic200"] for t in times)==[0,0,58]
-assert sorted(t["shared"]+t["deviceOnly"] for t in times)==[0,0,59]
+assert len(times)==4 and sorted(t["periodic200"] for t in times)==[0,0,0,58]
+assert sorted(t["shared"]+t["deviceOnly"] for t in times)==[0,0,0,59]
 assert all(t["intervals"]==1199 for t in times)
 assert subprocess.run([fake/"MicLab.exe","clock","invalid","mic","12","--yes"]).returncode==1
 print("PASS A04.1 matched replay, six modes, paired report and 3 timing policies including 200ms batches")

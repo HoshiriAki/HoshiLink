@@ -140,6 +140,8 @@ int main(int argc,char **argv){
     }
     if(strstr(argv[0],"adb.exe"))return adb(argc,argv);
     if(strstr(argv[0],"Broker.exe")){
+        if(exists("broker.fail")){puts("HLMF start 80070005");return 1;}
+        if(exists("broker.chat"))puts("extra startup text");
         puts("ready");int seq=0;char s[32];
         while(fgets(s,sizeof(s),stdin)){
             if(*s=='q')break;
@@ -180,6 +182,9 @@ int main(int argc,char **argv){
         if(!PeekNamedPipe(GetStdHandle(STD_INPUT_HANDLE),NULL,0,NULL,&bytes,NULL)||bytes)return 0;
 #endif
         if(exists(mic?"mic.fail":"cam.fail"))return 2;
+        if(mic&&i==2&&exists("malformed")){
+            puts("HLPCM 1 badvalue 3 0 0 0 0 0 48000 2 240");puts("HLLEVEL 1 foo 3 4");
+        }
         if(mic&&!exists("silent"))printf("HLPCM %d -60 -90 0 0 0 0 0 48000 2 240\n",12000*i);
         delay();
     }

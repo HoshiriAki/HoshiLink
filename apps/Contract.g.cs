@@ -13,7 +13,7 @@ internal static class Contract
     public static readonly int[] VideoFps = [30, 24, 20, 15];
     public static readonly string[] VideoPixels = ["NV12", "YUY2", "RGB32"];
     public const int UsbProbeMs = 1800;
-    public static readonly string[] Commands = ["devices", "status", "start", "stop", "quit", "mic", "speaker", "volume", "voice", "cameras"];
+    public static readonly string[] Commands = ["devices", "health", "export", "panel", "status", "start", "stop", "quit", "mic", "speaker", "volume", "voice", "cameras"];
     public static readonly string[] Modes = ["3", "1", "pattern"];
     public static readonly int[] RetrySeconds = [2, 3, 5, 8];
     public const int StartupMs = 20000;

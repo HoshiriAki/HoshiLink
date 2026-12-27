@@ -27,7 +27,7 @@ sealed partial class Session {
             int applied=voice;control?.Write(0,applied);
             bool focus=mic.Direction!="system";
             bool guarded=focus||(!legacyCapture&&mic.Route!="sample");
-            Log.Event("mic reader="+(guarded?"paced":"original"));
+            Log.Event("mic reader="+(guarded?"blocking":"original"));
             bool haveOutput=false;
             double rms=-120,peak=-120,automatic=0;long limited=0;
             string direction=focus?"方向请求中":"";
@@ -48,6 +48,7 @@ sealed partial class Session {
                     token.ThrowIfCancellationRequested();
                     long now=Environment.TickCount64;
                     if(applied!=voice){applied=voice;control?.Write(0,applied);}
+                    if(now-last>(frames==0?Contract.StartupMs:Contract.StallMs))return frames==0?"no PCM":"PCM stalled";
                     if(line.IsCompleted){
                         var data=await line;
                         if(data==null)break;
@@ -75,23 +76,23 @@ sealed partial class Session {
                         if(data.StartsWith("HLREJECT ")){rejected+=data[9..]+" ";continue;}
                         if(data.StartsWith("HLERR endpoint"))return active+" · WASAPI 请检查两端 48k 双声道与位深 "+rejected+data[6..];
                         if(data.StartsWith("HLERR "))return data=="HLERR write"?"PCM error · WAV write":"PCM error · format";
-                        if(data.Split(' ') is ["HLLEVEL",var pk,var avg,var lim,var boost]){
-                            haveOutput=true;peak=int.Parse(pk)/10d;rms=int.Parse(avg)/10d;limited=long.Parse(lim);automatic=int.Parse(boost)/10d;
+                        if(data.StartsWith("HLLEVEL",StringComparison.Ordinal)){
+                            if(Telemetry.Parse(data,"HLLEVEL",4,out var level)){
+                                haveOutput=true;peak=level[0]/10d;rms=level[1]/10d;limited=level[2];automatic=level[3]/10d;
+                            }
                             continue;
                         }
                         if(data.Split(' ') is ["HLDIR",var accept,var field,var count]){
                             direction=(accept=="true"?"方向已接受":"方向未接受")+(field=="true"?" · 聚焦已接受":"")+" · 活动麦克风 "+(count=="-1"?"未知":count);continue;
                         }
-                        var parts=data.Split(' ');
-                        if(parts.Length==12 && parts[0]=="HLPCM"){
-                            var v=parts.Skip(1).Select(long.Parse).ToArray();
+                        if(data.StartsWith("HLPCM",StringComparison.Ordinal)&&Telemetry.Parse(data,"HLPCM",11,out var v)){
                             if(v[0]>frames){
                                 if(firstSample!=0&&now-last>200)Log.Event($"mic delivery_ms={now-last} frames={v[0]} pts_count={v[4]} silence={v[5]} skip={v[6]}");
                                 if(firstSample==0)firstSample=now;
                                 frames=v[0];last=now;
                                 var route=virtualMic||mic.Route=="listen"?$" · {mic.Buffer}+{Contract.OutputMs}ms target · output {v[8]}Hz/{v[9]}ch/{v[10]}f · silence {v[5]} skip {v[6]} drift {v[7]}":"";
                                 Detail=$"{mic.Source} · {active} · 48k S16LE ×2 · {frames/48000.0:F1}s · peak {v[1]/10.0:F1} RMS {v[2]/10.0:F1} dBFS · clips {v[3]} gaps {v[4]}{route}{protection} {calibration}";
-                                meter=new(bound,!haveOutput?v[1]/10.0:peak,v[5],v[6],v[4],rms,v[1]/10d,limited,automatic,(direction+" "+calibration).Trim());
+                                meter=new(bound,!haveOutput?v[1]/10.0:peak,v[5],v[6],v[4],rms,v[1]/10d,limited,automatic,(direction+" "+calibration+" "+watch?.PanelState).Trim());
                                 State="Audio";
                             }
                         }

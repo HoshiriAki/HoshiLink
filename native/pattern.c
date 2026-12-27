@@ -26,8 +26,7 @@ int main(void) {
       for (int x = 0; x < f.linesize[i]; x++)
         f.data[i][y * f.linesize[i] + x] = bars[i][x * 8 / f.linesize[i]];
   SetConsoleCtrlHandler(signal_stop, TRUE);
-  if (!startvc(NULL, NULL, NULL))
-    return 1;
+  if (!startvc(NULL, NULL, NULL)){reportStartup();return 1;}
   puts("Open scrcpy MF 5.2 in Camera or VTube Studio. Expect color bars with "
        "moving marker. Ctrl+C stops.");
   for (int i = 0; !exiting; i = (i + 1) % 120) {

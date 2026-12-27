@@ -13,8 +13,10 @@ static void refresh_level(struct stream *s,int first){
     // Do not silently go back to unity if an endpoint disappears.
     if(known)s->trim=s->raw?0:correction(a,b);
     else if(first)s->trim=s->raw?0:-30;
-    s->target=powf(10.f,s->trim/20);
-    if(first)s->gain=s->target;
+    float scale=powf(10.f,s->trim/20);
+    LONG bits;memcpy(&bits,&scale,sizeof(scale));
+    InterlockedExchange(&s->scaleBits,bits);
+    if(first)s->gain=scale;
     s->known=known;s->muted=muted;s->db[0]=a;s->db[1]=b;
     printf("HLGAIN %d %.2f %.2f %.2f %d\n",known,a,b,s->trim,muted);fflush(stdout);
     if(s->e->check && (!first||!known||muted))s->invalid=1;

@@ -19,7 +19,7 @@ sealed partial class Session {
         long since;
         public (string,bool) Observe(Session s,string[] row,int seq,long now){
             if(row.Length!=10)return ("",false);
-            var v=row.Skip(2).Select(long.Parse).ToArray();
+            var v=row.Skip(2).Select(x=>uint.TryParse(x,out uint v)?(long)v:0L).ToArray();
             string size=$"{v[0]}x{v[1]}";
             var selected=s.choices.FirstOrDefault(x=>x.Size==$"{v[2]}x{v[3]}"&&x.Fps==v[4]&&x.Pixel==v[5]);
             long elapsed=now-from;

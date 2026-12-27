@@ -44,7 +44,10 @@ struct stream {
     IAudioCaptureClient *capture;
     HANDLE event,input_event;
     IAudioEndpointVolume *volume[2];
-    float db[2],trim,gain,target;
+    float db[2],trim,gain;
+    volatile LONG scaleBits,lost;
+    unsigned emptyPadding,renderCalls;
+    ULONGLONG longestRender;
     int known,muted,raw,invalid,steam;
     UINT32 capacity;
     HRESULT error;
@@ -202,11 +205,24 @@ failed:
 static int active(IMMDevice *d){
     DWORD v=0;return SUCCEEDED(IMMDevice_GetState(d,&v))&&v==DEVICE_STATE_ACTIVE;
 }
+// MTA worker, joined before releasing the stream. No endpoint RPCs on the event loop.
+static DWORD WINAPI monitor_levels(void *arg){
+    struct stream *s=arg;
+    HRESULT hr=CoInitializeEx(NULL,COINIT_MULTITHREADED);
+    if(FAILED(hr)){InterlockedExchange(&s->lost,1);return 1;}
+    while(WaitForSingleObject(s->e->stop,500)==WAIT_TIMEOUT){
+        if(!active(s->sink)||(s->source&&!active(s->source))){InterlockedExchange(&s->lost,1);break;}
+        if(s->steam)refresh_level(s,0);
+    }
+    CoUninitialize();return 0;
+}
 #include "return.h"
 static int pump(struct stream *s,struct reader *r,HANDLE reader_thread){
     struct engine *e=s->e;
     HANDLE events[]={e->stop,s->event};
-    ULONGLONG next=GetTickCount64()+500,start=GetTickCount64();
+    ULONGLONG last=0,start=GetTickCount64();
+    HANDLE monitor=CreateThread(NULL,0,monitor_levels,s,0,NULL);
+    if(!monitor){s->error=HRESULT_FROM_WIN32(GetLastError());return 0;}
     unsigned generated=0;
     int ok=0;
     for(;;){
@@ -214,13 +230,13 @@ static int pump(struct stream *s,struct reader *r,HANDLE reader_thread){
         if(event==WAIT_OBJECT_0){ok=1;break;}
         if(event!=WAIT_OBJECT_0+1){s->error=HRESULT_FROM_WIN32(ERROR_TIMEOUT);break;}
         ULONGLONG now=GetTickCount64();
-        if(now>=next){
-            if(!active(s->sink)||(s->source&&!active(s->source))){s->error=AUDCLNT_E_DEVICE_INVALIDATED;break;}
-            if(s->steam)refresh_level(s,0);
-            next=now+500;
-        }
+        if(InterlockedCompareExchange(&s->lost,0,0)){s->error=AUDCLNT_E_DEVICE_INVALIDATED;break;}
+        if(last&&now-last>s->longestRender)s->longestRender=now-last;
+        last=now;
         UINT32 padding=0;
         TRY(IAudioClient_GetCurrentPadding(s->out,&padding));
+        if(s->renderCalls&&!padding)s->emptyPadding++;
+        s->renderCalls++;
         if(padding<s->capacity){
             UINT32 n=s->capacity-padding;BYTE *data=NULL;
             TRY(IAudioRenderClient_GetBuffer(s->render,n,&data));
@@ -236,7 +252,11 @@ static int pump(struct stream *s,struct reader *r,HANDLE reader_thread){
             }
             pull(&e->queue,(float*)data,n);
             LeaveCriticalSection(&e->lock);
-            if(s->steam)compensate((float*)data,n,&s->gain,s->target);
+            if(s->steam){
+                LONG bits=InterlockedCompareExchange(&s->scaleBits,0,0);
+                float scale;memcpy(&scale,&bits,sizeof(scale));
+                compensate((float*)data,n,&s->gain,scale);
+            }
             TRY(IAudioRenderClient_ReleaseBuffer(s->render,n,0));
         }
         if(!e->check)continue;
@@ -249,6 +269,9 @@ static int pump(struct stream *s,struct reader *r,HANDLE reader_thread){
         if(now-start>e->seconds*1000+2000){s->error=HRESULT_FROM_WIN32(ERROR_TIMEOUT);break;}
     }
 failed:
+    SetEvent(e->stop);
+    WaitForSingleObject(monitor,INFINITE);CloseHandle(monitor);
+    if(e->check)printf("RENDER wakes=%u empty_padding=%u longest_ms=%llu\n",s->renderCalls,s->emptyPadding,(unsigned long long)s->longestRender);
     return ok;
 }
 static int check_return(struct stream *s){

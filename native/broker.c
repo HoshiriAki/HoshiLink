@@ -13,7 +13,7 @@ int main(void) {
         stats=openFeedback(TRUE,&sa,&status);
         LocalFree(sa.lpSecurityDescriptor);
     }
-    if(!startvc(NULL,NULL,NULL))return 1;
+    if(!startvc(NULL,NULL,NULL)){reportStartup();return 1;}
     puts("ready");fflush(stdout);
     char line[32];
     while(fgets(line,sizeof(line),stdin)){

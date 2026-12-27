@@ -13,6 +13,9 @@
   "usbProbeMs": 1800,
   "commands": [
     "devices",
+    "health",
+    "export",
+    "panel",
     "status",
     "start",
     "stop",

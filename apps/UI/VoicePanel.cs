@@ -56,7 +56,9 @@ sealed partial class PanelApp {
         animation.Tick+=(_,_)=>Animate();
         return Stack(Strip("峰值"),Strip("RMS"),readout,Row(gainLabel,ActionButton("原音",()=>{
             trim.Value=0;blend.IsChecked=noise.IsChecked=adaptive.IsChecked=false;Change();
-        })),trim,Row(Row(noise,blend),adaptive),direction);
+        })),trim,Row(Row(noise,blend),adaptive),direction,
+            Text("黑屏不锁屏，触摸仍有效。请留在设备旁。",12,.75),
+            Row(ActionButton("仅关闭显示",()=>_=Run("panel off")),ActionButton("恢复显示",()=>_=Run("panel on"))));
     }
     void VoiceState(ChannelState m,bool first){
         if(first&&m.Config is {} cfg){

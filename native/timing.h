@@ -57,6 +57,18 @@ static double correlation(const float *x,unsigned offset,unsigned n){
     }
     return b*c>0?a/sqrt(b*c):0;
 }
+// Keep the original verdict at a fixed offset. A local fit explains a fault,
+// but must never hide insertion, deletion, time stretching or lost samples.
+static int fit_offset(const float *x,unsigned len,unsigned at,unsigned ref,unsigned n,double *best){
+    int lag=0;*best=-2;
+    for(int d=-64;d<=64;d++){
+        int64_t pos=(int64_t)at+d;
+        if(pos<0||pos+n>len)continue;
+        double r=correlation(x+pos,ref,n);
+        if(r>*best){*best=r;lag=d;}
+    }
+    return lag;
+}
 static int verify_code(const float *x,unsigned len,unsigned approx){
     const unsigned block=HL_PCMHZ/50;
     if(approx<64||approx+HL_PCMHZ/2>=len)return 0;
@@ -67,12 +79,26 @@ static int verify_code(const float *x,unsigned len,unsigned approx){
         if(r>best){best=r;lag=d;}
     }
     unsigned at=approx+lag,bad=0,blocks=0,first=0;
+    unsigned shifted=0,unresolved=0,runs=0;
+    int prev=0;unsigned previousBad=0;
     for(unsigned i=0;at+i+block<=len;i+=block){
         double r=correlation(x+at+i,i,block);
         if(r<worst)worst=r;
-        if(r<.985){if(!bad)first=i;bad++;}
+        int weak=r<.985;
+        double local=r;
+        int delta=weak?fit_offset(x,len,at+i,i,block,&local):0;
+        if(weak){
+            if(!bad)first=i;
+            bad++;
+            if(local>=.985&&delta)shifted++;else unresolved++;
+        }
+        if(weak!=previousBad||delta!=prev){
+            if(runs++<48)printf("SHIFT frame=%u weak=%d offset=%d fixed=%.5f best=%.5f\n",i,weak,delta,r,local);
+        }
+        previousBad=weak;prev=delta;
         blocks++;
     }
+    printf("DRIFT changes=%u shifted=%u unresolved=%u last_offset=%d\n",runs,shifted,unresolved,prev);
     printf("CODE offset=%d blocks=%u weak=%u first_weak_frame=%u min_corr=%.5f\n",lag,blocks,bad,first,worst);
     return blocks&&!bad;
 }

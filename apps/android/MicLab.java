@@ -72,10 +72,24 @@ public final class MicLab {
         Class<?> source=Class.forName("com.genymobile.scrcpy.audio.AudioSource");
         Class<?> capture=Class.forName("com.genymobile.scrcpy.audio.AudioDirectCapture");
         Object owner=capture.getConstructor(source).newInstance(source.getMethod("findByName",String.class).invoke(null,a[0]));
-        capture.getMethod("start").invoke(owner);
-        try{
+        boolean compact=policy.equals("compact");
+        AudioRecord rec;
+        if(compact){
+            int min=AudioRecord.getMinBufferSize(Wire.PCMHZ,AudioFormat.CHANNEL_IN_STEREO,AudioFormat.ENCODING_PCM_16BIT);
+            if(min<=0||!a[0].equals("mic"))throw new IOException("stereo min buffer");
+            AudioRecord.Builder b=new AudioRecord.Builder();
+            if(Build.VERSION.SDK_INT>=31)b.setContext(context);
+            rec=b.setAudioSource(MediaRecorder.AudioSource.MIC).setAudioFormat(new AudioFormat.Builder()
+                .setSampleRate(Wire.PCMHZ).setChannelMask(AudioFormat.CHANNEL_IN_STEREO)
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build()).setBufferSizeInBytes(min).build();
+            j.put("minBytes",min);
+        }else{
+            capture.getMethod("start").invoke(owner);
             Field f=capture.getDeclaredField("recorder");f.setAccessible(true);
-            AudioRecord rec=(AudioRecord)f.get(owner);
+            rec=(AudioRecord)f.get(owner);
+        }
+        try{
+            if(compact)rec.startRecording();
             j.put("source",a[0]).put("direction",a[1]).put("zoom",Double.parseDouble(a[2])).put("seconds",seconds)
              .put("hz",rec.getSampleRate()).put("channels",rec.getChannelCount()).put("encoding",rec.getAudioFormat())
              .put("bufferFrames",rec.getBufferSizeInFrames()).put("sourceId",rec.getAudioSource());
@@ -97,6 +111,6 @@ public final class MicLab {
             JSONObject end=new JSONObject();active(end,rec);
             end.put("clock",clock.stats());out.writeInt(0);send(end);
             }
-        }finally{capture.getMethod("stop").invoke(owner);}
+        }finally{if(compact)rec.release();else capture.getMethod("stop").invoke(owner);}
     }
 }

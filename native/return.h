@@ -78,6 +78,7 @@ static int report_return(struct reader *r){
     if(r->s->invalid)puts("FAIL level changed, unknown or muted");
     for(unsigned c=0;c<2;c++){
         float *x=r->pcm+c*r->len;
+        printf("CHANNEL %u\n",c);
         signal&=assess(x,stop);
         if(r->s->steam&&!r->s->raw){
             float peak=0;

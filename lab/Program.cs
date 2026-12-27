@@ -116,9 +116,9 @@ static partial class Lab {
                 case "array":Device((id,jar)=>Take(id,jar,"array"));break;
                 case "clock":{
                     string policy=args[1],source=args[2];int duration=int.Parse(args[3]);
-                    if(policy is not ("legacy" or "lock" or "paced")||!Plan.sources.Contains(source)||duration<10||duration>120)
-                        throw new ArgumentException("clock legacy|lock|paced source seconds");
-                    Device((id,jar)=>Take(id,jar,"clock",source,seconds:duration,policy:policy));break;
+                    if(policy is not ("legacy" or "lock" or "paced" or "compact" or "aaudio")||(policy is "compact" or "aaudio")&&source!="mic"||!Plan.sources.Contains(source)||duration<10||duration>120)
+                        throw new ArgumentException("clock legacy|lock|paced|compact|aaudio source seconds");
+                    Device((id,jar)=>Take(id,jar,"clock",source,seconds:duration,policy:policy),policy=="aaudio");break;
                 }
                 case "selftest":SelfTest();break;
                 case "return":Output(args[1]);break;

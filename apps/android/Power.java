@@ -4,7 +4,7 @@ import android.content.Context;
 import android.os.*;
 import java.io.*;
 
-// Session-scoped CPU lock only. Never wake the display or modify device settings.
+// Session heartbeat. Display control requires a separate explicit request.
 public final class Power {
     static volatile boolean done;
     static volatile long last;
@@ -16,6 +16,8 @@ public final class Power {
         PrintStream out=new PrintStream(new FileOutputStream(FileDescriptor.out),true);
         PowerManager.WakeLock lock=pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"HoshiLink:USB");
         lock.setReferenceCounted(false);
+        Panel panel=new Panel(c);
+        Runtime.getRuntime().addShutdownHook(new Thread(panel::close));
         last=SystemClock.elapsedRealtime();
         Thread monitor=new Thread(()->{
             String lastState="";
@@ -28,12 +30,15 @@ public final class Power {
         });
         monitor.setDaemon(true);monitor.start();
         try(BufferedReader in=new BufferedReader(new InputStreamReader(new FileInputStream(FileDescriptor.in)))){
-            while("1".equals(in.readLine())){
+            String command,status="";
+            while((command=in.readLine())!=null&&(command.equals("1")||command.equals("panel"))){
+                String next=panel.apply(command.equals("panel"));
+                if(!status.equals(next)){out.println("HLPANEL "+next);status=next;}
                 last=SystemClock.elapsedRealtime();
                 try{lock.acquire(20000);}catch(SecurityException ignored){}
             }
         }finally{
-            done=true;
+            done=true;panel.close();
             if(lock.isHeld())lock.release();
         }
     }

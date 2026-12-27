@@ -59,6 +59,15 @@ static void timing(void){
     memmove(track+48000,track+47999,(CHECK_LEN-48000)*sizeof(float));
     memmove(track+48000,track+47999,(CHECK_LEN-48000)*sizeof(float));
     HL_CHECK(!verify_code(track,CHECK_LEN,203));
+    for(unsigned i=0;i<147*960+128;i++)track[i]=code_sample(i)/40000.f;
+    double best;
+    HL_CHECK(fit_offset(track,CHECK_LEN,133440+9,133440,960,&best)==-9&&best>.999);
+    HL_CHECK(fit_offset(track,CHECK_LEN,133440-5,133440,960,&best)==5&&best>.999);
+    memset(track+133440,0,960*sizeof(float));
+    fit_offset(track,CHECK_LEN,133440,133440,960,&best);HL_CHECK(best<.985);
+    for(unsigned i=0;i<147*960+128;i++)track[i]=code_sample(i+(i>=133440))/40000.f;
+    HL_CHECK(!verify_code(track,147*960,64));
+    puts("PASS local offsets +/- and silence; global verdict remains strict");
     puts("PASS synthetic 109 aligned flags, position gap/overlap, timestamp, code insertion/deletion");
 }
 int main(void){
