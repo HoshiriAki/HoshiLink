@@ -9,13 +9,13 @@ import java.io.IOException;
 
 // Avoid waiting for a large server notification when the display is off.
 // Never pace cached audio artificially. Keep real completion times visible.
-final class CaptureClock implements AutoCloseable {
+final class CaptureClock extends PcmPull implements AutoCloseable {
     final PowerManager power;
     PowerManager.WakeLock lock;
     final boolean paced;
-    long last,maxGap,empty,late,misses,previousPoll;
+    long last,maxGap,late;
     int off,blocks;
-    boolean fallback,interactive=true,priority;
+    boolean interactive=true,priority;
     CaptureClock(Context c,String policy){
         power=(PowerManager)c.getSystemService(Context.POWER_SERVICE);
         paced=policy.equals("paced")||policy.equals("live");
@@ -29,24 +29,16 @@ final class CaptureClock implements AutoCloseable {
             }catch(RuntimeException ignored){lock=null;}
         }
     }
+    private AudioRecord recorder;
+    long nanos(){return SystemClock.elapsedRealtimeNanos();}
+    void pause(){SystemClock.sleep(2);}
+    int receive(byte[] buf,int at,int size,boolean poll){
+        return recorder.read(buf,at,size,poll?AudioRecord.READ_NON_BLOCKING:AudioRecord.READ_BLOCKING);
+    }
     int read(AudioRecord rec,byte[] buf,int size)throws IOException{
         if(blocks%10==0)try{interactive=power.isInteractive();}catch(RuntimeException ignored){}
-        boolean poll=paced&&!interactive&&!fallback;
-        int at=0;
-        long begin=SystemClock.elapsedRealtimeNanos();
-        do{
-            long now=SystemClock.elapsedRealtimeNanos();
-            if(poll&&previousPoll!=0&&now-previousPoll>120000000L)misses++;
-            previousPoll=poll?now:0;
-            int n=rec.read(buf,at,size-at,poll?AudioRecord.READ_NON_BLOCKING:AudioRecord.READ_BLOCKING);
-            if(n<0&&poll&&n==AudioRecord.ERROR_INVALID_OPERATION){fallback=true;poll=false;continue;}
-            if(n<0||n%4!=0||(!poll&&n==0))throw new IOException("PCM read "+n);
-            if(n==0){
-                if(now-begin>1500000000L)throw new IOException("PCM stall");
-                empty++;SystemClock.sleep(2);
-            }
-            at+=n;
-        }while(at<size&&poll);
+        recorder=rec;
+        int at=collect(buf,size,paced&&!interactive,AudioRecord.ERROR_INVALID_OPERATION);
         long t=SystemClock.elapsedRealtimeNanos();
         if(last!=0){
             maxGap=Math.max(maxGap,t-last);

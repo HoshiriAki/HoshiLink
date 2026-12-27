@@ -30,8 +30,10 @@ static partial class Lab {
         if(reference!=null)reference=reference[..n];
         var report=new List<object>();
         if(!scripted)Save(prefix+"-input",x);
-        foreach(int gain in gains)foreach(int mode in new[]{0,256,512,768,1280,1792}){
-            string name=prefix+"-"+new[]{"bypass","rnnoise","agc","both","reserved","dynamic","dynamic-agc"}[mode/256]+"-"+gain;
+        (int code,string tag)[] modes=[(0,"bypass"),(256,"rnnoise"),(512,"agc"),(768,"both"),
+            (1280,"dynamic"),(1792,"dynamic-agc")];
+        foreach(int gain in gains)foreach(var (mode,tag) in modes){
+            string name=$"{prefix}-{tag}-{gain}";
             var y=Dsp(x,mode+12+gain,out string stats);
             bool bypass=mode==0&&gain==0;
             if(bypass&&!x.SequenceEqual(y))throw new Exception("旁路数据不一致");

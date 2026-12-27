@@ -70,7 +70,7 @@ assert (d/"voice.wav").stat().st_size==48_000*4*12+44
 m=json.loads((d/"voice.take.json").read_text())
 assert m["metrics"]["identical"] and m["maxDeviceReadGapMs"]==10
 results=json.loads((d/"voice.comparison.json").read_text())["report"]
-assert len(results)==6
+assert [(row["mode"],row["name"]) for row in results]==[(code,"voice-"+tag+"-0") for code,tag in [(0,"bypass"),(256,"rnnoise"),(512,"agc"),(768,"both"),(1280,"dynamic"),(1792,"dynamic-agc")]]
 run(fake/"MicLab.exe","replay",d/"voice.wav",timeout=60)
 replay=next((fixture/"Results").rglob("replay.comparison.json"))
 assert json.loads(replay.read_text())["report"]==[dict(item,name=item["name"].replace("voice-","replay-")) for item in results]
@@ -82,7 +82,9 @@ assert len(review.with_suffix(".csv").read_text().splitlines())==7
 for policy in ["legacy","lock","paced"]:
     run(fake/"MicLab.exe","clock",policy,"mic","12","--yes",timeout=30)
 times=[json.loads(p.read_text()) for p in (fixture/"Results").rglob("clock.timing.json")]
-assert len(times)==3 and sorted(t["periodic200"] for t in times)==[0,0,59]
+assert len(times)==3 and sorted(t["periodic200"] for t in times)==[0,0,58]
+assert sorted(t["shared"]+t["deviceOnly"] for t in times)==[0,0,59]
+assert all(t["intervals"]==1199 for t in times)
 assert subprocess.run([fake/"MicLab.exe","clock","invalid","mic","12","--yes"]).returncode==1
 print("PASS A04.1 matched replay, six modes, paired report and 3 timing policies including 200ms batches")
 assert subprocess.run([fake/"MicLab.exe","voice","mic","back","0.5","--yes"],timeout=30).returncode==1
