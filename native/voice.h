@@ -1,89 +1,109 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
-#include <math.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 #include "rnnoise.h"
-#define VOICE_N 480
+#include "voice_gain.h"
+#define VOICE_N HL_V_SAMPLES
+#define VOICE_NR 256
+#define VOICE_AUTO 512
+
 struct voice {
     DenoiseState *model[2];
-    float in[2][VOICE_N],automatic,gain;
-    int filled,noise,speech_hold;
-    float speech,energy[80];
-    unsigned cursor,valid;
-    unsigned limited;
+    struct voice_detector detector;
+    int16_t input[2*VOICE_N],dry[2*VOICE_N];
+    unsigned filled,pending,limited;
+    int requested,control,warm,wet;
+    float probability,gain,automatic;
 };
 static void voice_free(struct voice *v){
-    for(int c=0;c<2;c++)if(v->model[c])rnnoise_destroy(v->model[c]);
+    for(int c=0;c<2;c++)free(v->model[c]);
     memset(v,0,sizeof(*v));
 }
-static void voice_gain(struct voice *v,int16_t *out,unsigned frames,int db,int auto_gain){
-    double power=0;
-    for(unsigned i=0;i<2*frames;i++)power+=(double)out[i]*out[i];
-    double rms=sqrt(power/(2*frames))/32768.;
-    if(!auto_gain)v->automatic=0;
-    else if(v->noise && (v->speech<.55f || rms<=.00035)){
-        // Allow unvoiced consonants, but never learn positive gain from the tail.
-        if(v->speech_hold>0)v->speech_hold--;
-        else if(v->automatic>0)v->automatic*=expf(-(float)frames/(48000.f*.12f));
-    }else if(rms>.00035){
-        if(v->noise)v->speech_hold=12;
-        double target=fmin(v->noise?18:30,fmax(-18,-20-20*log10(rms)-db));
-        double seconds=target<v->automatic?.045:(v->noise?.18:.55);
-        v->automatic+=(target-v->automatic)*(1-exp(-(double)frames/(48000.*seconds)));
+static int voice_init(struct voice *v){
+    float zero[VOICE_N]={0},scratch[VOICE_N];
+    for(int c=0;c<2;c++){
+        v->model[c]=malloc(rnnoise_get_size());
+        if(!v->model[c]){voice_free(v);return 0;}
+        rnnoise_init(v->model[c]);
+        rnnoise_process_frame(v->model[c],scratch,zero);
+        rnnoise_init(v->model[c]);
     }
-    float target=(float)pow(10.,fmin(42,db+v->automatic)/20.);
-    if(!v->gain)v->gain=target;
-    for(unsigned i=0;i<frames;i++){
-        float g=v->gain+(target-v->gain)*(i+1)/frames;
-        float a=g*out[2*i],b=g*out[2*i+1],p=fmaxf(fabsf(a),fabsf(b));
-        if(p>28000){
-            float k=(28000+4200*tanhf((p-28000)/4200))/p;
-            a*=k;b*=k;v->limited++;
+    return 1;
+}
+// Credit one retained hop towards startup buffering. Preserve two output
+// blocks at the smallest target and never reduce burst recovery capacity.
+static unsigned voice_queue_ms(unsigned ms){
+    return ms>=HL_V_MINQUEUEMS+HL_V_BLOCKMS?ms-HL_V_BLOCKMS:HL_V_MINQUEUEMS;
+}
+static float voice_infer(struct voice *v,const int16_t *pcm,float *wet){
+    float mono[VOICE_N],filtered[VOICE_N],prob=0;
+    for(int c=0;c<2;c++){
+        for(int i=0;i<VOICE_N;i++)mono[i]=pcm[i*2+c];
+        prob=fmaxf(prob,rnnoise_process_frame(v->model[c],filtered,mono));
+        if(wet)for(int i=0;i<VOICE_N;i++)wet[i*2+c]=filtered[i];
+    }
+    return prob;
+}
+// RNNoise 0.1 synthesizes the previous hop. Both paths must refer to the
+// same samples when blending. Keep capture state separate from model state.
+static void voice_render(struct voice *v,const int16_t *next,int16_t *out){
+    unsigned n=v->pending;
+    int trim=(v->control&255)-12,noise=!!(v->control&VOICE_NR),agc=!!(v->control&VOICE_AUTO);
+    float work[2*VOICE_N],prob=0;
+    if(agc||noise||v->wet){
+        if(!v->warm){
+            for(int c=0;c<2;c++)rnnoise_init(v->model[c]);
+            v->probability=voice_infer(v,v->dry,NULL);
         }
-        out[2*i]=(int16_t)lroundf(a);out[2*i+1]=(int16_t)lroundf(b);
+        prob=v->probability;
+        v->probability=voice_infer(v,next,work);
+        v->warm=1;
+    }else v->warm=0;
+    double power=0,processed=0;
+    for(unsigned i=0;i<n;i++){
+        float mix=noise==v->wet?noise:(noise?(i+1.f)/n:1-(i+1.f)/n);
+        for(int c=0;c<2;c++){
+            unsigned k=2*i+c;
+            float raw=v->dry[k];
+            power+=(double)raw*raw;
+            work[k]=mix==0?raw:raw+mix*(work[k]-raw);
+            processed+=(double)work[k]*work[k];
+        }
     }
+    v->wet=noise;
+    int speech=voice_activity(&v->detector,power/(2*n),prob);
+    v->automatic=agc?voice_auto(v->automatic,sqrt(processed/(2*n))/32768,trim,speech):0;
+    float target=(float)pow(10.,fmin(HL_V_GAINLIMIT,trim+v->automatic)/20.);
+    if(!v->gain)v->gain=target;
+    v->limited+=voice_output(work,out,n,v->gain,target,trim||agc||v->gain!=1);
     v->gain=target;
 }
+// One call consumes at most the unused part of the assembler. Settings
+// belong to the first sample in a block, including across USB packet splits.
 static int voice_block(struct voice *v,const int16_t *src,unsigned n,int16_t *out,int control){
-    int db=(control&255)-12,noise=!!(control&256),agc=!!(control&512);
-    if(db< -12||db>42)return -1;
-    if(noise!=v->noise){
-        voice_free(v);
-        if(noise){
-            for(int c=0;c<2;c++)if(!(v->model[c]=rnnoise_create())){voice_free(v);return -1;}
-            v->noise=1;
-        }
-    }
-    if(!noise){
-        memcpy(out,src,n*4);
-        if(db||agc)voice_gain(v,out,n,db,agc);
-        else{v->gain=1;v->automatic=0;}
-        return n;
-    }
-    for(unsigned i=0;i<n;i++){
-        for(int c=0;c<2;c++)v->in[c][v->filled]=src[2*i+c];
-        v->filled++;
-    }
+    if(!v->model[0]||!n||n>VOICE_N-v->filled||(control&255)>12+HL_V_GAINLIMIT||(control&~1023))return -1;
+    if(!v->filled)v->requested=control;
+    memcpy(v->input+2*v->filled,src,n*4);
+    v->filled+=n;
     if(v->filled<VOICE_N)return 0;
-    // Independent evidence of speech modulation before the denoiser.
-    // Stationary noise may trigger high VAD even when RNNoise is attenuating.
-    double power=0;
-    for(int c=0;c<2;c++)for(int i=0;i<VOICE_N;i++)
-        power+=(double)v->in[c][i]*v->in[c][i];
-    v->energy[v->cursor++]=power;
-    if(v->cursor==80)v->cursor=0;
-    if(v->valid<80)v->valid++;
-    unsigned quieter=0;
-    for(unsigned i=0;i<v->valid;i++)quieter+=4*v->energy[i]<power;
-    v->speech=0;
-    for(int c=0;c<2;c++){
-        float filtered[VOICE_N];
-        v->speech=fmaxf(v->speech,rnnoise_process_frame(v->model[c],filtered,v->in[c]));
-        for(int j=0;j<VOICE_N;j++)out[2*j+c]=(int16_t)lroundf(fmaxf(-32768,fminf(32767,filtered[j])));
+    unsigned count=v->pending;
+    if(count)voice_render(v,v->input,out);
+    memcpy(v->dry,v->input,sizeof(v->dry));
+    v->control=v->requested;
+    v->pending=VOICE_N;v->filled=0;
+    return (int)count;
+}
+// At EOF drain until zero. Padding is lookahead only and never emitted.
+static unsigned voice_drain(struct voice *v,int16_t *out){
+    unsigned count=v->pending;
+    memset(v->input+2*v->filled,0,(VOICE_N-v->filled)*4);
+    if(count)voice_render(v,v->input,out);
+    if(v->filled){
+        memcpy(v->dry,v->input,sizeof(v->dry));
+        v->control=v->requested;
     }
-    if(v->valid<5 || quieter*10<v->valid || power<2*VOICE_N*16*16)v->speech=0;
-    v->filled=0;
-    voice_gain(v,out,VOICE_N,db,agc);
-    return VOICE_N;
+    v->pending=v->filled;v->filled=0;
+    return !count&&v->pending?voice_drain(v,out):count;
 }

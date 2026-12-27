@@ -1,0 +1,17 @@
+{
+  "blockMs": 10,
+  "historyBlocks": 80,
+  "minimumHistory": 8,
+  "contrastPower": 4,
+  "probabilityPercent": 55,
+  "speechBlocks": 3,
+  "boostDb": 18,
+  "cutDb": 18,
+  "targetBelowFullDb": 20,
+  "attackMs": 45,
+  "boostMs": 180,
+  "releaseMs": 75,
+  "knee": 28000,
+  "headroom": 4200,
+  "minQueueMs": 20
+}

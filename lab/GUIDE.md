@@ -1,4 +1,6 @@
-# HoshiLink Mic Lab 0.4.0-lab.1 · A01 / A02
+# HoshiLink Mic Lab 0.4.0-a04.1 · A04 回放及 A01 / A02
+
+A04 复验时无需重录。保留原 Mic Lab 和 Results，另解压此版本，运行 Start.cmd replay "原始录音.wav"。使用 12 秒标准朗读的原始文件，生成同一输入的旁路、降噪、自动增益及联合输出，包含静音、朗读和尾部窗口。其他时长请用 tune。此版本对齐原声与降噪，回放会排空最后一块。当前实时输出仍有一块前视。
 
 这是独立的 Windows 11 x64 实验包。保留原来的 HoshiLink 0.3.5 和相机注册。无需管理员权限、额外 SDK、Python 或安装 APK。先核对外层 SHA256SUMS.txt，完整解压到可写目录。程序未签名。
 

@@ -82,7 +82,7 @@ static partial class Lab {
     static void Menu(){
         Console.WriteLine("HoshiLink Mic Lab "+Plan.version+"  |  不上传数据");
         Console.WriteLine("1 硬件清单   2 六组对照录音   3 单次录音及降噪对照   4 空间声学");
-        Console.WriteLine("5 Steam 回环   6 VB-CABLE 回环   7 离线自检   8 离线调参   9 参考混音   Q 退出");
+        Console.WriteLine("5 Steam 回环   6 VB-CABLE 回环   7 离线自检   8 离线调参   9 参考混音   R 回放旧版 12 秒原始录音   Q 退出");
     }
     static string Ask(string prompt){Console.WriteLine(prompt);return (Console.ReadLine()??"").Trim().Trim('"');}
     static void Main(string[] args){
@@ -92,7 +92,7 @@ static partial class Lab {
             args=Ask("请选择") switch{
                 "1"=>["probe"],"2"=>["matrix"],"3"=>["voice"],"4"=>["space"],
                 "5"=>["return","steam"],"6"=>["return","cable"],"7"=>["selftest"],
-                "8"=>["tune",Ask("输入 WAV 路径")],"9"=>["mix",Ask("干净语音 WAV"),Ask("环境噪声 WAV")],_=>[]};
+                "R" or "r"=>["replay",Ask("输入原始 12 秒 WAV 路径")],"8"=>["tune",Ask("输入 WAV 路径")],"9"=>["mix",Ask("干净语音 WAV"),Ask("环境噪声 WAV")],_=>[]};
         }
         if(args.Length==0)return;
         bool yes=args[^1]=="--yes";
@@ -112,6 +112,10 @@ static partial class Lab {
             switch(op){
                 case "selftest":SelfTest();break;
                 case "return":Output(args[1]);break;
+                case "replay":{
+                    var original=Read(args[1]);
+                    if(original.Length!=2*H*Plan.voiceSeconds)throw new InvalidDataException("replay 需要 12 秒标准朗读，其他录音请用 tune");
+                    Save("replay",original);Compare(original,"replay",true,[0]);break;}
                 case "analyze":Json("analysis",Metrics(Read(args[1])));break;
                 case "tune":Compare(Read(args[1]),"tune",false,args.Length>2?[Math.Clamp(int.Parse(args[2]),-12,42)]:Plan.gains);break;
                 case "mix":{

@@ -39,7 +39,9 @@ sealed partial class PanelApp {
     StackPanel VoicePanel(){
         trim=new Slider{Minimum=-12,Maximum=Contract.GainLimit,StepFrequency=1,Value=0};
         gainLabel=Text("输出增益   0 dB");
-        adaptive=new CheckBox{Content="自适应音量"};noise=new CheckBox{Content="RNNoise 降噪"};
+        adaptive=new CheckBox{Content="自适应音量"};
+        ToolTipService.SetToolTip(adaptive,"仅在持续检测到语音时自动提升音量。可以独立开启，手动增益仍影响底噪。");
+        noise=new CheckBox{Content="RNNoise 降噪"};
         direction=Choice("拾音方向 · 设备支持时生效",["系统默认","朝向用户","背向用户"]);
         readout=Text("等待音频输入",12,.8);
         void Change(){

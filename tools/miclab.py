@@ -2,6 +2,7 @@
 import os,sys,json,subprocess,shutil,hashlib,zipfile
 from pathlib import Path as P
 import ziglang
+from voice_notices import voice_notices
 def run(*args,**kw):subprocess.run(args,check=True,**kw)
 def sha(path):return hashlib.sha256(path.read_bytes()).hexdigest()
 plan=json.loads(P("contracts/miclab.json").read_text())
@@ -30,7 +31,8 @@ for doc in ("GUIDE.md","CODEX.md","Collect.ps1"):shutil.copy2(P("lab")/doc,root/
 lic=root/"Licenses";lic.mkdir(exist_ok=True)
 cache=P(os.getenv("NUGET_PACKAGES",P.home()/".nuget/packages"))
 runtime=cache/"microsoft.netcore.app.runtime.win-x64/10.0.16"
-for label,path in {"RNNoise":model/"COPYING","DotNet":runtime/"LICENSE.TXT","DotNet-Notices":runtime/"THIRD-PARTY-NOTICES.TXT","scrcpy":P("native/scrcpy-5.2/LICENSE"),"HoshiLink":P("LICENSE")}.items():shutil.copy2(path,lic/(label+".txt"))
+voice_notices(model,lic)
+for label,path in {"DotNet":runtime/"LICENSE.TXT","DotNet-Notices":runtime/"THIRD-PARTY-NOTICES.TXT","scrcpy":P("native/scrcpy-5.2/LICENSE"),"HoshiLink":P("LICENSE")}.items():shutil.copy2(path,lic/(label+".txt"))
 platform=P("work/platform.zip")
 run("curl.exe","-fsSL","--retry","3","-o",platform,"https://dl.google.com/android/repository/platform-tools_r37.0.4-win.zip")
 assert sha(platform)=="03970b47fa3fa4115287c1ed1a47226bbee4d7af467abf42b31ddcdbac02722a"
@@ -67,7 +69,13 @@ d=next((fixture/"Results").iterdir())
 assert (d/"voice.wav").stat().st_size==48_000*4*12+44
 m=json.loads((d/"voice.take.json").read_text())
 assert m["metrics"]["identical"] and m["maxDeviceReadGapMs"]==10
-assert len(json.loads((d/"voice.comparison.json").read_text())["report"])==4
+results=json.loads((d/"voice.comparison.json").read_text())["report"]
+assert len(results)==4
+run(fake/"MicLab.exe","replay",d/"voice.wav",timeout=60)
+replay=next((fixture/"Results").rglob("replay.comparison.json"))
+assert json.loads(replay.read_text())["report"]==[dict(item,name=item["name"].replace("voice-","replay-")) for item in results]
+assert replay.with_name("replay.wav").read_bytes()==(d/"voice.wav").read_bytes()
+print("PASS A04 replay identical sample and four analysis reports")
 assert subprocess.run([fake/"MicLab.exe","voice","mic","back","0.5","--yes"],timeout=30).returncode==1
 assert len(list((fixture/"Results").rglob("voice.wav")))==1
 print("PASS ADB fixture: active metadata, 1200 blocks, 12s, four comparisons, truncated PCM rejection")

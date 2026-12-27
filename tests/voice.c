@@ -1,48 +1,181 @@
+// SPDX-License-Identifier: Apache-2.0
 #include "voice.h"
 #include <assert.h>
 #include <stdio.h>
+#include <time.h>
+
+static unsigned random16(unsigned *seed){
+    *seed=*seed*1664525u+1013904223u;
+    return *seed>>16;
+}
 static void stationary_noise(void){
-    struct voice adaptive={0},reference={0};
+    struct voice dsp[4]={0};
+    for(int k=0;k<4;k++)assert(voice_init(&dsp[k]));
     unsigned seed=1;
-    int16_t input[960],a[960],b[960];
-    for(unsigned i=0;i<1200;i++){
-        for(int j=0;j<960;j++){
-            seed=seed*1664525u+1013904223u;
-            input[j]=(int16_t)(seed>>16)/100;
+    double level[4]={0};
+    int16_t in[960],out[4][960],last[960];
+    for(int i=0;i<1200;i++){
+        for(int j=0;j<960;j++)in[j]=(int16_t)random16(&seed)/100;
+        for(int k=0;k<4;k++){
+            assert(voice_block(&dsp[k],in,480,out[k],12+k*256)==(i?480:0));
+            if(i>1100)for(int j=0;j<960;j++)level[k]+=(double)out[k][j]*out[k][j];
         }
-        assert(voice_block(&adaptive,input,480,a,12+256+512)==480);
-        assert(voice_block(&reference,input,480,b,12+256)==480);
-        assert(adaptive.automatic==0&&!memcmp(a,b,sizeof(a)));
+        if(i){
+            assert(!memcmp(out[0],last,sizeof(last)));
+            assert(!memcmp(out[2],out[0],sizeof(last))&&!memcmp(out[1],out[3],sizeof(last)));
+            assert(!dsp[2].automatic&&!dsp[3].automatic);
+        }
+        memcpy(last,in,sizeof(last));
     }
-    voice_free(&adaptive);voice_free(&reference);
-    puts("PASS 12 seconds of stationary noise, AGC + RNNoise equals RNNoise alone");
+    for(int k=0;k<4;k++){
+        assert(voice_drain(&dsp[k],out[k])==480);
+        for(int j=0;j<960;j++)level[k]+=(double)out[k][j]*out[k][j];
+        assert(!voice_drain(&dsp[k],out[k]));
+        voice_free(&dsp[k]);
+    }
+    printf("PASS stationary 12s last second RMS dBFS dry=%.3f NR=%.3f AGC=%.3f both=%.3f\n",
+      10*log10(level[0]/96000/1073741824),10*log10(level[1]/96000/1073741824),
+      10*log10(level[2]/96000/1073741824),10*log10(level[3]/96000/1073741824));
+}
+// Split each block at every possible frame and change the setting mid-block.
+// Output must match the unsplit stream with the same latched controls.
+static unsigned sequence(unsigned split,int reverse,int16_t *out){
+    struct voice v={0};assert(voice_init(&v));
+    unsigned seed=81,total=0,received=0;
+    for(int i=0;i<6;i++){
+        int16_t x[960];
+        for(int k=0;k<960;k++)x[k]=(int16_t)random16(&seed)/4;
+        unsigned n=i==5?137:VOICE_N;
+        int ctrl=12+((reverse^(i&1))?256:0);
+        unsigned a=n<split?n:split;
+        int count=voice_block(&v,x,a,out+total*2,ctrl);
+        assert(count>=0);total+=count;received+=a;
+        if(a<n){
+            count=voice_block(&v,x+2*a,n-a,out+2*total,ctrl^256);
+            assert(count>=0);total+=count;received+=n-a;
+        }
+        assert(total+v.pending+v.filled==received);
+    }
+    while(v.pending||v.filled)total+=voice_drain(&v,out+2*total);
+    assert(total==received&&!voice_drain(&v,out));
+    voice_free(&v);return total;
+}
+static void switches(void){
+    int16_t expected[6*960],actual[6*960];
+    for(int d=0;d<2;d++){
+        unsigned n=sequence(480,d,expected);
+        for(unsigned k=1;k<=480;k++){
+            assert(sequence(k,d,actual)==n);
+            assert(!memcmp(actual,expected,n*4));
+        }
+    }
+    struct voice v={0};assert(voice_init(&v));
+    assert(!voice_block(&v,expected,128,actual,268));
+    assert(!voice_block(&v,expected+256,352,actual,12));
+    assert(voice_drain(&v,actual)==480&&!voice_drain(&v,actual));
+    assert(!voice_block(&v,expected,127,actual,12));
+    assert(voice_drain(&v,actual)==127);
+    voice_free(&v);
+    puts("PASS NR switch 128+352=480, 960 split/direction cases byte exact, partial EOF");
+}
+static void dynamics(void){
+    struct voice_detector d={0};
+    float gain=0;
+    for(int i=0;i<100;i++)assert(!voice_activity(&d,8000,1));
+    for(int i=0;i<200;i++){
+        int active=voice_activity(&d,i%5?100000:8000,.92f);
+        gain=voice_auto(gain,.008,0,active);
+    }
+    assert(gain>1&&gain<=HL_V_BOOSTDB);
+    for(int i=0;i<100;i++)gain=voice_auto(gain,.001,0,voice_activity(&d,8000,.01f));
+    assert(gain<.01);
+    for(int i=0;i<200;i++)gain=voice_auto(gain,.004,0,1);
+    assert(gain>15&&gain<=HL_V_BOOSTDB);
+    for(int i=0;i<100;i++)gain=voice_auto(gain,.9,0,1);
+    assert(gain>=-HL_V_CUTDB&&gain<-16);
+    puts("PASS activity gate, speech boost, tail release and loud speech attenuation");
+}
+static void levels(void){
+    struct voice v={0};assert(voice_init(&v));
+    int16_t x[960],y[960];
+    for(int i=0;i<960;i++)x[i]=i%2?32767:-32768;
+    assert(!voice_block(&v,x,480,y,12));
+    assert(voice_block(&v,x,480,y,54)==480&&!memcmp(x,y,sizeof(x)));
+    assert(voice_drain(&v,y)==480&&v.limited==480&&y[959]<=32200&&y[958]>=-32200);
+    voice_free(&v);assert(voice_init(&v));
+    for(int i=0;i<960;i++)x[i]=i%2?100:-100;
+    assert(!voice_block(&v,x,480,y,32));
+    assert(voice_block(&v,x,480,y,12)==480&&y[959]==1000);
+    assert(voice_block(&v,x,480,y,12)==480&&y[959]==100);
+    assert(voice_drain(&v,y)==480&&!memcmp(x,y,sizeof(x)));
+    assert(voice_queue_ms(33)==23&&voice_queue_ms(24)==20);
+    voice_free(&v);
+    puts("PASS bypass, +20 dB, linked limiter, ramp to unity, queue credit");
+}
+static void modulated(void){
+ struct voice v={0};assert(voice_init(&v));float max=0;int16_t x[960],out[960];
+ for(int k=0;k<450;k++){
+   for(int i=0;i<480;i++){
+     double t=(480*k+i)/48000.,phase=6.283185307*(135*t+2*sin(5*t));
+     double s=0;
+     for(int j=1;j<28;j++)s+=sin(phase*j)/j;
+     double envelope=.55+.44*sin(24*t);
+     x[i*2]=x[i*2+1]=(k<50||k>=350)?0:(int)(800*s*envelope);
+   }
+   assert(voice_block(&v,x,480,out,524)==(k?480:0));
+   if(v.automatic>max)max=v.automatic;
+ }
+ assert(max>1&&max<=HL_V_BOOSTDB&&v.automatic<.01);
+ printf("PASS modulated harmonic fixture peak auto=%.2f dB, silence tail=%.3f dB\n",max,v.automatic);
+ voice_free(&v);
+}
+
+#ifdef _WIN32
+#include <windows.h>
+static double micros(void){
+    LARGE_INTEGER f,t;QueryPerformanceFrequency(&f);QueryPerformanceCounter(&t);
+    return t.QuadPart*1.e6/f.QuadPart;
+}
+#else
+static double micros(void){return 1.e6*clock()/CLOCKS_PER_SEC;}
+#endif
+static int compare_time(const void *a,const void *b){
+    double x=*(const double*)a,y=*(const double*)b;
+    return (x>y)-(x<y);
+}
+static void alignment(void){
+    static int16_t x[2*48000],y[2*48000];
+    struct voice v={0};assert(voice_init(&v));
+    unsigned seed=55;
+    for(int i=0;i<96000;i++)x[i]=(int16_t)random16(&seed)/5;
+    int n=0;
+    for(int i=0;i<100;i++)n+=voice_block(&v,x+960*i,480,y+2*n,268);
+    n+=voice_drain(&v,y+2*n);assert(n==48000);
+    double best=-2;int lag=0;
+    for(int k=-540;k<=540;k++){
+        double p=0,q=0,r=0;
+        for(int j=4800;j<46000;j+=4){
+            double a=x[j*2],b=y[(j+k)*2];p+=a*b;q+=a*a;r+=b*b;
+        }
+        double corr=p/sqrt(q*r);
+        if(corr>best){best=corr;lag=k;}
+    }
+    assert(lag==0&&best>.5);
+    printf("PASS aligned wet output lag=%d corr=%.4f, one pending hop\n",lag,best);
+    voice_free(&v);
+    assert(voice_init(&v));
+    double t[1000];int16_t out[960];
+    for(int i=0;i<1001;i++){
+        double start=micros();
+        int frames=voice_block(&v,x+(i%100)*960,480,out,780);
+        if(i)t[i-1]=micros()-start;
+        assert(frames==(i?480:0));
+    }
+    qsort(t,1000,sizeof(*t),compare_time);
+    printf("A04 DSP 1000 stereo hops NR+AGC microseconds p50=%.1f p95=%.1f p99=%.1f max=%.1f\n",t[499],t[949],t[989],t[999]);
+    voice_free(&v);
 }
 int main(void){
-    stationary_noise();
-    struct voice v={0};int16_t a[960],b[960];
-    for(int i=0;i<960;i++)a[i]=i%2?32767:-32768;
-    assert(voice_block(&v,a,480,b,12)==480&&!memcmp(a,b,sizeof(a)));
-    assert(voice_block(&v,a,480,b,54)==480&&v.limited==480&&b[959]<=32200);
-    voice_free(&v);
-    for(int i=0;i<960;i++)a[i]=i%2?100:-100;
-    assert(voice_block(&v,a,480,b,32)==480&&b[959]==1000);
-    for(int i=0;i<200;i++)voice_block(&v,a,480,b,12+512);
-    assert(v.automatic>20&&v.automatic<=30);
-    for(int i=0;i<30;i++){
-        assert(!voice_block(&v,a,128,b,268));
-        assert(voice_block(&v,a+256,352,b,268)==480);
-    }
-    assert(voice_block(&v,a,480,b,12)==480&&!memcmp(a,b,sizeof(a)));
-    voice_free(&v);
-    v.noise=1;
-    for(int i=0;i<200;i++){memcpy(b,a,sizeof(a));voice_gain(&v,b,480,0,1);}
-    assert(v.automatic==0);
-    v.speech=.9f;
-    for(int i=0;i<200;i++){memcpy(b,a,sizeof(a));voice_gain(&v,b,480,0,1);}
-    assert(v.automatic>15&&v.automatic<=18);
-    v.speech=.1f;
-    for(int i=0;i<100;i++){memcpy(b,a,sizeof(a));voice_gain(&v,b,480,0,1);}
-    assert(v.automatic<.02f);
-    puts("PASS VAD quiet floor, speech boost cap, post-speech decay");
-    puts("PASS bypass, +20 dB, linked limiter, adaptive gain, stereo RNNoise, split frames");
+    alignment();modulated();
+    stationary_noise();dynamics();levels();switches();
 }

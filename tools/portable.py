@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory() as temp:
     for cmd in ('01-Register.cmd','99-Unregister.cmd'):
         if sha(deps/'ScrcpySource.dll') not in (d/'Drivers'/cmd).read_text():
             raise SystemExit('Camera registration pin mismatch. Review DLL before packaging.')
-    for n in ('DotNet-Notices','DotNet','FFmpeg','PlatformTools','SDL','VCamSample','WinAppSDK-Notices','WinAppSDK','Zig','dav1d','scrcpy'):
+    for n in ('RNNoise','RNNoise-Files','DotNet-Notices','DotNet','FFmpeg','PlatformTools','SDL','VCamSample','WinAppSDK-Notices','WinAppSDK','Zig','dav1d','scrcpy'):
         if not (a.notices/(n+'.txt')).is_file():raise SystemExit('Missing notice '+n)
     shutil.copytree(a.notices,d/'Notices')
     subprocess.run(['git','archive','--format=zip','-o',str(d/'Source/Source.zip'),a.tree],cwd=root,check=True)

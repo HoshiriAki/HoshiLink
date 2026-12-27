@@ -21,3 +21,7 @@ HoshiLink's original sources use Apache-2.0. The repository does not ship the th
 ## RNNoise
 
 Microphone processing optionally uses [Xiph RNNoise v0.1](https://github.com/xiph/rnnoise/tree/cdf196b1e9de2f8ff1003328ebf9a4316477429d) under the BSD 3-Clause license. The build compiles upstream C sources including embedded model weights into scrcpy-mf, checking inputs against contracts/rnnoise.json. See RNNoise.txt for upstream copyright and terms and rnnoise-0.1.tar.gz in the matching library source download. Stream adaptation and controls are separate HoshiLink code.
+
+## A04 voice processor
+
+Both the Windows microphone worker and the standalone Mic Lab engine compile the same pinned RNNoise 0.1 sources. No new model or driver is included. The application ships Notices/RNNoise.txt and Notices/RNNoise-Files.txt. Mic Lab ships the same pair under Licenses. The latter enumerates every hashed input, including the compiled-in rnn_data.c weights, and preserves original per-file copyright, redistribution terms and disclaimers including the Octasic, CSIRO and KISS FFT notices. See tools/voice_notices.py and contracts/rnnoise.json. The corresponding RNNoise upstream archive is included in the library-sources ZIP on this release.

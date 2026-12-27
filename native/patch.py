@@ -104,7 +104,9 @@ edit('audio_player.c','    (void) session;','''    (void) session;
         if(!hl_render)return true;
         hl_hz=48000;hl_channels=2;
         unsigned ms=(unsigned)(DOWNCAST(sink)->target_buffering_delay*1000/SC_TICK_FREQ);
-        return hl_start(mode,ms)!=0;
+        if(hl_start(mode,voice_queue_ms(ms)))return true;
+        voice_close();
+        return false;
     }''')
 edit('audio_player.c','    bool ok = sc_audio_regulator_push(&ap->audioreg, frame);','''    if (hl_active) {
         if(frame->format!=AV_SAMPLE_FMT_S16 || frame->sample_rate!=48000 ||
@@ -125,7 +127,7 @@ edit('audio_player.c','    bool ok = sc_audio_regulator_push(&ap->audioreg, fram
         return SC_SINK_OK;
     }
     bool ok = sc_audio_regulator_push(&ap->audioreg, frame);''')
-edit('audio_player.c','    assert(ap->stream);','    if(hl_active){if(hl_render)hl_stop();voice_close();return;}\n    assert(ap->stream);')
+edit('audio_player.c','    assert(ap->stream);','    if(hl_active){if(!hl_take)voice_finish(hl_render);if(hl_render)hl_stop();voice_close();return;}\n    assert(ap->stream);')
 edit("server.c",'cmd[count++] = "com.genymobile.scrcpy.Server";','''const char *direction = getenv("HOSHI_DIRECTION");
     if (direction && strcmp(direction,"front") && strcmp(direction,"back")) direction=NULL;
     cmd[count++] = direction ? "link.hoshi.Directional" : "com.genymobile.scrcpy.Server";''')

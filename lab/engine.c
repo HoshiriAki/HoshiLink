@@ -13,9 +13,15 @@ int main(int argc,char **argv){
     _setmode(_fileno(stdin),_O_BINARY);_setmode(_fileno(stdout),_O_BINARY);
     struct voice v={0};
     int16_t in[VOICE_N*2],out[VOICE_N*2];
+    if(!voice_init(&v))return 2;
     size_t n;
     while((n=fread(in,1,sizeof(in),stdin))){
-        if(n!=sizeof(in)||voice_block(&v,in,VOICE_N,out,c)!=VOICE_N||fwrite(out,1,sizeof(out),stdout)!=sizeof(out))return 2;
+        if(n!=sizeof(in))return 2;
+        int frames=voice_block(&v,in,VOICE_N,out,c);
+        if(frames<0||(frames&&fwrite(out,4,frames,stdout)!=(size_t)frames))return 2;
+    }
+    while((n=voice_drain(&v,out))){
+        if(fwrite(out,4,n,stdout)!=n)return 2;
     }
     fprintf(stderr,"%u %.3f\n",v.limited,v.automatic);
     voice_free(&v);
