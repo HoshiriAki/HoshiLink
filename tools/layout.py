@@ -34,6 +34,10 @@ def stage(src,d):
         shutil.copy2(f,d/dst/f.name)
     shutil.copy2(root/'packaging/START-HERE.md',d/'START-HERE.md')
     (d/'Docs/START-HERE.md').unlink()
+    guide=d/'START-HERE.md'
+    guide.write_text(guide.read_text(encoding='utf-8').replace('](CAMERA.md)','](Docs/CAMERA.md)').replace('](A04.md)','](Docs/A04.md)'),encoding='utf-8')
+    english=(root/'README.en.md').read_text(encoding='utf-8')
+    (d/'Docs/START-HERE.en.md').write_text('# HoshiLink · Windows 11 x64\n\n'+english.split('</div>')[1].split('<details>')[0].strip()+'\n',encoding='utf-8')
     shutil.copy2(root/'docs/AudioBackends.md',d/'Docs/AudioBackends.md')
     shutil.copy2(root/"docs/P04.md",d/"Docs/P04.md")
     return deps

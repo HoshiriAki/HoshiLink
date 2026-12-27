@@ -6,7 +6,26 @@ sealed partial class PanelApp {
     Slider trim=null!;
     CheckBox blend=null!,adaptive=null!,noise=null!;
     TextBlock gainLabel=null!,readout=null!;
-    ComboBox direction=null!,reader=null!;
+    ComboBox direction=null!,reader=null!,preset=null!;
+    // Existing controls on the wire. Presets never change capture or routing.
+    static readonly (string Label,int Code)[] profiles=[
+        ("原声 · 关闭处理",12),("游戏语音 · 固定降噪 + 自适应",12+256+512),
+        ("安静直播 · 固定降噪 +9 dB",21+256),("固定降噪 · 0 dB",12+256)];
+    void SyncPreset(){
+        int i=Array.FindIndex(profiles,p=>p.Code==VoiceCode);
+        preset.SelectedIndex=i<0?profiles.Length:i;
+        gainLabel.Text=$"输出增益   {trim.Value:+0;-0;0} dB";
+        blend.IsEnabled=noise.IsChecked==true;
+    }
+    void ApplyVoice(int code){
+        setting=true;
+        trim.Value=(code&255)-12;
+        noise.IsChecked=(code&256)!=0;
+        adaptive.IsChecked=(code&512)!=0;
+        blend.IsChecked=(code&1024)!=0;
+        SyncPreset();
+        setting=false;
+    }
     DispatcherTimer animation=null!;
     readonly List<Border[]> bars=[];
     double[] current=[0,0],target=[0,0];
@@ -53,17 +72,34 @@ sealed partial class PanelApp {
             source.IsEnabled=direction.IsEnabled=!runningMic&&reader.SelectedIndex!=1;
         };
         readout=Text("等待音频输入",12,.8);
+        preset=Choice("人声预设",profiles.Select(p=>p.Label).Append("自定义 · 在下方调整"));
         void Change(){
-            blend.IsEnabled=noise.IsChecked==true;
-            gainLabel.Text=$"输出增益   {trim.Value:+0;-0;0} dB";
-            if(!setting&&runningMic){dirtyVoice=true;voiceAt=Environment.TickCount64+100;}
+            if(setting)return;
+            setting=true;
+            SyncPreset();
+            setting=false;
+            if(runningMic){dirtyVoice=true;voiceAt=Environment.TickCount64+100;}
         }
+        preset.SelectionChanged+=(_,_)=>{
+            int i=preset.SelectedIndex;
+            if(setting||i<0||i>=profiles.Length)return;
+            ApplyVoice(profiles[i].Code);
+            Change();
+        };
         trim.ValueChanged+=(_,_)=>Change();adaptive.Click+=(_,_)=>Change();blend.Click+=(_,_)=>Change();noise.Click+=(_,_)=>Change();
+        if(Environment.GetEnvironmentVariable("HOSHILINK_UI_TEST")=="1"){
+            foreach(int i in new[]{1,2,3,0}){
+                preset.SelectedIndex=i;
+                if(VoiceCode!=profiles[i].Code)throw new InvalidOperationException("Voice preset");
+            }
+            trim.Value=3;
+            if(preset.SelectedIndex!=profiles.Length)throw new InvalidOperationException("Manual gain");
+            preset.SelectedIndex=0;
+            Trace("Voice presets OK");
+        }
         animation=new(){Interval=TimeSpan.FromMilliseconds(33)};
         animation.Tick+=(_,_)=>Animate();
-        return Stack(Strip("峰值"),Strip("RMS"),readout,Row(gainLabel,ActionButton("原音",()=>{
-            trim.Value=0;blend.IsChecked=noise.IsChecked=adaptive.IsChecked=false;Change();
-        })),trim,Row(Row(noise,blend),adaptive),reader,direction,
+        return Stack(Strip("峰值"),Strip("RMS"),readout,preset,gainLabel,trim,Row(Row(noise,blend),adaptive),reader,direction,
             Text("黑屏不锁屏，触摸仍有效。请留在设备旁。",12,.75),
             Row(ActionButton("仅关闭显示",()=>_=Run("panel off")),ActionButton("恢复显示",()=>_=Run("panel on"))));
     }
@@ -72,9 +108,7 @@ sealed partial class PanelApp {
             setting=true;
             reader.SelectedIndex=Array.IndexOf(Contract.Readers,cfg.Reader);
             direction.SelectedIndex=Array.IndexOf(Contract.Directions,cfg.Direction);
-            trim.Value=(m.Voice&255)-12;noise.IsChecked=(m.Voice&256)!=0;adaptive.IsChecked=(m.Voice&512)!=0;
-            blend.IsChecked=(m.Voice&1024)!=0;blend.IsEnabled=noise.IsChecked==true;
-            setting=false;
+            ApplyVoice(m.Voice);
         }
         if(!runningMic)dirtyVoice=false;
         if(m.Meter is {} l){

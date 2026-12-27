@@ -27,7 +27,7 @@ static class Log {
         if(n<=8||n%100==0)Event($"telemetry type={kind} count={count} badField={field} total={n}");
     }
     public static string Health(bool export){
-        var report=new{run,version="0.4.3-a04.3",location,written=Volatile.Read(ref written),
+        var report=new{run,version="0.4.4-a04.4",location,written=Volatile.Read(ref written),
             errors=Volatile.Read(ref errors),drops=Volatile.Read(ref drops),malformed=Volatile.Read(ref malformed),
             failure,alive=writer.IsAlive};
         string json=JsonSerializer.Serialize(report);

@@ -35,7 +35,7 @@ jobs:
           Copy-Item work/host/LinkHost.* dist
           python tools/resources.py dist
       - name: Mic Lab Windows x64
-        if: startsWith(github.event.head_commit.message, 'Release v0.4.3-a04.3 ')
+        if: startsWith(github.event.head_commit.message, 'Release v0.4.4-a04.4 ')
         run: dotnet publish lab -c Release -r win-x64 --self-contained -o work/HoshiLink-MicLab/Dependencies
       - name: PCM sample integrity
         timeout-minutes: 4
@@ -52,7 +52,7 @@ jobs:
       - name: Android receiver and wire verification
         run: python tools/android.py
       - name: Lab native engine and extracted portable verification
-        if: startsWith(github.event.head_commit.message, 'Release v0.4.3-a04.3 ')
+        if: startsWith(github.event.head_commit.message, 'Release v0.4.4-a04.4 ')
         run: python -u tools/miclab.py
       - name: WinUI window and pipe
         id: window
@@ -131,25 +131,25 @@ jobs:
             dist/hoshilink-speaker.jar
           retention-days: 5
       - name: Assemble and verify portable release
-        if: startsWith(github.event.head_commit.message, 'Release v0.4.3-a04.3 ')
+        if: startsWith(github.event.head_commit.message, 'Release v0.4.4-a04.4 ')
         run: python tools/release.py
       - uses: actions/upload-artifact@v6
-        if: startsWith(github.event.head_commit.message, 'Release v0.4.3-a04.3 ')
+        if: startsWith(github.event.head_commit.message, 'Release v0.4.4-a04.4 ')
         with:
-          name: portable-0.4.3-a04.3
+          name: portable-0.4.4-a04.4
           path: release/*
           if-no-files-found: error
           retention-days: 7
   publish:
     needs: windows
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v0.4.3-a04.3 ')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v0.4.4-a04.4 ')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v7
         with:
-          name: portable-0.4.3-a04.3
+          name: portable-0.4.4-a04.4
       - name: Publish tested preview and verify remote asset digests
         env:
           GH_TOKEN: ${{ github.token }}
@@ -157,10 +157,14 @@ jobs:
         run: |
           set -eu
           sha256sum -c SHA256SUMS.txt
-          gh release create v0.4.3-a04.3 --target "$GITHUB_SHA" --prerelease --title 'HoshiLink 0.4.3-a04.3 · 原生采集与音频连续性' --notes 'Windows 11 x64 实机候选。退出托盘，解压到新目录。普通 mic 可手动选 AAudio，默认沿用 AudioRecord。Steam 三点诊断、时钟软校正、目录权限探针和日志回退。实机待验，主包和 MicLab 使用同一版本，按 A043.md 增量复验。回环只在退出通话后运行。依赖许可及对应源码见随包文件与 library-sources。' HoshiLink-*.zip SHA256SUMS.txt
-          gh release view v0.4.3-a04.3 --json url,assets,isPrerelease,targetCommitish
+          gh release create v0.4.4-a04.4 --target "$GITHUB_SHA" --prerelease --title 'HoshiLink 0.4.4-a04.4 · 人声与降噪' --notes 'Windows 11 x64 · 日常试用 / Daily preview
+
+          只需下载 **HoshiLink-0.4.4-a04.4-win-x64.zip**。先退出旧版托盘后台，解压至新目录，运行 HoshiLink.exe。游戏语音优先试固定降噪与自适应音量，安静直播预设含 +9 dB，请注意峰值。默认原声。摄像头路径未改。Steam 回环、补零与相机目录问题未作修复承诺。
+
+          Download the main ZIP above. Exit the previous tray session first. MicLab is optional. Chinese UI. [English guide](https://github.com/HoshiriAki/HoshiLink/blob/v0.4.4-a04.4/README.en.md) · [中文指南](https://github.com/HoshiriAki/HoshiLink/blob/v0.4.4-a04.4/README.md)' HoshiLink-*.zip SHA256SUMS.txt
+          gh release view v0.4.4-a04.4 --json url,assets,isPrerelease,targetCommitish
           mkdir remote
-          gh release download v0.4.3-a04.3 --dir remote
+          gh release download v0.4.4-a04.4 --dir remote
           cmp SHA256SUMS.txt remote/SHA256SUMS.txt
           cd remote
           sha256sum -c SHA256SUMS.txt

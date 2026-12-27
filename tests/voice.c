@@ -84,14 +84,14 @@ static void dynamics(void){
     for(int i=0;i<100;i++)HL_CHECK(!voice_activity(&d,8000,1));
     for(int i=0;i<200;i++){
         int active=voice_activity(&d,i%5?100000:8000,.92f);
-        gain=voice_auto(gain,.008,0,active);
+        gain=voice_auto(gain,.008,0,active,HL_V_BOOSTDB);
     }
     HL_CHECK(gain>1&&gain<=HL_V_BOOSTDB);
-    for(int i=0;i<100;i++)gain=voice_auto(gain,.001,0,voice_activity(&d,8000,.01f));
+    for(int i=0;i<100;i++)gain=voice_auto(gain,.001,0,voice_activity(&d,8000,.01f),HL_V_BOOSTDB);
     HL_CHECK(gain<.01);
-    for(int i=0;i<200;i++)gain=voice_auto(gain,.004,0,1);
+    for(int i=0;i<200;i++)gain=voice_auto(gain,.004,0,1,HL_V_BOOSTDB);
     HL_CHECK(gain>15&&gain<=HL_V_BOOSTDB);
-    for(int i=0;i<100;i++)gain=voice_auto(gain,.9,0,1);
+    for(int i=0;i<100;i++)gain=voice_auto(gain,.9,0,1,HL_V_BOOSTDB);
     HL_CHECK(gain>=-HL_V_CUTDB&&gain<-16);
     puts("PASS activity gate, speech boost, tail release and loud speech attenuation");
 }
@@ -186,7 +186,7 @@ static void calibration(void){
     HL_CHECK(g>.9999f&&g<=1);
     struct voice_detector d={0};
     for(int i=0;i<80;i++)voice_activity(&d,10000,0);
-    HL_CHECK(voice_strength(&d,10000000,1)<.1&&voice_strength(&d,20000,1)==1&&voice_strength(&d,10000000,0)==1);
+    HL_CHECK(fabs(voice_strength(&d,10000000,1)-.65)<1e-5&&voice_strength(&d,20000,1)==1&&voice_strength(&d,10000000,0)==1);
     struct voice v={0};HL_CHECK(voice_init(&v));
     int16_t x[960]={0},y[960];unsigned seed=14,total=0;
     HL_CHECK(voice_block(&v,x,1,y,1036)<0);
@@ -200,7 +200,30 @@ static void calibration(void){
     total+=voice_drain(&v,y);HL_CHECK(total==160*480);voice_free(&v);
     puts("PASS Steam +30 dB synthetic cancellation, negative net untouched, dynamic NR thresholds and 160 mode changes");
 }
+static void listening(void){
+    // Same soft voice against -60 and -44 dBFS residual backgrounds.
+    float result[2];
+    for(int k=0;k<2;k++){
+        struct voice_level state={0};
+        float gain=0;
+        double bed=pow(10.,(k?-44.:-60.)/20);
+        for(int i=0;i<200;i++)gain=voice_level_gain(&state,gain,bed,0,0,.05f);
+        HL_CHECK(!gain);
+        for(int i=0;i<150;i++)gain=voice_level_gain(&state,gain,.014,0,1,.95f);
+        result[k]=gain;
+        for(int i=0;i<30;i++)gain=voice_level_gain(&state,gain,bed,0,0,.02f);
+        HL_CHECK(gain<.02);
+    }
+    HL_CHECK(result[0]>7.9 && result[0]<8.1 && !result[1]);
+    struct voice_level state={0};
+    float gain=0;
+    for(int i=0;i<100;i++)gain=voice_level_gain(&state,gain,.1,0,1,.99f);
+    for(int i=0;i<3;i++)gain=voice_level_gain(&state,gain,.005,0,1,.99f);
+    HL_CHECK(gain<.25f);
+    printf("PASS A044 residual -60/-44 dBFS boost %.2f/%.2f dB, 30ms syllable dip %.3f dB, pause recovery <0.02 dB at 300ms\n",result[0],result[1],gain);
+}
 int main(void){
+    listening();
     calibration();
     alignment();modulated();
     stationary_noise();dynamics();levels();switches();

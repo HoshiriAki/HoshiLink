@@ -39,14 +39,28 @@ static float voice_strength(const struct voice_detector *d,double power,int spee
     return fmin(1,fmax(HL_V_MINIMUMWETPERCENT*.01,
         (HL_V_CLEANCONTRASTDB-contrast)/(HL_V_CLEANCONTRASTDB-HL_V_NOISYCONTRASTDB)));
 }
-static float voice_auto(float db,double rms,int trim,int speech){
+static float voice_auto(float db,double rms,int trim,int speech,double ceiling){
     // No upward learning from quiet, stationary or unvoiced input.
     double target=speech&&rms>.00035?
-        fmin(HL_V_BOOSTDB,fmax(-HL_V_CUTDB,-HL_V_TARGETBELOWFULLDB-20*log10(rms)-trim)):0;
+        fmin(fmin(ceiling,HL_V_BOOSTDB),fmax(-HL_V_CUTDB,-HL_V_TARGETBELOWFULLDB-20*log10(rms)-trim)):0;
     double ms=!speech?HL_V_RELEASEMS:target<db?HL_V_ATTACKMS:HL_V_BOOSTMS;
     double next=db+(target-db)*(1-exp(-HL_V_BLOCKMS/ms));
     return fabs(next)<.001?0:(float)next;
 }
+// Track the residual *after* denoising. Never count a brief VAD dropout
+// as room tone or let an unvoiced syllable teach the boost controller.
+struct voice_level { double floorPower,envelope; };
+static float voice_level_gain(struct voice_level *level,float db,double rms,int trim,int speech,float probability){
+    if(!speech && probability<.2f){
+        double a=1-exp(-1.*HL_V_BLOCKMS/HL_V_BACKGROUNDMS);
+        level->floorPower+=(rms*rms-level->floorPower)*a;
+    }
+    // Follow loud vowels immediately, release between syllables more slowly.
+    level->envelope=fmax(rms,level->envelope*exp(-1.*HL_V_BLOCKMS/HL_V_SYLLABLEMS));
+    double ceiling=fmax(0,-HL_V_BACKGROUNDBELOWFULLDB-10*log10(fmax(1e-12,level->floorPower))-trim);
+    return voice_auto(db,rms>.00035?level->envelope:0,trim,speech,ceiling);
+}
+
 static unsigned voice_output(const float *pcm,int16_t *out,unsigned n,float from,float to,int protect){
     unsigned limited=0;
     for(unsigned i=0;i<n;i++){

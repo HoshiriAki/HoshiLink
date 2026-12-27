@@ -13,6 +13,7 @@
 struct voice {
     DenoiseState *model[2];
     struct voice_detector detector;
+    struct voice_level level;
     int16_t input[2*VOICE_N],dry[2*VOICE_N];
     unsigned filled,pending,limited;
     int requested,control,warm,wet;
@@ -68,7 +69,10 @@ static void voice_render(struct voice *v,const int16_t *next,int16_t *out){
     float endMix=noise;
     if(noise&&(v->control&VOICE_BLEND)){
         float desired=voice_strength(&v->detector,power/(2*n),speech);
-        endMix=v->wet?v->mix+(desired-v->mix)*(1-expf(-1.f*HL_V_BLOCKMS/HL_V_WETSMOOTHMS)):desired;
+        // Restore suppression quickly in pauses. Open the dry path gradually.
+        float ms=desired>v->mix?HL_V_NOISERETURNMS:HL_V_WETSMOOTHMS;
+        float start=v->wet?v->mix:1.f;
+        endMix=start+(desired-start)*(1-expf(-1.f*HL_V_BLOCKMS/ms));
     }
     for(unsigned i=0;i<n;i++){
         float mix=v->mix+(endMix-v->mix)*(i+1.f)/n;
@@ -81,7 +85,12 @@ static void voice_render(struct voice *v,const int16_t *next,int16_t *out){
         }
     }
     v->wet=noise;v->mix=endMix;
-    v->automatic=agc?voice_auto(v->automatic,sqrt(processed/(2*n))/32768,trim,speech):0;
+    if(agc){
+        v->automatic=voice_level_gain(&v->level,v->automatic,sqrt(processed/(2*n))/32768,trim,speech,prob);
+    }else{
+        v->level=(struct voice_level){0};
+        v->automatic=0;
+    }
     float target=(float)pow(10.,fmin(HL_V_GAINLIMIT,trim+v->automatic)/20.);
     if(!v->gain)v->gain=target;
     v->limited+=voice_output(work,out,n,v->gain,target,trim||agc||v->gain!=1);

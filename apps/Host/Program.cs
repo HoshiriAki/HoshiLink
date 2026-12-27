@@ -37,7 +37,7 @@ if(!harness&&(args.Length!=1||args[0]!="serve")){
 }
 using var mutex=new Mutex(false,Wire.Name+".owner"+(harness?"."+Environment.ProcessId:""),out bool first);
 if(!first)return 0;
-Log.Event("host start 0.4.3-a04.3");
+Log.Event("host start 0.4.4-a04.4");
 var camera=new Session();
 var audio=new Session();
 var speaker=new Session();

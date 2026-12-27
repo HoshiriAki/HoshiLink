@@ -160,7 +160,7 @@ def main():
         h=json.loads(host('health')['Detail'])
         result['initial']=h
         check(h['location'] in ('local','temp','portable'),'log target')
-        check(h['version']=='0.4.3-a04.3' and h['written']>0,'log startup')
+        check(h['version']=='0.4.4-a04.4' and h['written']>0,'log startup')
         mic='mic mic 33 steam --reader=aaudio'
         if case=='camera':
             for reverse in [False,True]:

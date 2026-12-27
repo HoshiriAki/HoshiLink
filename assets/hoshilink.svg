@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 242" width="1080" height="242" role="img" aria-label="HoshiLink — Android and Windows over USB">
+<defs>
+ <linearGradient id="night" x2="1" y2=".3"><stop stop-color="#13172f"/><stop offset="1" stop-color="#102e41"/></linearGradient>
+ <linearGradient id="sky" x2="1" y2="1"><stop stop-color="#a79bef"/><stop offset="1" stop-color="#5be1db"/></linearGradient>
+ <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#91c7ed" opacity=".19"/></pattern>
+ <path id="star" d="M0 -21Q2 -2 21 0Q2 2 0 21Q-2 2 -21 0Q-2 -2 0 -21" fill="#fff"/>
+</defs>
+<rect width="1080" height="242" rx="22" fill="url(#night)"/>
+<rect x="550" width="530" height="242" rx="22" fill="url(#dots)"/>
+<g transform="translate(129 121) rotate(-45)" fill="none" stroke="url(#sky)" stroke-width="23">
+ <rect x="-73" y="-31" width="106" height="62" rx="31"/><rect x="-33" y="-31" width="106" height="62" rx="31"/>
+</g>
+<use href="#star" x="129" y="121"/>
+<g font-family="Segoe UI,DejaVu Sans,sans-serif">
+ <text x="226" y="130" font-size="73" font-weight="700" letter-spacing="-3" fill="#f5f9ff">HoshiLink</text>
+ <text x="232" y="171" font-size="16" letter-spacing="4" fill="#9cdded">ANDROID + WINDOWS</text>
+</g>
+<g stroke="url(#sky)" stroke-width="4" fill="#102239">
+ <rect x="639" y="65" width="82" height="115" rx="12"/><rect x="872" y="69" width="143" height="95" rx="8"/>
+ <path d="M910 182h67M944 165v16" stroke="#78d6e7" stroke-linecap="round"/>
+</g>
+<g stroke="#85dfdf" fill="none" stroke-width="4" stroke-linecap="round">
+ <rect x="672" y="98" width="16" height="30" rx="8"/><path d="M664 117a16 16 0 0 0 32 0m-16 16v10m-7 0h14"/>
+ <path d="M721 121h24m10-10v20m10-31v42m10-55v68m10-50v32m10-24v16m10-35v54m10-66v78m10-51v24m10-32v40m10-28v16m10-8h17"/>
+</g>
+<use href="#star" x="944" y="117"/><use href="#star" transform="translate(997 38) scale(.45)"/><use href="#star" transform="translate(745 193) scale(.35)"/>
+</svg>

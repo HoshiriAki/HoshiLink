@@ -1,35 +1,67 @@
-# HoshiLink
+<div align="center">
 
-Use an Android device as a webcam, microphone, extra display or speaker for Windows over one USB cable.
+![HoshiLink · 用一根 USB 线连接 Android 与 Windows](assets/hoshilink.svg)
 
-HoshiLink 是一个个人开源项目，目标是让闲置的 Android 手机和平板承担电脑外设的工作。你可以只开麦克风进行语音通话，也可以把前置摄像头交给面捕软件，或将电脑音频回传到平板扬声器。扩展桌面暂缓。
+**简体中文** · [English](README.en.md)　|　[使用指南](packaging/START-HERE.md) · [版本记录](https://github.com/HoshiriAki/HoshiLink/releases) · [反馈问题](https://github.com/HoshiriAki/HoshiLink/issues)
 
-**[0.4.3-a04.3 · Windows 11 x64 预览下载](https://github.com/HoshiriAki/HoshiLink/releases/tag/v0.4.3-a04.3)**
+把 Android 手机或平板接到电脑，开麦打游戏、用前摄做面捕，或让平板播放电脑声音。
 
-0.4.3-a04.3 新增 [AAudio 与软时钟校正](docs/A043.md)、可选关闭显示面板和 [Mic Lab 增量实机任务书](lab/A043.md)。A04 将麦克风处理拆分为采样分块、降噪与语音判定、增益控制及限幅。修复自适应单开抬升固定底噪和切换降噪时丢弃半块的问题。[A04 验收与回放](packaging/A04.md)。沿用 0.3.5 相机注册，按镜头生成虚拟相机格式，支持原生直通、自动协商和兼容模式，可查看实际采集尺寸和 MF 交付状态。[升级和重注册说明](packaging/START-HERE.md)。已有功能包括熄屏 CPU 唤醒请求、单设备共享监测、诊断日志、相机预览开关和仅平板输出。提供实时增益、可选 RNNoise 降噪与自适应音量、实验性拾音方向、托盘、相机扫描和预览。Android 端由程序随会话启动，无需安装 APK。
+**[↓ 下载 Windows 11 x64 便携版 · A04.4 预览](https://github.com/HoshiriAki/HoshiLink/releases/download/v0.4.4-a04.4/HoshiLink-0.4.4-a04.4-win-x64.zip)**　·　[SHA-256](https://github.com/HoshiriAki/HoshiLink/releases/download/v0.4.4-a04.4/SHA256SUMS.txt)
 
-新增 [USB 平板扬声器](docs/P04.md)，可将选定电脑播放设备的全部声音回传到 Android，支持独立音量、静音、跟随默认输出和三路并发。电脑端仍可能出声。只在用户开启时传输。 现可分别启停 USB 麦克风和虚拟摄像头，或在同一台设备上同时开启。[虚拟麦克风](docs/AudioBackends.md)优先 Steam Streaming Microphone，备选 VB-CABLE，支持手动锁定。驱动按原厂许可单独安装。原生 WASAPI 事件输出和配对录音自检见 [验收指南](packaging/START-HERE.md)。
+</div>
 
-[双路验收](packaging/START-HERE.md) · [构建与测试](docs/P03b.md) · [Windows Actions](https://github.com/HoshiriAki/HoshiLink/actions/workflows/windows.yml)
+> [!TIP]
+> 日常使用只下载上面的主包。无需在 Android 上安装 APK。Windows 虚拟麦克风需要已有的音频端点，首次使用虚拟摄像头需要单独注册。界面为简体中文。
 
-[项目跟踪 #1](https://github.com/HoshiriAki/HoshiLink/issues/1) · [P02 任务 #2](https://github.com/HoshiriAki/HoshiLink/issues/2) · [开发路线](docs/ROADMAP.md) · [源码与许可审计](docs/P01.md)
+## 三步开麦
 
-## 计划支持
+1. **连接**　退出旧版托盘后台，完整解压到新目录。用 USB 数据线接入平板，开启开发者选项中的 USB 调试，只在自己的电脑上允许授权。
+2. **选声音**　打开根目录的 `HoshiLink.exe`，选择设备。推荐普通麦克风、系统方向、33 ms 和「游戏语音」。戴耳机选「监听」可先试听，无需虚拟驱动。
+3. **送入游戏**　停麦后把「输出到」切至自动或指定后端，重新开麦，在游戏或语音软件中选择下表对应的录音设备。关闭窗口会保留后台采集，结束使用请停麦或从托盘退出。
 
-| 方向 | 功能 | 首个验收目标 |
-| --- | --- | --- |
-| Android → Windows | 麦克风 | 仅开启音频，测量 PCM 采集质量和语音延迟 |
-| Android → Windows | 摄像头 | 原生 Media Foundation 虚拟摄像头，验证面捕和断开恢复 |
-| Windows → Android | 扬声器 | 转发选定播放源，避免将麦克风回送给自己 |
-| Windows → Android | 扩展桌面 | Windows 识别独立显示器，支持跨屏拖动和拔线恢复 |
-| Android → Windows | 触摸与手写 | 先支持触摸，另行验证压感和倾斜 |
+| HoshiLink 输出 | 游戏或通话软件的麦克风 | 适用情况 |
+|---|---|---|
+| 仅 Steam | Steam Streaming Microphone | 已安装并可用，自动模式优先 |
+| 仅 VB-CABLE | CABLE Output | 已安装 [VB-CABLE](https://vb-audio.com/Cable/) 时的备选 |
+| 监听 | 耳机或自行配置的混音软件 | 对比音色，避免外放回授 |
 
-首期面向 Windows 11 x64 和支持 USB 调试的 Android 设备。优先在本地运行，按需启用采集。WinUI 3 提供设置界面，后台进程管理设备和各路媒体。相机注册和扩展屏驱动可能需要管理员权限。
+## 选一个适合房间的声音
 
-## 参与开发
+| 人声预设 | 降噪 | 自动音量 | 手动增益 |
+|---|---|---|---:|
+| 原声 | 关 | 关 | 0 dB |
+| 游戏语音 | 固定 RNNoise | 开 | 0 dB |
+| 安静直播 | 固定 RNNoise | 关 | +9 dB |
+| 固定降噪 | 固定 RNNoise | 关 | 0 dB |
 
-从 [P02](https://github.com/HoshiriAki/HoshiLink/issues/2) 的 ADB 多会话测试开始。审计清单见 [p01.lock.json](docs/p01.lock.json)，有对应源码快照和实验包时可运行 [离线校验脚本](tools/check_p01.py)。公开反馈可附系统版本、设备型号、复现步骤和经过脱敏的错误码。请勿上传人脸视频、录音、设备序列号或完整系统日志。
+打游戏时先试「游戏语音」。想听自动音量的区别，切到「固定降噪」对比同一句话。近讲或限幅计数持续增加时，降低手动增益。想多保留一点原声，可在降噪开启时勾选「动态强度」。这些设置可在开麦时调整，不改变采集设备和输出路由。
 
-## 许可与致谢
+## 再接上摄像头或扬声器
 
-原创内容采用 [Apache License 2.0](LICENSE)。感谢 [scrcpy](https://github.com/Genymobile/scrcpy)、[TabletMonitor](https://github.com/hpixsel/TabletMonitor) 和 [AudioShare](https://github.com/ysbing/AudioShare)。第三方组件保留各自许可，详见 [第三方清单](THIRD_PARTY.md)。
+- **VTube Studio / OBS**　首次按[注册说明](packaging/CAMERA.md)操作，已注册 0.3.5 的用户无需重装。扫描镜头，选尺寸和帧率，开「自动协商」，再在客户端选择 `scrcpy MF 5.2`。只用麦克风可跳过注册。
+- **平板扬声器**　先降低平板音量，再选电脑上的播放设备。「仅平板输出」会影响该设备的全部本地声音。[回传指南](docs/P04.md)
+
+<details>
+<summary><strong>没有声音、熄屏卡顿或相机无法启动？</strong></summary>
+
+- 查不到麦克风时，先用耳机监听，再检查虚拟播放和录音端是否齐全、均为 48 kHz 双声道。Steam 的正增益由程序尝试补偿，避免叠加多个自动增益。
+- 熄屏出现周期性卡顿时，可停麦后尝试实验性 AAudio（Android 12+ ARM64，普通麦克风、系统方向）。不同设备底噪会有差异。33 ms 是目标缓冲值。
+- 本版沿用既有音频传输和相机实现。历史测试仍有运行补零、Steam 返回波形错位和部分环境的 `frame_file 80070005`。遇到后者请记录失败阶段和版本，勿手动删除在用帧文件。
+- [诊断指南](packaging/START-HERE.md) · [音频处理说明](packaging/A04.md)。公开反馈请去掉设备标识、个人路径、录音和人脸视频。
+
+</details>
+
+<details>
+<summary><strong>开发、构建与其他下载</strong></summary>
+
+[全部制品](https://github.com/HoshiriAki/HoshiLink/releases/tag/v0.4.4-a04.4)中的 MicLab 用于可选的离线对照和采样，library-sources 提供第三方库对应源码。主包也含项目源码和许可声明。
+
+[原生构建流程](.github/workflows/windows.yml) · [Actions](https://github.com/HoshiriAki/HoshiLink/actions/workflows/windows.yml) · [Mic Lab](lab/GUIDE.md) · [历史路线图](docs/ROADMAP.md) · [项目讨论](https://github.com/HoshiriAki/HoshiLink/issues/3)
+
+扩展桌面暂缓。请勿将预览版测试结果视为所有机型的兼容性承诺。
+
+</details>
+
+## 致谢与许可
+
+感谢 [scrcpy](https://github.com/Genymobile/scrcpy)、[RNNoise](https://github.com/xiph/rnnoise)、[TabletMonitor](https://github.com/hpixsel/TabletMonitor) 和 [AudioShare](https://github.com/ysbing/AudioShare)。项目原创代码采用 [Apache 2.0](LICENSE)，[第三方组件](THIRD_PARTY.md)沿用各自许可。

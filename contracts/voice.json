@@ -10,12 +10,16 @@
   "targetBelowFullDb": 20,
   "attackMs": 45,
   "boostMs": 180,
-  "releaseMs": 75,
+  "releaseMs": 45,
   "knee": 28000,
   "headroom": 4200,
   "minQueueMs": 20,
   "cleanContrastDb": 24,
   "noisyContrastDb": 8,
-  "minimumWetPercent": 8,
-  "wetSmoothMs": 60
+  "minimumWetPercent": 65,
+  "wetSmoothMs": 95,
+  "noiseReturnMs": 20,
+  "backgroundBelowFullDb": 52,
+  "backgroundMs": 300,
+  "syllableMs": 150
 }

@@ -39,6 +39,8 @@ try {
         if(!(Test-Path en-US/Microsoft.ui.xaml.dll.mui)){throw 'Language not found'}
         if(!$log.Contains('WinUI TitleBar=True')){throw 'TitleBar not loaded'}
         if(!$log.Contains('Dashboard synced')){throw 'dashboard sync timeout'}
+        if(!$log.Contains('Voice presets OK')){throw 'Preset smoke missing'}
+        "PASS A044 voice presets, custom gain and reset"
         "PASS dashboard device refresh and Host state"
         "PASS WinUI TitleBar"
         "PASS portable launcher, language, WinUI native window and PerMonitorV2"
