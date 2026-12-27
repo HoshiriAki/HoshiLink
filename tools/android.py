@@ -23,4 +23,6 @@ aa=P('work/hl-aaudio')
 run(clang,'--target=aarch64-linux-android31','-std=gnu11','-O2','-fPIE','-pie','-Wl,-z,max-page-size=16384',
     'apps/android/aaudio.c','-laaudio','-o',aa)
 assert aa.read_bytes()[:4]==b'\x7fELF' and aa.read_bytes()[18:20]==b'\xb7\0'
+import shutil
+shutil.copy2(aa,'dist/hl-aaudio')
 print('PASS AAudio arm64 API31 callback peer',ndk.name)

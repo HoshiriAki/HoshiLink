@@ -50,7 +50,7 @@ static int voice_send(const int16_t *pcm,unsigned frames,int render,int *adjust)
         frames-=n;pcm+=2*n;
     }
     if(hl.window>=2400&&voice_count){
-        printf("HLLEVEL %d %d %u %d\n",hl_db(voice_peak),hl_db(sqrt(voice_power/(voice_count*2))),voice.limited,(int)lround(voice.automatic*10));
+        hl_line("HLLEVEL %d %d %u %d\n",hl_db(voice_peak),hl_db(sqrt(voice_power/(voice_count*2))),voice.limited,(int)lround(voice.automatic*10));
         voice_peak=voice_count=0;voice_power=0;
     }
     return 1;

@@ -13,7 +13,7 @@ struct fifo {
     uint64_t submitted,last_gap;
     int adjust;
     float last[2],from[2];
-    uint64_t silence,skips;
+    uint64_t silence,skips,prestart,recovered,compressed;
 };
 static void init_fifo(struct fifo *q,unsigned ms){
     memset(q,0,sizeof(*q));
@@ -61,7 +61,7 @@ static void pull(struct fifo *q,float *dst,unsigned n){
     }
     if(!q->primed || q->size<n){
         if(q->primed){q->primed=0;transition(q);}
-        if(q->started)q->silence+=n;
+        if(q->started)q->silence+=n;else q->prestart+=n;
         for(unsigned i=0;i<n;i++){
             float f=q->fade?(float)--q->fade/HL_FADEFRAMES:0;
             for(int c=0;c<2;c++)*dst++=q->last[c]=f*q->from[c];
@@ -81,7 +81,7 @@ static void pull(struct fifo *q,float *dst,unsigned n){
                 quiet++;
             }
             if(quiet>=HL_MS*10){
-                q->head=(q->head+quiet)%CAP;q->size-=quiet;
+                q->recovered+=quiet;q->head=(q->head+quiet)%CAP;q->size-=quiet;
                 if(q->size<=q->normal+16*HL_MS)q->burst=0;
             }
             if(q->burst==2&&n>=100&&q->size>=n+n/100+1){
@@ -95,34 +95,19 @@ static void pull(struct fifo *q,float *dst,unsigned n){
                         *dst++=q->last[c]=(a+t*(b-a))/32768.f;
                     }
                 }
-                q->head=(q->head+consume)%CAP;q->size-=consume;
+                q->compressed+=consume-n;q->head=(q->head+consume)%CAP;q->size-=consume;
                 return;
             }
         }
     }
-    // Only correct persistent clock skew. 1 frame per 100 ms at most (208 ppm).
-    q->elapsed+=n;
-    q->high+=q->size>q->target+HL_MS*16?n:0;
-    q->low+=q->size<q->target-HL_MS*6?n:0;
-    int step=0;
-    if(!q->burst && q->elapsed>=HL_PCMHZ/10){
-        if(q->high*4>q->elapsed*3 && q->size>n)step=1;
-        if(q->low*4>q->elapsed*3 && n>1)step=-1;
-        q->adjust=step;
-        q->elapsed=q->high=q->low=0;
-    }
+    // Normal-rate pull stays bit-exact. Producer owns soft clock correction.
     for(unsigned i=0;i<n;i++){
         unsigned pos=(q->head+i)%CAP;
-        unsigned next=step?(pos+CAP+step)%CAP:pos;
-        float t=step?(float)(i+1)/n:0;
         float f=q->fade?(float)--q->fade/HL_FADEFRAMES:0;
         for(int c=0;c<2;c++){
-            float s=q->samples[pos][c];
-            if(step && (i||step>0))s+=t*(q->samples[next][c]-s);
-            s*=1.f/32768;
+            float s=q->samples[pos][c]/32768.f;
             *dst++=q->last[c]=s+f*(q->from[c]-s);
         }
     }
-    unsigned used=(unsigned)((int)n+step);
-    q->head=(q->head+used)%CAP;q->size-=used;
+    q->head=(q->head+n)%CAP;q->size-=n;
 }

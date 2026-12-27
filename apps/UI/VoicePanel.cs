@@ -6,7 +6,7 @@ sealed partial class PanelApp {
     Slider trim=null!;
     CheckBox blend=null!,adaptive=null!,noise=null!;
     TextBlock gainLabel=null!,readout=null!;
-    ComboBox direction=null!;
+    ComboBox direction=null!,reader=null!;
     DispatcherTimer animation=null!;
     readonly List<Border[]> bars=[];
     double[] current=[0,0],target=[0,0];
@@ -45,6 +45,13 @@ sealed partial class PanelApp {
         blend=new CheckBox{Content="动态强度",IsEnabled=false};
         ToolTipService.SetToolTip(blend,"实验功能。较清晰的语音保留更多原声，背景段维持降噪。");
         direction=Choice("拾音方向 · 设备支持时生效",["系统默认","朝向用户","背向用户"]);
+        reader=Choice("采集后端",["AudioRecord · 默认","AAudio · 实验 / Android 12+ ARM64"]);
+        reader.SelectionChanged+=(_,_)=>{
+            if(reader.SelectedIndex==1){
+                source.SelectedIndex=Array.IndexOf(Contract.Sources,"mic");direction.SelectedIndex=0;
+            }
+            source.IsEnabled=direction.IsEnabled=!runningMic&&reader.SelectedIndex!=1;
+        };
         readout=Text("等待音频输入",12,.8);
         void Change(){
             blend.IsEnabled=noise.IsChecked==true;
@@ -56,13 +63,14 @@ sealed partial class PanelApp {
         animation.Tick+=(_,_)=>Animate();
         return Stack(Strip("峰值"),Strip("RMS"),readout,Row(gainLabel,ActionButton("原音",()=>{
             trim.Value=0;blend.IsChecked=noise.IsChecked=adaptive.IsChecked=false;Change();
-        })),trim,Row(Row(noise,blend),adaptive),direction,
+        })),trim,Row(Row(noise,blend),adaptive),reader,direction,
             Text("黑屏不锁屏，触摸仍有效。请留在设备旁。",12,.75),
             Row(ActionButton("仅关闭显示",()=>_=Run("panel off")),ActionButton("恢复显示",()=>_=Run("panel on"))));
     }
     void VoiceState(ChannelState m,bool first){
         if(first&&m.Config is {} cfg){
             setting=true;
+            reader.SelectedIndex=Array.IndexOf(Contract.Readers,cfg.Reader);
             direction.SelectedIndex=Array.IndexOf(Contract.Directions,cfg.Direction);
             trim.Value=(m.Voice&255)-12;noise.IsChecked=(m.Voice&256)!=0;adaptive.IsChecked=(m.Voice&512)!=0;
             blend.IsChecked=(m.Voice&1024)!=0;blend.IsEnabled=noise.IsChecked==true;

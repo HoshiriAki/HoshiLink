@@ -26,7 +26,7 @@ final class Panel implements AutoCloseable {
             if(!power.isInteractive()||((DisplayManager)context.getSystemService(Context.DISPLAY_SERVICE)).getDisplays().length!=1)
                 throw new IllegalStateException();
             if(display==null){
-                display=power.newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK,"HoshiLink:Panel");
+                display=power.newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK|PowerManager.ON_AFTER_RELEASE,"HoshiLink:Panel");
                 display.setReferenceCounted(false);
             }
             display.acquire(20000);

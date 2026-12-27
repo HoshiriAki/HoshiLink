@@ -133,3 +133,20 @@ edit("server.c",'cmd[count++] = "com.genymobile.scrcpy.Server";','''const char *
     cmd[count++] = direction ? "link.hoshi.Directional" : "com.genymobile.scrcpy.Server";''')
 edit("server.c",'    ADD_PARAM("scid=%08x", params->scid);','''    ADD_PARAM("scid=%08x", params->scid);
     if(direction)ADD_PARAM("direction=%s", direction);''')
+
+# A04.3: only the explicit native peer changes the server command. Reuse the
+# scrcpy client, transfer, ADB supervision, handshake and codec unchanged.
+edit('server.c','#define SC_DEVICE_SERVER_PATH (getenv("HOSHI_MIC") ? HL_MIC_PATH : HL_CAM_PATH)','''#define HL_AA_PATH "/data/local/tmp/hoshilink-aa43"
+#define HL_AA (getenv("HOSHI_MIC") && getenv("HOSHI_AA") && !strcmp(getenv("HOSHI_AA"),"1"))
+#define SC_DEVICE_SERVER_PATH (HL_AA ? HL_AA_PATH : getenv("HOSHI_MIC") ? HL_MIC_PATH : HL_CAM_PATH)''')
+edit('server.c','    unsigned dyn_idx = count;', '''    if(HL_AA){
+        count=4;
+        cmd[count++]="chmod";
+        cmd[count++]="500";
+        cmd[count++]=HL_AA_PATH;
+        cmd[count++]="&&";
+        cmd[count++]="exec";
+        cmd[count++]=HL_AA_PATH;
+        cmd[count++]="live";
+    }
+    unsigned dyn_idx = count;''')

@@ -102,10 +102,10 @@ static partial class Lab {
         if(args.Length==0)return;
         string op=args[0];
         if(op is "voice" or "take" or "space" && args.Length>1 && !Plan.sources.Contains(args[1])){Environment.ExitCode=2;return;}
-        if(op is "array" or "clock" or "voice" or "matrix" or "space" or "return" or "take"){
+        if(op is "compare-input" or "array" or "clock" or "voice" or "matrix" or "space" or "return" or "take"){
             Console.WriteLine("请退出通话、直播、监听及 HoshiLink 后台。录音保存在本机。");
             if(op=="space")Console.WriteLine("默认播放设备将发声。请摘下耳机，用外放并调低音量。");
-            if(op=="return")Console.WriteLine("测试音将进入指定虚拟麦克风。");
+            if(op=="return")Console.WriteLine("测试音将进入指定虚拟麦克风。测试同时分析该播放端点的混音和录音端返回，不保存音频。");
             if(!yes&&Ask("确认周围人员同意并开始？ 输入 YES")!="YES")return;
         }
         Directory.CreateDirectory(Folder);
@@ -114,6 +114,12 @@ static partial class Lab {
             switch(op){
                 case "review":Review(args[1..]);break;
                 case "array":Device((id,jar)=>Take(id,jar,"array"));break;
+                case "compare-input":{
+                    string input=args[1];
+                    if(input is not ("aaudio" or "record"))throw new ArgumentException();
+                    Device((id,jar)=>Take(id,jar,"input","mic",seconds:12,policy:input=="record"?"lock":input),input=="aaudio");
+                    break;
+                }
                 case "clock":{
                     string policy=args[1],source=args[2];int duration=int.Parse(args[3]);
                     if(policy is not ("legacy" or "lock" or "paced" or "compact" or "aaudio")||(policy is "compact" or "aaudio")&&source!="mic"||!Plan.sources.Contains(source)||duration<10||duration>120)

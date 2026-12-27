@@ -12,6 +12,8 @@
 #include "output.h"
 #include "cable.h"
 #include "queue.h"
+#include "skew.h"
+#include "line.h"
 #include "quality.h"
 
 #define DROP(T,x) do{if(x){T##_Release(x);(x)=NULL;}}while(0)
@@ -35,6 +37,9 @@ struct engine {
     unsigned seconds;
 };
 static struct engine worker;
+static struct skew clock_control;
+static uint64_t audio_ticks;
+static struct { LARGE_INTEGER last,hz; unsigned bins[202],n,late; } arrivals;
 struct stream {
     struct engine *e;
     struct endpoints *list;
@@ -179,6 +184,11 @@ static int open_stream(struct hl_pair p,void *ctx){
     if(!s->capacity||s->capacity>CAP/2){s->error=E_INVALIDARG;goto failed;}
     TRY(IAudioClient_GetService(s->out,&IID_IAudioRenderClient,(void**)&s->render));
     BYTE *data=NULL;
+    if(s->steam && s->e->period && s->capacity>=2*s->e->period){
+        UINT32 aligned=s->capacity/s->e->period*s->e->period;
+        printf("HLWINDOW physical=%u target=%u period=%u\n",s->capacity,aligned,s->e->period);
+        s->capacity=aligned;
+    }
     TRY(IAudioRenderClient_GetBuffer(s->render,s->capacity,&data));
     TRY(IAudioRenderClient_ReleaseBuffer(s->render,s->capacity,AUDCLNT_BUFFERFLAGS_SILENT));
     if(s->e->check){
@@ -257,6 +267,12 @@ static int pump(struct stream *s,struct reader *r,HANDLE reader_thread){
                 float scale;memcpy(&scale,&bits,sizeof(scale));
                 compensate((float*)data,n,&s->gain,scale);
             }
+            if(r&&r->submitted){
+                unsigned take=n<r->len-r->written?n:r->len-r->written;
+                for(unsigned k=0;k<take;k++)for(unsigned c=0;c<2;c++)
+                    r->submitted[c*r->len+r->written+k]=((float*)data)[2*k+c];
+                r->written+=take;
+            }
             TRY(IAudioRenderClient_ReleaseBuffer(s->render,n,0));
         }
         if(!e->check)continue;
@@ -278,9 +294,14 @@ static int check_return(struct stream *s){
     struct reader r={.s=s,.len=s->e->seconds*HL_PCMHZ,.limit=s->e->seconds*2000};
     QueryPerformanceFrequency(&r.frequency);
     r.pcm=calloc(r.len*2,sizeof(float));r.packets=calloc(r.limit,sizeof(struct packet));
+    struct reader mix={.len=r.len,.limit=r.limit,.frequency=r.frequency};
     int ok=0;HANDLE thread=NULL;
     if(!r.pcm||!r.packets){s->error=E_OUTOFMEMORY;goto done;}
     if(s->e->check==2){
+        mix.pcm=calloc(r.len*2,sizeof(float));mix.packets=calloc(r.limit,sizeof(struct packet));
+        r.submitted=calloc(r.len*2,sizeof(float));
+        if(!mix.pcm||!mix.packets||!r.submitted){s->error=E_OUTOFMEMORY;goto done;}
+        r.mix=&mix;r.probe=E_FAIL;
         thread=CreateThread(NULL,0,receive,&r,0,NULL);
         if(!thread){s->error=HRESULT_FROM_WIN32(GetLastError());goto done;}
     }
@@ -294,7 +315,9 @@ static int check_return(struct stream *s){
     if(!report_return(&r))ok=0;
 done:
     if(r.pcm){SecureZeroMemory(r.pcm,r.len*2*sizeof(float));free(r.pcm);}
-    free(r.packets);return ok;
+    if(mix.pcm){SecureZeroMemory(mix.pcm,r.len*2*sizeof(float));free(mix.pcm);}
+    if(r.submitted){SecureZeroMemory(r.submitted,r.len*2*sizeof(float));free(r.submitted);}
+    free(mix.packets);free(r.packets);return ok;
 }
 static int execute(struct engine *e,int probe){
     HRESULT hr=CoInitializeEx(NULL,COINIT_MULTITHREADED);
@@ -348,13 +371,16 @@ void hl_stop(void){
     if(e->ready)CloseHandle(e->ready);
     if(e->stop)CloseHandle(e->stop);
     DeleteCriticalSection(&e->lock);
+    swr_free(&clock_control.s);memset(&clock_control,0,sizeof(clock_control));audio_ticks=0;
     SecureZeroMemory(e,sizeof(*e));
 }
 int hl_start(const char *mode,unsigned ms){
     struct engine *e=&worker;
     e->mode=mode;e->ms=ms;
+    memset(&arrivals,0,sizeof(arrivals));QueryPerformanceFrequency(&arrivals.hz);
     InitializeCriticalSection(&e->lock);
     init_fifo(&e->queue,ms);
+    if(!skew_open(&clock_control)){hl_stop();return 0;}
     e->stop=CreateEventW(NULL,TRUE,FALSE,NULL);e->ready=CreateEventW(NULL,TRUE,FALSE,NULL);
     if(e->stop&&e->ready)e->thread=CreateThread(NULL,0,run_output,e,0,NULL);
     if(!e->thread || WaitForSingleObject(e->ready,10000)!=WAIT_OBJECT_0 || InterlockedCompareExchange(&e->dead,0,0)){
@@ -366,16 +392,43 @@ int hl_submit(const int16_t *data,unsigned frames,uint64_t *silence,uint64_t *sk
     struct engine *e=&worker;
     if(InterlockedCompareExchange(&e->dead,0,0))return 0;
     EnterCriticalSection(&e->lock);
+    LARGE_INTEGER tick;QueryPerformanceCounter(&tick);
+    if(arrivals.last.QuadPart){
+        int64_t diff=(tick.QuadPart-arrivals.last.QuadPart)*1000,rate=arrivals.hz.QuadPart;
+        unsigned ms=(unsigned)((diff+rate-1)/rate);
+        arrivals.bins[ms>200?201:ms]++;arrivals.n++;
+        if(diff>=120*rate)arrivals.late++;
+    }
+    arrivals.last=tick;
     unsigned was=e->queue.burst;
     ULONGLONG now=GetTickCount64(),gap=now-e->queue.submitted;
     observe_delivery(&e->queue,now);
     unsigned state=e->queue.burst,target=e->queue.target/HL_MS;
-    push(&e->queue,data,frames);
+    int error=(int)(e->queue.size+frames)-(int)e->queue.target;
+    int enabled=e->queue.primed&&!state;
+    LeaveCriticalSection(&e->lock);
+    int count=regulate(&clock_control,&data,frames,error,enabled);
+    if(count<=0)return 0;
+    EnterCriticalSection(&e->lock);
+    push(&e->queue,data,(unsigned)count);
+    e->queue.adjust=clock_control.delta;
+    struct fifo *q=&e->queue;
+    unsigned water=q->size;
+    uint64_t startup=q->prestart,recover=q->recovered,compress=q->compressed;
     *silence=e->queue.silence;*skipped=e->queue.skips;*adjust=e->queue.adjust;*period=e->period;
     LeaveCriticalSection(&e->lock);
+    audio_ticks+=frames;
+    if(audio_ticks>=HL_PCMHZ){
+        audio_ticks-=HL_PCMHZ;
+        unsigned p99=0,sum=0;
+        while(p99<201&&(sum+=arrivals.bins[p99])*100ULL<(uint64_t)arrivals.n*99)p99++;
+        hl_line("HLQUEUE %u %llu %llu %llu %d %lld %llu %llu %u %u %u\n",water,
+            (unsigned long long)startup,(unsigned long long)*silence,(unsigned long long)*skipped,
+            *adjust,(long long)clock_control.net,(unsigned long long)recover,(unsigned long long)compress,p99,arrivals.late,arrivals.n);
+    }
     static unsigned last;
     if(state!=last||was!=state){
-        printf("HLBURST %u %u %llu\n",state,target,(unsigned long long)gap);
+        hl_line("HLBURST %u %u %llu\n",state,target,(unsigned long long)gap);
         fflush(stdout);last=state;
     }
     return 1;

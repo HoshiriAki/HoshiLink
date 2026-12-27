@@ -81,7 +81,7 @@
   "burstMs": 240,
   "burstGapMs": 120,
   "burstReleaseMs": 3000,
-  "highWaterMs": 65,
+  "highWaterMs": 180,
   "checkHz": 997,
   "checkSeconds": 6,
   "soakSeconds": 60,
@@ -97,6 +97,7 @@
     50,
     80
   ],
+  "readers": ["record", "aaudio"],
   "directions": [
     "system",
     "front",

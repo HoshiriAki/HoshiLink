@@ -1,6 +1,23 @@
 using System.IO.Pipes;
 using System.Text.Json;
 
+if(args is ["access"]){
+    static string Test(string dir){
+        try{
+            Directory.CreateDirectory(dir);
+            using var f=new FileStream(Path.Combine(dir,Guid.NewGuid().ToString("N")),FileMode.CreateNew,FileAccess.Write,FileShare.None,4096,FileOptions.DeleteOnClose);
+            f.WriteByte(1);f.Flush(true);return "ok";
+        }catch(Exception e){return e.HResult.ToString("X8");}
+    }
+    using var b=Devices.Spawn("Broker.exe",["--access"]);
+    string code=(await b.StandardOutput.ReadToEndAsync()).Trim();
+    await b.WaitForExitAsync();
+    Console.WriteLine(JsonSerializer.Serialize(new{
+        local=Test(Wire.LogDir),temp=Test(Path.GetTempPath()),
+        portable=Test(Path.GetFullPath(Path.Combine(Wire.Root,"..","Logs"))),
+        frame=System.Text.RegularExpressions.Regex.IsMatch(code,@"^HLACCESS frame [0-9a-fA-F]{8}$")?code[15..]:"unknown"}));
+    return 0;
+}
 if(args is ["outputs"]){
     try{Console.WriteLine(JsonSerializer.Serialize(await Playback.List()));return 0;}
     catch(Exception e){Console.Error.WriteLine(e.Message);return 2;}
@@ -20,7 +37,7 @@ if(!harness&&(args.Length!=1||args[0]!="serve")){
 }
 using var mutex=new Mutex(false,Wire.Name+".owner"+(harness?"."+Environment.ProcessId:""),out bool first);
 if(!first)return 0;
-Log.Event("host start 0.4.2-a04.2.1");
+Log.Event("host start 0.4.3-a04.3");
 var camera=new Session();
 var audio=new Session();
 var speaker=new Session();
@@ -80,6 +97,11 @@ async Task<Snapshot> Handle(string command){
             }
             Capture capture=new();
             string direction="system";
+            string reader="record";
+            if(a[0]=="mic"&&a[^1].StartsWith("--reader=")){
+                reader=a[^1][9..];a=a[..^1];
+                if(!Contract.Readers.Contains(reader))return Reject("未知采集后端");
+            }
             int control=12;
             if(a[0]=="mic"&&a.Length==7){
                 if(!Contract.Directions.Contains(a[5])||!int.TryParse(a[6],out control)||!ValidVoice(control))return Reject("无效麦克风参数");
@@ -108,7 +130,8 @@ async Task<Snapshot> Handle(string command){
                    !int.TryParse(a[2],out int ms) || !Contract.Buffers.Contains(ms) ||
                    !Contract.Routes.Contains(a[3]))return Reject("mic SOURCE BUFFER ROUTE [alias]");
                 if(a[3]=="listen"&&speaker.Busy)return Reject("请先关闭平板扬声器，避免数字回灌");
-                mic=new(a[1],ms,a[3],direction);audio.SetVoice(control);
+                if(reader=="aaudio"&&(a[1]!="mic"||direction!="system"||a[3]=="sample"))return Reject("AAudio 需要普通 mic、系统方向及实时输出");
+                mic=new(a[1],ms,a[3],direction,reader);audio.SetVoice(control);
                 a=a.Length==5?["mic","audio",a[4]]:["mic","audio"];
             }else if(a.Length>3||a.Length<2||(!Contract.Modes.Contains(a[1])&&!(a.Length==3&&catalog.TryGetValue(a[2],out var models)&&models.Any(x=>x.Id==a[1]))))return Reject("start 3|1 [alias] or start pattern");
             string? serial=null;

@@ -62,3 +62,7 @@ run(str(P('voice-test.exe').resolve()))
 run(*zig,'-s','speaker.c' ,'-lavrt','-luuid','-lole32','-o',out/'Speaker.exe')
 run(*zig,'-I.','../tests/downlink.c','-o','downlink-test.exe')
 run(str(P('downlink-test.exe').resolve()))
+# Exercise soft compensation with the same DLLs that ship to end users.
+run(*zig,*inc,'../tests/skew.c',win/'swresample-7.dll',win/'avutil-61.dll','-o',out/'SkewTest.exe')
+run(out/'SkewTest.exe')
+(out/'SkewTest.exe').unlink()

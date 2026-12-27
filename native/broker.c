@@ -3,7 +3,28 @@
 #include "feedback.h"
 #include <sddl.h>
 #include <stdio.h>
-int main(void) {
+// Test exactly the frame open rights without touching any frame file.
+static int probe(void){
+    WCHAR path[MAX_PATH];
+    DWORD n=GetEnvironmentVariableW(L"ProgramData",path,MAX_PATH);
+    GUID g;
+    if(!n||n>MAX_PATH-80||FAILED(CoCreateGuid(&g)))return 2;
+    lstrcatW(path,L"\\ScrcpyMF52-Frames\\probe-");
+    if(!StringFromGUID2(&g,path+lstrlenW(path),40))return 2;
+    HANDLE h=CreateFileW(path,GENERIC_READ|GENERIC_WRITE|DELETE,
+        FILE_SHARE_READ|FILE_SHARE_DELETE,NULL,CREATE_NEW,
+        FILE_ATTRIBUTE_TEMPORARY|FILE_FLAG_DELETE_ON_CLOSE,NULL);
+    DWORD err=h==INVALID_HANDLE_VALUE?GetLastError():0;
+    if(!err){
+        HANDLE map=CreateFileMappingW(h,NULL,PAGE_READWRITE,0,4096,NULL);
+        if(map)CloseHandle(map);else err=GetLastError();
+        CloseHandle(h);
+    }
+    printf("HLACCESS frame %08lx\n",(unsigned long)HRESULT_FROM_WIN32(err));
+    return err?1:0;
+}
+int main(int argc,char **argv) {
+    if(argc==2&&!strcmp(argv[1],"--access"))return probe();
     owner=TRUE;
     SECURITY_ATTRIBUTES sa={sizeof(sa),NULL,FALSE};
     HANDLE status=NULL;

@@ -182,6 +182,10 @@ int main(int argc,char **argv){
         if(!PeekNamedPipe(GetStdHandle(STD_INPUT_HANDLE),NULL,0,NULL,&bytes,NULL)||bytes)return 0;
 #endif
         if(exists(mic?"mic.fail":"cam.fail"))return 2;
+        if(mic&&getenv("HOSHI_AA")&&!strcmp(getenv("HOSHI_AA"),"1")){
+            if(exists("aa.fail"))return 1;
+            if(i==1)puts("HLAA 0 12 0 0 0 0 -1 -1 -1 128 4096 0");
+        }
         if(mic&&i==2&&exists("malformed")){
             puts("HLPCM 1 badvalue 3 0 0 0 0 0 48000 2 240");puts("HLLEVEL 1 foo 3 4");
         }

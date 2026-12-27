@@ -27,10 +27,10 @@ sealed partial class Session {
         if(Busy)throw new InvalidOperationException();
         if(mic==null&&speaker==null)Plan(camera,lens);
         preview=null;format=camera;orientation=transform;
-        config=new(serial==null?null:Devices.Alias(serial),mode,transform,mic?.Source,speaker?.Id??mic?.Route,speaker?.Buffer??mic?.Buffer??0,format,mic?.Direction??"system",speaker?.Solo??false);
+        config=new(serial==null?null:Devices.Alias(serial),mode,transform,mic?.Source,speaker?.Id??mic?.Route,speaker?.Buffer??mic?.Buffer??0,format,mic?.Direction??"system",speaker?.Solo??false,mic?.Reader??"record");
         meter=null;videoFrames=0;
         stop?.Dispose();stop=new();
-        Generation++;legacyCapture=false;Attempt=0;State="Starting";Detail=mic?.Source??(speaker!=null?"Speaker":mode=="pattern"?"Pattern":"Camera "+mode);
+        Generation++;legacyCapture=false;nativeFailed=false;Attempt=0;State="Starting";Detail=mic?.Source??(speaker!=null?"Speaker":mode=="pattern"?"Pattern":"Camera "+mode);
         Running=Run(mode,serial,stop.Token,mic,speaker);
     }
     public async Task Stop(){
@@ -149,7 +149,7 @@ sealed partial class Session {
                 if(broker!=null){
                     var failure=await Handshake(broker,token);
                     if(failure!=null){
-                        Detail="Broker "+failure;Log.Event("broker "+failure);State="Failed";return;
+                        Detail="Broker "+failure+(failure=="HLMF frame_file 80070005"?" · 帧目录拒绝访问，请在桌面普通权限运行诊断":"");Log.Event("broker "+failure);State="Failed";return;
                     }
                     Log.Event("broker ready modes="+choices.Length+" bytes="+capacity);
                 }
@@ -168,7 +168,7 @@ sealed partial class Session {
                     catch(TimeoutException) when(broker?.HasExited!=true){reason="timeout";}
                     finally{
                         if(firstSample!=0)Log.Event($"{channel} gen={Generation} last {Detail}");
-                        if(mic!=null)watch.PanelOff=false;
+                        if(mic!=null)await watch.Restore();
                         await watch.Leave();watch=null;
                     }
                     Log.Event($"{channel} gen={Generation} attempt={Attempt} end="+(reason.StartsWith("Saved ")?"saved":reason));

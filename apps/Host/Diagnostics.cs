@@ -14,7 +14,7 @@ static class Log {
     static Log(){writer.Start();}
     public static void Event(string text){
         string row=$"{DateTime.UtcNow:O} run={run} t={Environment.TickCount64} {text.ReplaceLineEndings(" ")}";
-        if(text.StartsWith("telemetry ")||text.StartsWith("broker ")||text.StartsWith("mic guard=")||
+        if(text.StartsWith("mic native ")||text.StartsWith("telemetry ")||text.StartsWith("broker ")||text.StartsWith("mic guard=")||
            text.StartsWith("screen/idle/lock ")||text.StartsWith("panel ")||text.StartsWith("worker ")){
             recent.Enqueue(row);
             while(recent.Count>96)recent.TryDequeue(out _);
@@ -27,7 +27,7 @@ static class Log {
         if(n<=8||n%100==0)Event($"telemetry type={kind} count={count} badField={field} total={n}");
     }
     public static string Health(bool export){
-        var report=new{run,version="0.4.2-a04.2.1",location,written=Volatile.Read(ref written),
+        var report=new{run,version="0.4.3-a04.3",location,written=Volatile.Read(ref written),
             errors=Volatile.Read(ref errors),drops=Volatile.Read(ref drops),malformed=Volatile.Read(ref malformed),
             failure,alive=writer.IsAlive};
         string json=JsonSerializer.Serialize(report);
@@ -35,10 +35,14 @@ static class Log {
     }
     public static Task Finish(){queue.CompleteAdding();writer.Join(2500);return Task.CompletedTask;}
     static void Write(){
+        string[] paths=["local","temp","portable"];
+        int preferred=0;
         foreach(var row in queue.GetConsumingEnumerable()){
-            foreach(string target in new[]{"local","temp"}){
+            for(int n=0;n<paths.Length;n++){
+                int pos=(preferred+n)%paths.Length;
+                string target=paths[pos];
                 try{
-                    string dir=target=="local"?Wire.LogDir:Path.Combine(Path.GetTempPath(),"HoshiLink-"+run);
+                    string dir=target=="local"?Wire.LogDir:target=="portable"?Path.GetFullPath(Path.Combine(Wire.Root,"..","Logs")):Path.Combine(Path.GetTempPath(),"HoshiLink-"+run);
                     Directory.CreateDirectory(dir);
                     string path=Path.Combine(dir,"session.log");
                     if(File.Exists(path)&&new FileInfo(path).Length>=2097152)
@@ -46,7 +50,7 @@ static class Log {
                     using(var f=new FileStream(path,FileMode.Append,FileAccess.Write,FileShare.ReadWrite|FileShare.Delete)){
                         f.Write(Encoding.UTF8.GetBytes(row+Environment.NewLine));
                     }
-                    location=target;Interlocked.Increment(ref written);break;
+                    preferred=pos;location=target;Interlocked.Increment(ref written);break;
                 }catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException){
                     failure=target+"-"+ex.GetType().Name+"-"+ex.HResult.ToString("X8");
                     Interlocked.Increment(ref errors);location="failed";
@@ -65,7 +69,7 @@ static class Telemetry {
                 Log.Invalid(kind,parts.Length,i+1);return false;
             }
         }
-        bool good=kind=="HLLEVEL"?values[2]>=0:values[0]>=0&&values[3]>=0&&values[4]>=0&&values[5]>=0&&values[6]>=0;
+        bool good=kind is "HLAA" or "HLQUEUE"?values[0]>=0:kind=="HLLEVEL"?values[2]>=0:values[0]>=0&&values[3]>=0&&values[4]>=0&&values[5]>=0&&values[6]>=0;
         if(!good)Log.Invalid(kind,parts.Length,0);
         return good;
     }

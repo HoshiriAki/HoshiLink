@@ -60,6 +60,17 @@ with scratch() as temp:
         drop("broker.chat");send("start 3");assert wait("Live","Audio")["Camera"]["VideoFrames"]>0
         send("stop");wait("Idle","Idle");resume("broker.chat")
         print("PASS A042 telemetry isolation, log health, broker stage, recovery",flush=True)
+        assert send("mic mic-unprocessed 33 meter --reader=aaudio")["State"]=="Error"
+        for fallback in (False,True):
+            if fallback:drop("aa.fail")
+            send("mic mic 33 meter --reader=aaudio")
+            active=wait("Idle","Audio")
+            m=active["Mic"]["Meter"]
+            assert m["Reader"]==("fallback" if fallback else "aaudio"),m
+            if not fallback:assert m["CaptureStats"][1]==12
+            send("stop");wait("Idle","Idle")
+            if fallback:resume("aa.fail")
+        print("PASS A043 reader selection, stats, fallback and invalid request")
         usb=send("devices")["Devices"][0]["Id"]
         assert send("cameras "+usb)["Lenses"][0]["Sizes"]==["1280x720","1440x1440"]
         assert send("start 4 "+usb+" 1280x720 120 --orientation=0")["State"]=="Error"

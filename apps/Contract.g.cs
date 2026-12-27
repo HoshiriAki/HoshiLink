@@ -33,7 +33,7 @@ internal static class Contract
     public const int BurstMs = 240;
     public const int BurstGapMs = 120;
     public const int BurstReleaseMs = 3000;
-    public const int HighWaterMs = 65;
+    public const int HighWaterMs = 180;
     public const int CheckHz = 997;
     public const int CheckSeconds = 6;
     public const int SoakSeconds = 60;
@@ -44,6 +44,7 @@ internal static class Contract
     public const int SpeakerFrames = 240;
     public const int SpeakerHeader = 16;
     public static readonly int[] SpeakerBuffers = [30, 20, 50, 80];
+    public static readonly string[] Readers = ["record", "aaudio"];
     public static readonly string[] Directions = ["system", "front", "back"];
     public const int GainLimit = 42;
     public static readonly string[] Backends = ["steam", "cable"];

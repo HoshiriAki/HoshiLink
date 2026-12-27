@@ -22,19 +22,23 @@ model=P("native/rnnoise-"+rn["commit"])
 objects=[P("native/obj")/((model.name+"/"+f).replace("/","_")+".o") for f in rn["files"] if f.endswith(".c")]
 assert len(objects)==6
 zig=P(ziglang.__path__[0])/"zig.exe"
-run(zig,"cc","-target","x86_64-windows-gnu","-O2","-s","-Inative","-I"+str(model/"include"),"lab/engine.c",*objects,"native/obj/wasapi.c.o","-lole32","-luuid","-lavrt","-o",out/"Engine.exe")
+av=[P("dist")/s for s in ("avutil-61.dll","swresample-7.dll")]
+for dll in av:shutil.copy2(dll,out/dll.name)
+run(zig,"cc","-target","x86_64-windows-gnu","-O2","-s","-Inative","-I"+str(model/"include"),"lab/engine.c",*objects,"native/obj/wasapi.c.o",*av,"-lole32","-luuid","-lavrt","-o",out/"Engine.exe")
 shutil.copy2("work/hl-aaudio",out/"hl-aaudio")
 for name in ["adb.exe","AdbWinApi.dll","AdbWinUsbApi.dll","hoshilink-speaker.jar"]:
     shutil.copy2(P("dist")/name,out/name)
 with zipfile.ZipFile(out/"hoshilink-speaker.jar") as z:
     assert b"Llink/hoshi/MicLab;" in z.read("classes.dex")
     assert b"Lcom/genymobile/scrcpy/audio/AudioDirectCapture;" in z.read("classes2.dex")
-for doc in ("GUIDE.md","CODEX.md","A041.md","A042.md","incremental.py","Collect.ps1"):shutil.copy2(P("lab")/doc,root/doc)
+for doc in ("GUIDE.md","CODEX.md","A041.md","A042.md","A043.md","incremental.py","Collect.ps1"):shutil.copy2(P("lab")/doc,root/doc)
 (root/"Start.cmd").write_bytes(b'@echo off\r\nchcp 65001 >nul\r\n"%~dp0Dependencies\\MicLab.exe" %*\r\nset "rc=%errorlevel%"\r\nif "%~1"=="" pause\r\nexit /b %rc%\r\n')
 lic=root/"Licenses";lic.mkdir(exist_ok=True)
 cache=P(os.getenv("NUGET_PACKAGES",P.home()/".nuget/packages"))
 runtime=cache/"microsoft.netcore.app.runtime.win-x64/10.0.16"
 voice_notices(model,lic)
+shutil.copyfile("native/ffmpeg-9.1/COPYING.LGPLv2.1",lic/"FFmpeg.txt")
+shutil.copyfile("THIRD_PARTY.md",lic/"THIRD_PARTY.md")
 for label,path in {"DotNet":runtime/"LICENSE.TXT","DotNet-Notices":runtime/"THIRD-PARTY-NOTICES.TXT","scrcpy":P("native/scrcpy-5.2/LICENSE"),"HoshiLink":P("LICENSE")}.items():shutil.copy2(path,lic/(label+".txt"))
 platform=P("work/platform.zip")
 run("curl.exe","-fsSL","--retry","3","-o",platform,"https://dl.google.com/android/repository/platform-tools_r37.0.4-win.zip")

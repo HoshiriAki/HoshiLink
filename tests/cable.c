@@ -67,6 +67,13 @@ static void timing(void){
     fit_offset(track,CHECK_LEN,133440,133440,960,&best);HL_CHECK(best<.985);
     for(unsigned i=0;i<147*960+128;i++)track[i]=code_sample(i+(i>=133440))/40000.f;
     HL_CHECK(!verify_code(track,147*960,64));
+    for(unsigned i=0;i<148*960+48;i++)
+        track[128+i]=(i<118880?code_sample(i):i<118928?0:code_sample(i-48))/40000.f;
+    HL_CHECK(!verify_code(track,128+148*960+48,130));
+    HL_CHECK(fabs(correlation(track+128+118080,118080,960)-.85588)<.00001);
+    HL_CHECK(fabs(correlation(track+128+138240,138240,960)+.16430)<.00001);
+    HL_CHECK(fit_offset(track,CHECK_LEN,128+119040,119040,960,&best)==48&&best>.99999);
+    puts("PASS A043 48 frame insertion fingerprint");
     puts("PASS local offsets +/- and silence; global verdict remains strict");
     puts("PASS synthetic 109 aligned flags, position gap/overlap, timestamp, code insertion/deletion");
 }

@@ -18,7 +18,7 @@ static void refresh_level(struct stream *s,int first){
     InterlockedExchange(&s->scaleBits,bits);
     if(first)s->gain=scale;
     s->known=known;s->muted=muted;s->db[0]=a;s->db[1]=b;
-    printf("HLGAIN %d %.2f %.2f %.2f %d\n",known,a,b,s->trim,muted);fflush(stdout);
+    hl_line("HLGAIN %d %.2f %.2f %.2f %d\n",known,a,b,s->trim,muted);fflush(stdout);
     if(s->e->check && (!first||!known||muted))s->invalid=1;
 }
 static void bind_levels(struct stream *s){

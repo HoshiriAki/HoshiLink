@@ -48,6 +48,7 @@ static int hl_db(double a){
 }
 #ifdef _WIN32
 #include <windows.h>
+#include "line.h"
 static int hl_save(void){
     wchar_t path[32768];
     DWORD n=GetEnvironmentVariableW(L"HOSHI_WAV",path,32768);
@@ -63,7 +64,7 @@ static int hl_save(void){
 }
 static void hl_report(int compensation){
     if(hl.window<2400)return;
-    printf("HLPCM %llu %d %d %llu %llu %llu %llu %d %d %d %d\n",
+    hl_line("HLPCM %llu %d %d %llu %llu %llu %llu %d %d %d %d\n",
         (unsigned long long)hl.frames,hl_db(hl.peak),hl_db(sqrt(hl.power/(2.*hl.window))),
         (unsigned long long)hl.clips,(unsigned long long)hl.gaps,
         (unsigned long long)hl.silence,(unsigned long long)hl.skipped,

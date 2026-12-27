@@ -28,10 +28,10 @@ with TemporaryDirectory() as d:
         if s in ('stop','stop mic'):a=False
         if s in ('stop','stop camera'):b=False
         if s.startswith('panel'):panel=s.endswith('off')
-        h=dict(version='0.4.2-a04.2.1',location='local',run='abc',alive=True,written=int(t)+1,drops=0,errors=0,malformed=0)
+        h=dict(version='0.4.3-a04.3',location='local',run='abc',alive=True,written=int(t)+1,drops=0,errors=0,malformed=0)
         if s in ('health','export'):return dict(Detail=json.dumps(h if s=='health' else dict(report=h,events=[])))
         def channel(state,detail):
-            return dict(State=state,Detail=detail,Generation=1,Attempt=1,VideoFrames=int(t*30),Meter=dict(Frames=int(t*48000),PanelAccepted=panel,Route='steam',Silent=0,Skipped=0,Gaps=0,Direction='黑屏请求已接受 · 触摸仍有效' if panel else ''))
+            return dict(State=state,Detail=detail,Generation=1,Attempt=1,VideoFrames=int(t*30),Meter=dict(Frames=int(t*48000),Reader="aaudio",CaptureStats=[int(t*100),12,0,0,0,0,0,0,0,128,4096,12],QueueStats=[0]*11,PanelAccepted=panel,Route='steam',Silent=0,Skipped=0,Gaps=0,Direction='黑屏请求已接受 · 触摸仍有效' if panel else ''))
         return dict(Camera=channel('Live' if b else 'Idle',f'Camera 3 · frame {int(t)*30} '),
                     Mic=channel('Audio' if a else 'Idle',f' · {t:.1f}s · peak 0'),Speaker=channel('Idle',''))
     i.host=host
@@ -41,5 +41,5 @@ with TemporaryDirectory() as d:
         t=0;a=b=panel=False
         i.main()
         assert not a and not b and not panel and not i.result['warnings']
-        assert t>=(120 if case=='camera' else 600)
-        print('PASS A042 scripted fixture',case,len(i.result['runs']))
+        assert t>=(600 if case=="camera" else i.duration_for(case))
+        print('PASS A043 scripted fixture',case,len(i.result['runs']))

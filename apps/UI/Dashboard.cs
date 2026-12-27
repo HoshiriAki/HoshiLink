@@ -61,7 +61,7 @@ sealed partial class PanelApp {
         window=new Window{Title="HoshiLink  ·  设备控制台"};
         if(Microsoft.UI.Composition.SystemBackdrops.MicaController.IsSupported())window.SystemBackdrop=new MicaBackdrop();
         window.ExtendsContentIntoTitleBar=true;
-        var title=new TitleBar{Title="HoshiLink",Subtitle="0.4.2-a04.2.1",IconSource=new BitmapIconSource{UriSource=new Uri(AppIcon),ShowAsMonochrome=false}};
+        var title=new TitleBar{Title="HoshiLink",Subtitle="0.4.3-a04.3",IconSource=new BitmapIconSource{UriSource=new Uri(AppIcon),ShowAsMonochrome=false}};
         window.AppWindow.SetIcon(AppIcon);
         Trace(Desktop.Fit(window));
         status=Text("正在连接后台",25);sync=Text("正在同步…",12,.75);message=Text();
@@ -168,9 +168,9 @@ sealed partial class PanelApp {
             list.Length==0?"等待 USB 连接":devices.SelectedIndex<0?"请选择已授权的设备，或等待原设备重新连接":"设备离线";
         bool busy=runningSpeaker||runningMic||runningCam&&!pattern;
         automatic.IsEnabled=devices.IsEnabled=!busy;
-        route.IsEnabled=source.IsEnabled=!runningMic;
+        route.IsEnabled=reader.IsEnabled=!runningMic;
         buffer.IsEnabled=!runningMic&&(pair||output=="listen");
-        direction.IsEnabled=!runningMic;
+        source.IsEnabled=direction.IsEnabled=!runningMic&&reader.SelectedIndex!=1;
         trim.IsEnabled=noise.IsEnabled=adaptive.IsEnabled=output!="sample";
         detect.IsEnabled=Ready&&!runningCam&&!command;
         resolution.IsEnabled=rate.IsEnabled=!runningCam&&!pattern&&lenses.Length>0;
@@ -268,7 +268,7 @@ sealed partial class PanelApp {
             }
             if(cmd=="mic"){
                 if(!Ready)return;
-                cmd=$"mic {Contract.Sources[source.SelectedIndex]} {Contract.Buffers[buffer.SelectedIndex]} {Contract.Routes[route.SelectedIndex]} {list[devices.SelectedIndex].Id} {Contract.Directions[direction.SelectedIndex]} {VoiceCode}";
+                cmd=$"mic {Contract.Sources[source.SelectedIndex]} {Contract.Buffers[buffer.SelectedIndex]} {Contract.Routes[route.SelectedIndex]} {list[devices.SelectedIndex].Id} {Contract.Directions[direction.SelectedIndex]} {VoiceCode}"+(reader.SelectedIndex==1?" --reader=aaudio":"");
             }
             if(cmd=="start"){
                 var preset=CameraId;

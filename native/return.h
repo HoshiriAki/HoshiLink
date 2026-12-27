@@ -7,7 +7,10 @@ struct reader {
     struct packet *packets;
     unsigned count,total,len,limit;
     LARGE_INTEGER frequency;
-    HRESULT result;
+    HRESULT result,probe;
+    struct reader *mix;
+    float *submitted;
+    unsigned written;
 };
 static HRESULT drain(struct reader *r,IAudioCaptureClient *client){
     while(r->total<r->len){
@@ -45,14 +48,47 @@ static DWORD WINAPI receive(void *arg){
     DWORD id=0;HANDLE priority=AvSetMmThreadCharacteristicsW(L"Audio",&id);
     IAudioCaptureClient *client=NULL;
     hr=IAudioClient_GetService(r->s->in,&IID_IAudioCaptureClient,(void**)&client);
+    // Optional tap on the selected virtual render endpoint only.
+    IAudioClient *loop=NULL;
+    IAudioCaptureClient *tap=NULL;
+    WAVEFORMATEX *w=NULL;
+    if(r->mix){
+        HRESULT t=activate(r->s->sink,&loop);
+        if(SUCCEEDED(t))t=IAudioClient_GetMixFormat(loop,&w);
+        if(SUCCEEDED(t))t=compatible(decode(w))?IAudioClient_Initialize(loop,AUDCLNT_SHAREMODE_SHARED,
+            AUDCLNT_STREAMFLAGS_LOOPBACK|AUDCLNT_STREAMFLAGS_NOPERSIST,1000000,0,w,NULL):E_INVALIDARG;
+        CoTaskMemFree(w);
+        if(SUCCEEDED(t))t=IAudioClient_GetService(loop,&IID_IAudioCaptureClient,(void**)&tap);
+        if(SUCCEEDED(t))t=IAudioClient_Start(loop);
+        r->probe=t;
+    }
     while(SUCCEEDED(hr)&&r->total<r->len){
         DWORD event=WaitForMultipleObjects(2,events,FALSE,1500);
         if(event==WAIT_OBJECT_0)break;
         hr=event==WAIT_OBJECT_0+1?drain(r,client):HRESULT_FROM_WIN32(ERROR_TIMEOUT);
+        if(tap&&SUCCEEDED(r->probe))r->probe=drain(r->mix,tap);
     }
+    if(loop)IAudioClient_Stop(loop);
+    DROP(IAudioCaptureClient,tap);DROP(IAudioClient,loop);
     DROP(IAudioCaptureClient,client);
     if(priority)AvRevertMmThreadCharacteristics(priority);
     CoUninitialize();r->result=hr;return FAILED(hr);
+}
+static int check_tap(const char *name,float *pcm,unsigned len,unsigned stride){
+    int ok=1;
+    for(int ch=0;ch<2;ch++){
+        float *x=pcm+stride*ch;
+        float peak=0;
+        for(unsigned i=0;i<len;i++)peak=fmaxf(peak,fabsf(x[i]));
+        printf("TAP %s channel=%d frames=%u peak=%.7f\n",name,ch,len,peak);
+        if(!isfinite(peak)||peak<1.e-7f){ok=0;continue;}
+        for(unsigned i=0;i<len;i++)x[i]*=.125f/peak;
+        unsigned start=onset(x,len);
+        if(start>HL_PCMHZ||len<start+4*HL_PCMHZ){ok=0;continue;}
+        ok&=verify_code(x,len,start+HL_PCMHZ*5/2);
+    }
+    printf("TAP_RESULT %s %s\n",name,ok?"PASS":"REVIEW");
+    return ok;
 }
 static int report_return(struct reader *r){
     struct timeline t={0};
@@ -74,6 +110,12 @@ static int report_return(struct reader *r){
         t.forward,t.back,(unsigned long long)t.missing,(unsigned long long)t.overlap,t.invalid,t.jitter,t.max_us,t.late,t.wake_us);
     unsigned stop=marker>HL_PCMHZ/8?marker-HL_PCMHZ/8:0;
     if(stop>r->total||r->s->e->check==1)stop=r->total;
+    if(r->submitted){
+        if(!check_tap("submit",r->submitted,r->written,r->len))r->s->invalid=1;
+        if(SUCCEEDED(r->probe)&&r->mix)check_tap("mix",r->mix->pcm,r->mix->total,r->len);
+        else printf("TAP_RESULT mix unavailable_%08lx\n",(unsigned long)r->probe);
+        printf("TAP return\n");
+    }
     int signal=r->total==r->len&&!r->s->invalid;
     if(r->s->invalid)puts("FAIL level changed, unknown or muted");
     for(unsigned c=0;c<2;c++){

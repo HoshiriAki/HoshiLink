@@ -10,6 +10,11 @@ sealed class UsbWatch {
     public volatile string? Failure;
     public volatile bool PanelOff;
     public volatile bool PanelAccepted;
+    public async Task Restore(){
+        PanelOff=false;
+        for(int i=0;i<20&&PanelAccepted;i++)await Task.Delay(100);
+        if(PanelAccepted)Log.Event("panel restore_timeout");
+    }
     public volatile string PanelState="";
     readonly Task worker;
     UsbWatch(string id){
