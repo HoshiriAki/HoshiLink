@@ -6,6 +6,10 @@
 #include <io.h>
 #include <fcntl.h>
 int main(int argc,char **argv){
+    if(argc==2&&!strcmp(argv[1],"steam-raw")){
+        if(_putenv("HL_RAW_CHECK=1"))return 2;
+        return hl_check("steam");
+    }
     if(argc==2&&!strcmp(argv[1],"probe"))return hl_probe();
     if(argc==2&&(!strcmp(argv[1],"steam")||!strcmp(argv[1],"cable")))return hl_check(argv[1]);
     if(argc!=3||strcmp(argv[1],"voice"))return 2;

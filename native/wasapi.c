@@ -6,6 +6,7 @@
 #include <windows.h>
 #include <mmdeviceapi.h>
 #include <audioclient.h>
+#include <endpointvolume.h>
 #include <functiondiscoverykeys_devpkey.h>
 #include <avrt.h>
 #include "output.h"
@@ -42,6 +43,9 @@ struct stream {
     IAudioRenderClient *render;
     IAudioCaptureClient *capture;
     HANDLE event,input_event;
+    IAudioEndpointVolume *volume[2];
+    float db[2],trim,gain,target;
+    int known,muted,raw,invalid,steam;
     UINT32 capacity;
     HRESULT error;
 };
@@ -108,7 +112,9 @@ static int configured(struct format a,struct format b){
            (!b.hz||(b.hz==HL_PCMHZ&&b.ch==2)) &&
            (!a.bits||!b.bits||a.bits==b.bits);
 }
+#include "endpoint.h"
 static void close_stream(struct stream *s){
+    drop_levels(s);
     if(s->out)IAudioClient_Stop(s->out);
     if(s->in)IAudioClient_Stop(s->in);
     DROP(IAudioCaptureClient,s->capture);DROP(IAudioClient,s->in);
@@ -160,6 +166,8 @@ static int open_stream(struct hl_pair p,void *ctx){
             return 0;
         }
     }
+    s->steam=!strcmp(id,"steam");
+    if(s->steam)bind_levels(s);
     TRY(init_render(s));
     s->event=CreateEventW(NULL,FALSE,FALSE,NULL);
     if(!s->event){s->error=HRESULT_FROM_WIN32(GetLastError());goto failed;}
@@ -208,6 +216,7 @@ static int pump(struct stream *s,struct reader *r,HANDLE reader_thread){
         ULONGLONG now=GetTickCount64();
         if(now>=next){
             if(!active(s->sink)||(s->source&&!active(s->source))){s->error=AUDCLNT_E_DEVICE_INVALIDATED;break;}
+            if(s->steam)refresh_level(s,0);
             next=now+500;
         }
         UINT32 padding=0;
@@ -227,6 +236,7 @@ static int pump(struct stream *s,struct reader *r,HANDLE reader_thread){
             }
             pull(&e->queue,(float*)data,n);
             LeaveCriticalSection(&e->lock);
+            if(s->steam)compensate((float*)data,n,&s->gain,s->target);
             TRY(IAudioRenderClient_ReleaseBuffer(s->render,n,0));
         }
         if(!e->check)continue;
@@ -257,6 +267,7 @@ static int check_return(struct stream *s){
         if(FAILED(r.result)){s->error=r.result;ok=0;}
     }
     IAudioClient_Stop(s->out);IAudioClient_Stop(s->in);
+    if(s->steam)refresh_level(s,0);
     if(!report_return(&r))ok=0;
 done:
     if(r.pcm){SecureZeroMemory(r.pcm,r.len*2*sizeof(float));free(r.pcm);}

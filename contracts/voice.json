@@ -13,5 +13,9 @@
   "releaseMs": 75,
   "knee": 28000,
   "headroom": 4200,
-  "minQueueMs": 20
+  "minQueueMs": 20,
+  "cleanContrastDb": 24,
+  "noisyContrastDb": 8,
+  "minimumWetPercent": 8,
+  "wetSmoothMs": 60
 }

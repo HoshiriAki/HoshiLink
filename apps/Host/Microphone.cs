@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 
 record Mic(string Source,int Buffer,string Route,string Direction);
 sealed partial class Session {
+    bool legacyCapture;
     volatile int voice=12;
     public void SetVoice(int value)=>voice=value;
     async Task<string> Microphone(Mic mic,string serial,CancellationToken token){
@@ -25,20 +26,22 @@ sealed partial class Session {
             using var control=map?.CreateViewAccessor();
             int applied=voice;control?.Write(0,applied);
             bool focus=mic.Direction!="system";
+            bool guarded=focus||(!legacyCapture&&mic.Route!="sample");
+            Log.Event("mic reader="+(guarded?"paced":"original"));
             bool haveOutput=false;
             double rms=-120,peak=-120,automatic=0;long limited=0;
             string direction=focus?"方向请求中":"";
             using var p=Devices.Spawn("scrcpy-mf.exe",["-s",serial,"--force-adb-forward",
                 "--no-window","--no-video","--no-control","--require-audio","--audio-codec=raw",
                 "--audio-source="+mic.Source,"--audio-buffer="+mic.Buffer,"--audio-output-buffer="+Contract.OutputMs],
-                new(){["HOSHI_MIC"]=mic.Route,["HOSHI_VOICE"]=name,["HOSHI_DIRECTION"]=focus?mic.Direction:"",
-                      ["SCRCPY_SERVER_PATH"]=Path.Combine(Wire.Root,focus?"hoshilink-speaker.jar":"scrcpy-server"),["HOSHI_SCID"]=id,["HOSHI_FORWARD"]=lease.Local[4..],
+                new(){["HOSHI_MIC"]=mic.Route,["HOSHI_VOICE"]=name,["HOSHI_DIRECTION"]=guarded?mic.Direction:"",
+                      ["SCRCPY_SERVER_PATH"]=Path.Combine(Wire.Root,guarded?"hoshilink-speaker.jar":"scrcpy-server"),["HOSHI_SCID"]=id,["HOSHI_FORWARD"]=lease.Local[4..],
                       ["HOSHI_WAV"]=file,["ADB"]=Path.Combine(Wire.Root,"adb.exe")});
             try{
                 bool virtualMic=mic.Route=="auto"||Contract.Backends.Contains(mic.Route);
                 string active=mic.Route,bound=mic.Route;
                 long last=Environment.TickCount64,report=last,previous=last,frames=0;
-                string rejected="",protection="";
+                string rejected="",protection="",calibration="";
                 var line=p.StandardOutput.ReadLineAsync(token).AsTask();
                 while(true){
                     await Task.WhenAny(line,Task.Delay(Contract.PollMs,token));
@@ -49,14 +52,20 @@ sealed partial class Session {
                         var data=await line;
                         if(data==null)break;
                         line=p.StandardOutput.ReadLineAsync(token).AsTask();
+                        if(data.StartsWith("HLREAD ")){Log.Event(data);continue;}
                         if(data=="HLSAVED" && mic.Route=="sample")
                             return File.Exists(file)&&new FileInfo(file).Length==1920044?"Saved "+Path.GetFileName(file):"PCM error · WAV length";
                         if(data.StartsWith("HLBOUND ") && data.Split(' ') is [_,var idBound,var hz,var channels]){
                             var index=Array.IndexOf(Contract.Backends,idBound);
+                            if(idBound!="steam")calibration="";
                             if(index<0 || (mic.Route!="auto" && idBound!=mic.Route))return "PCM error · backend";
                             bound=idBound;
                             active=rejected+$"{mic.Route} → {Contract.Labels[index]} · capture {hz}Hz/{channels}ch";
                             continue;
+                        }
+                        if(data.Split(' ') is ["HLGAIN",var known,var playback,var capture,var trim,var muted]){
+                            calibration=known=="1"?$"Steam 播放 {playback} / 录音 {capture} / 补偿 {trim} dB"+(muted=="1"?" · 已静音":""):"Steam 增益未知 · 保护 "+trim+" dB";
+                            Log.Event(data);continue;
                         }
                         if(data.Split(' ') is ["HLBURST",var state,var ms,var gap]){
                             protection=state=="1"?" · 突发保护 "+ms+" ms":state=="2"?" · 恢复低延迟":"";
@@ -81,8 +90,8 @@ sealed partial class Session {
                                 if(firstSample==0)firstSample=now;
                                 frames=v[0];last=now;
                                 var route=virtualMic||mic.Route=="listen"?$" · {mic.Buffer}+{Contract.OutputMs}ms target · output {v[8]}Hz/{v[9]}ch/{v[10]}f · silence {v[5]} skip {v[6]} drift {v[7]}":"";
-                                Detail=$"{mic.Source} · {active} · 48k S16LE ×2 · {frames/48000.0:F1}s · peak {v[1]/10.0:F1} RMS {v[2]/10.0:F1} dBFS · clips {v[3]} gaps {v[4]}{route}{protection}";
-                                meter=new(bound,!haveOutput?v[1]/10.0:peak,v[5],v[6],v[4],rms,v[1]/10d,limited,automatic,direction);
+                                Detail=$"{mic.Source} · {active} · 48k S16LE ×2 · {frames/48000.0:F1}s · peak {v[1]/10.0:F1} RMS {v[2]/10.0:F1} dBFS · clips {v[3]} gaps {v[4]}{route}{protection} {calibration}";
+                                meter=new(bound,!haveOutput?v[1]/10.0:peak,v[5],v[6],v[4],rms,v[1]/10d,limited,automatic,(direction+" "+calibration).Trim());
                                 State="Audio";
                             }
                         }
@@ -98,6 +107,9 @@ sealed partial class Session {
                 await p.WaitForExitAsync(token).WaitAsync(TimeSpan.FromSeconds(2),token);
                 access=await Access(serial);if(access!="device")return access;
                 if(mic.Route=="sample")return "PCM error · incomplete sample";
+                if(guarded&&!focus&&frames==0&&access=="device"){
+                    legacyCapture=true;return "采集兼容回退";
+                }
                 if(virtualMic && frames==0)return active+" · 音频输出启动失败";
                 return p.ExitCode switch{0 when frames>0=>"ended",1 or 0=>"startup error",2=>"disconnected",_=>"worker crash"};
             }finally{await Close(p,false);}

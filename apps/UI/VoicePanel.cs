@@ -4,7 +4,7 @@ using Microsoft.UI.Xaml.Media;
 
 sealed partial class PanelApp {
     Slider trim=null!;
-    CheckBox adaptive=null!,noise=null!;
+    CheckBox blend=null!,adaptive=null!,noise=null!;
     TextBlock gainLabel=null!,readout=null!;
     ComboBox direction=null!;
     DispatcherTimer animation=null!;
@@ -13,7 +13,7 @@ sealed partial class PanelApp {
     double hold;
     long until,voiceAt;
     bool dirtyVoice,setting;
-    int VoiceCode=>(int)trim.Value+12+(noise.IsChecked==true?256:0)+(adaptive.IsChecked==true?512:0);
+    int VoiceCode=>(int)trim.Value+12+(noise.IsChecked==true?(blend.IsChecked==true?1280:256):0)+(adaptive.IsChecked==true?512:0);
     Grid Strip(string name){
         var segments=new Grid{ColumnSpacing=2,Height=10,VerticalAlignment=VerticalAlignment.Center};
         Border[] line=new Border[36];
@@ -42,24 +42,28 @@ sealed partial class PanelApp {
         adaptive=new CheckBox{Content="自适应音量"};
         ToolTipService.SetToolTip(adaptive,"仅在持续检测到语音时自动提升音量。可以独立开启，手动增益仍影响底噪。");
         noise=new CheckBox{Content="RNNoise 降噪"};
+        blend=new CheckBox{Content="动态强度",IsEnabled=false};
+        ToolTipService.SetToolTip(blend,"实验功能。较清晰的语音保留更多原声，背景段维持降噪。");
         direction=Choice("拾音方向 · 设备支持时生效",["系统默认","朝向用户","背向用户"]);
         readout=Text("等待音频输入",12,.8);
         void Change(){
+            blend.IsEnabled=noise.IsChecked==true;
             gainLabel.Text=$"输出增益   {trim.Value:+0;-0;0} dB";
             if(!setting&&runningMic){dirtyVoice=true;voiceAt=Environment.TickCount64+100;}
         }
-        trim.ValueChanged+=(_,_)=>Change();adaptive.Click+=(_,_)=>Change();noise.Click+=(_,_)=>Change();
+        trim.ValueChanged+=(_,_)=>Change();adaptive.Click+=(_,_)=>Change();blend.Click+=(_,_)=>Change();noise.Click+=(_,_)=>Change();
         animation=new(){Interval=TimeSpan.FromMilliseconds(33)};
         animation.Tick+=(_,_)=>Animate();
         return Stack(Strip("峰值"),Strip("RMS"),readout,Row(gainLabel,ActionButton("原音",()=>{
-            trim.Value=0;noise.IsChecked=adaptive.IsChecked=false;Change();
-        })),trim,Row(noise,adaptive),direction);
+            trim.Value=0;blend.IsChecked=noise.IsChecked=adaptive.IsChecked=false;Change();
+        })),trim,Row(Row(noise,blend),adaptive),direction);
     }
     void VoiceState(ChannelState m,bool first){
         if(first&&m.Config is {} cfg){
             setting=true;
             direction.SelectedIndex=Array.IndexOf(Contract.Directions,cfg.Direction);
             trim.Value=(m.Voice&255)-12;noise.IsChecked=(m.Voice&256)!=0;adaptive.IsChecked=(m.Voice&512)!=0;
+            blend.IsChecked=(m.Voice&1024)!=0;blend.IsEnabled=noise.IsChecked==true;
             setting=false;
         }
         if(!runningMic)dirtyVoice=false;
@@ -67,7 +71,7 @@ sealed partial class PanelApp {
             if(!animation.IsEnabled)animation.Start();
             target[0]=Math.Clamp((l.Peak+72)/2,0,36);
             target[1]=Math.Clamp((l.Rms+72)/2,0,36);
-            readout.Text=$"输入 {l.Raw:F1}   ·   输出 {l.Peak:F1}   ·   RMS {l.Rms:F1} dBFS\n自动增益 {l.AutoDb:+0.0;-0.0;0.0} dB   ·   限幅 {l.Limited} 帧"+
+            readout.Text=$"输入 {l.Raw:F1}   ·   处理后 {l.Peak:F1}   ·   RMS {l.Rms:F1} dBFS\n自动增益 {l.AutoDb:+0.0;-0.0;0.0} dB   ·   限幅 {l.Limited} 帧"+
                 (l.Direction.Length>0?"\n"+l.Direction:"");
         }else ResetLevel();
     }

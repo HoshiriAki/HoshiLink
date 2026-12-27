@@ -17,7 +17,7 @@ int main(int n,char **a){
     head();if(!strstr(a[4],"MicLab mic"))return 0;
     if(strstr(a[4]," back "))return 0;
     for(int k=0;k<1200;k++){
-        be(1920,4);be(10000000ULL*(k+1),8);
+        be(1920,4);be(strstr(a[4]," legacy")?200000000ULL*(1+k/20):10000000ULL*(k+1),8);
         for(int j=0;j<480;j++){short f=(short)(j*32-7680);fwrite(&f,2,1,stdout);fwrite(&f,2,1,stdout);}
     }
     be(0,4);head();return 0;

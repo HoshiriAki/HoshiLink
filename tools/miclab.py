@@ -26,7 +26,7 @@ for name in ["adb.exe","AdbWinApi.dll","AdbWinUsbApi.dll","hoshilink-speaker.jar
 with zipfile.ZipFile(out/"hoshilink-speaker.jar") as z:
     assert b"Llink/hoshi/MicLab;" in z.read("classes.dex")
     assert b"Lcom/genymobile/scrcpy/audio/AudioDirectCapture;" in z.read("classes2.dex")
-for doc in ("GUIDE.md","CODEX.md","Collect.ps1"):shutil.copy2(P("lab")/doc,root/doc)
+for doc in ("GUIDE.md","CODEX.md","A041.md","Collect.ps1"):shutil.copy2(P("lab")/doc,root/doc)
 (root/"Start.cmd").write_bytes(b'@echo off\r\nchcp 65001 >nul\r\n"%~dp0Dependencies\\MicLab.exe" %*\r\nset "rc=%errorlevel%"\r\nif "%~1"=="" pause\r\nexit /b %rc%\r\n')
 lic=root/"Licenses";lic.mkdir(exist_ok=True)
 cache=P(os.getenv("NUGET_PACKAGES",P.home()/".nuget/packages"))
@@ -70,15 +70,24 @@ assert (d/"voice.wav").stat().st_size==48_000*4*12+44
 m=json.loads((d/"voice.take.json").read_text())
 assert m["metrics"]["identical"] and m["maxDeviceReadGapMs"]==10
 results=json.loads((d/"voice.comparison.json").read_text())["report"]
-assert len(results)==4
+assert len(results)==6
 run(fake/"MicLab.exe","replay",d/"voice.wav",timeout=60)
 replay=next((fixture/"Results").rglob("replay.comparison.json"))
 assert json.loads(replay.read_text())["report"]==[dict(item,name=item["name"].replace("voice-","replay-")) for item in results]
 assert replay.with_name("replay.wav").read_bytes()==(d/"voice.wav").read_bytes()
-print("PASS A04 replay identical sample and four analysis reports")
+run(fake/"MicLab.exe","review",d/"voice.wav",timeout=60)
+review=next((fixture/"Results").rglob("review.json"))
+assert json.loads(review.read_text())["rows"][0]["oldMetrics"]==6
+assert len(review.with_suffix(".csv").read_text().splitlines())==7
+for policy in ["legacy","lock","paced"]:
+    run(fake/"MicLab.exe","clock",policy,"mic","12","--yes",timeout=30)
+times=[json.loads(p.read_text()) for p in (fixture/"Results").rglob("clock.timing.json")]
+assert len(times)==3 and sorted(t["periodic200"] for t in times)==[0,0,59]
+assert subprocess.run([fake/"MicLab.exe","clock","invalid","mic","12","--yes"]).returncode==1
+print("PASS A04.1 matched replay, six modes, paired report and 3 timing policies including 200ms batches")
 assert subprocess.run([fake/"MicLab.exe","voice","mic","back","0.5","--yes"],timeout=30).returncode==1
 assert len(list((fixture/"Results").rglob("voice.wav")))==1
-print("PASS ADB fixture: active metadata, 1200 blocks, 12s, four comparisons, truncated PCM rejection")
+print("PASS ADB fixture: active metadata, 1200 blocks, 12s, six comparisons, truncated PCM rejection")
 dest=P("lab-release");dest.mkdir(exist_ok=True)
 files=sorted(f for f in root.rglob("*") if f.is_file())
 (root/"SHA256SUMS.txt").write_text("".join(sha(f)+"  "+f.relative_to(root).as_posix()+"\n" for f in files),encoding="ascii")

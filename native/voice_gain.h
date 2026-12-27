@@ -20,6 +20,25 @@ static int voice_activity(struct voice_detector *d,double power,float probabilit
     else if(d->run<HL_V_SPEECHBLOCKS)d->run++;
     return d->run>=HL_V_SPEECHBLOCKS;
 }
+// Approximate speech/background contrast, not an absolute SNR estimate.
+// Use the lower decile, ignoring digital silence and undersampled history.
+static float voice_strength(const struct voice_detector *d,double power,int speech){
+    if(!speech||d->valid<HL_V_MINIMUMHISTORY)return 1;
+    double low[HL_V_HISTORYBLOCKS/10+1];
+    unsigned kept=0,seen=0,cap=sizeof(low)/sizeof(low[0]);
+    for(unsigned i=0;i<d->valid;i++){
+        double a=d->energy[i];if(a<1)continue;
+        seen++;
+        unsigned k=kept;
+        while(k&&a<low[k-1]){if(k<cap)low[k]=low[k-1];k--;}
+        if(k<cap)low[k]=a;
+        if(kept<cap)kept++;
+    }
+    if(seen<HL_V_MINIMUMHISTORY)return 1;
+    double contrast=10*log10(fmax(1,power/low[(seen-1)/10]));
+    return fmin(1,fmax(HL_V_MINIMUMWETPERCENT*.01,
+        (HL_V_CLEANCONTRASTDB-contrast)/(HL_V_CLEANCONTRASTDB-HL_V_NOISYCONTRASTDB)));
+}
 static float voice_auto(float db,double rms,int trim,int speech){
     // No upward learning from quiet, stationary or unvoiced input.
     double target=speech&&rms>.00035?

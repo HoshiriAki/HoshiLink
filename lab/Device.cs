@@ -8,7 +8,7 @@ static partial class Lab {
         var s=new ProcessStartInfo(Path.Combine(Root,exe)){UseShellExecute=false,RedirectStandardOutput=true,
             RedirectStandardInput=true,RedirectStandardError=true,WorkingDirectory=Root};
         foreach(string arg in args)s.ArgumentList.Add(arg);
-        s.Environment.Remove("HOSHILINK_CHECK");
+        s.Environment.Remove("HOSHILINK_CHECK");s.Environment.Remove("HL_RAW_CHECK");
         return Process.Start(s)??throw new IOException("启动失败");
     }
     static void Kill(Process p){try{if(!p.HasExited)p.Kill();}catch(InvalidOperationException){}}
@@ -41,15 +41,20 @@ static partial class Lab {
             action(id,jar);
         }finally{Adb("-s",id,"shell","rm","-f",jar);}
     }
-    static void Take(string id,string jar,string label,string src="",string dir="system",double zoom=0,int seconds=0,bool space=false){
+    static void Take(string id,string jar,string label,string src="",string dir="system",double zoom=0,int seconds=0,bool space=false,string policy="paced"){
         string cmd=$"CLASSPATH={jar} app_process / link.hoshi.MicLab";
-        if(seconds>0)cmd+=$" {src} {dir} {zoom} {seconds}";
+        if(label=="array")cmd+=" array";
+        if(seconds>0)cmd+=$" {src} {dir} {zoom} {seconds} {policy}";
         using var p=Spawn("adb.exe","-s",id,"exec-out",cmd);
         using var timer=new Timer(_=>Kill(p),null,(seconds+25)*1000,Timeout.Infinite);
         p.StandardInput.Close();var errors=p.StandardError.ReadToEndAsync();
         try{
             Stream s=p.StandardOutput.BaseStream;var start=Header(s);
             Json(label+".device",start);
+            if(label=="array"){
+                if(!start.GetProperty("trials").EnumerateArray().Any(t=>t.GetProperty("status").GetString()=="measured"))Environment.ExitCode=3;
+                Console.WriteLine("阵列结果见 array.device.json，通道差异不证明独立物理输入");return;
+            }
             if(seconds==0){Console.WriteLine("已获取设备与麦克风清单");return;}
             if(start.GetProperty("hz").GetInt32()!=H||start.GetProperty("channels").GetInt32()!=2||start.GetProperty("encoding").GetInt32()!=2)
                 throw new InvalidDataException();
@@ -78,7 +83,8 @@ static partial class Lab {
             if(at!=pcm.Length)throw new InvalidDataException("录音不完整");
             var end=Header(s);var x=MemoryMarshal.Cast<byte,short>(pcm.AsSpan()).ToArray();
             Save(label,x);File.WriteAllLines(PathOf(label+".csv"),timing);
-            Json(label+".take",new{src,dir,zoom,seconds,end,maxDeviceReadGapMs=devGap,maxPcGapMs=pcGap,pcGaps120=late,metrics=Metrics(x,script)});
+            Timing(label,timing);
+            Json(label+".take",new{policy,src,dir,zoom,seconds,end,maxDeviceReadGapMs=devGap,maxPcGapMs=pcGap,pcGaps120=late,metrics=Metrics(x,script)});
             if(play!=null){
                 if(!play.Result)throw new IOException("默认播放设备不支持测试音");
                 Json(label+".space",Space(x));

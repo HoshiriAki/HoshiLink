@@ -79,6 +79,8 @@ with scratch() as temp:
         assert send("mic mic 33 meter "+usb+" front 800")["State"]=="Starting"
         assert wait("Idle","Audio")["Mic"]["Config"]["Direction"]=="front"
         assert send("voice 1023")["State"]=="Error"
+        assert send("voice 1036")["State"]=="Error"
+        assert send("voice 1804")["Mic"]["Voice"]==1804
         assert send("voice 812")["Mic"]["Voice"]==812
         send("stop mic")
         print("PASS camera negotiation and combined voice controls",flush=True)

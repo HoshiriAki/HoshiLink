@@ -61,7 +61,7 @@ sealed partial class PanelApp {
         window=new Window{Title="HoshiLink  ·  设备控制台"};
         if(Microsoft.UI.Composition.SystemBackdrops.MicaController.IsSupported())window.SystemBackdrop=new MicaBackdrop();
         window.ExtendsContentIntoTitleBar=true;
-        var title=new TitleBar{Title="HoshiLink",Subtitle="0.4.0-a04.2",IconSource=new BitmapIconSource{UriSource=new Uri(AppIcon),ShowAsMonochrome=false}};
+        var title=new TitleBar{Title="HoshiLink",Subtitle="0.4.1-a04.1",IconSource=new BitmapIconSource{UriSource=new Uri(AppIcon),ShowAsMonochrome=false}};
         window.AppWindow.SetIcon(AppIcon);
         Trace(Desktop.Fit(window));
         status=Text("正在连接后台",25);sync=Text("正在同步…",12,.75);message=Text();
@@ -80,6 +80,7 @@ sealed partial class PanelApp {
         source=Choice("平板输入",Contract.Sources.Select(x=>x switch{
             "mic-unprocessed"=>"优先原音（请求未处理）","mic"=>"普通麦克风",
             "mic-voice-recognition"=>"语音识别",_=>"语音通话"}));
+        source.SelectedIndex=Array.IndexOf(Contract.Sources,"mic");
         route=Choice("输出到",Contract.Routes.Select(x=>x switch{
             "auto"=>"自动 · Steam 优先，VB-CABLE 备选","steam"=>"仅 Steam Streaming Microphone",
             "cable"=>"仅 VB-CABLE","meter"=>"仅看电平","listen"=>"监听 · 耳机 / MIXLINE",_=>"保存 10 秒原音 WAV"}));

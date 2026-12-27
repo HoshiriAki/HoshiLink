@@ -8,6 +8,7 @@
 #define VOICE_N HL_V_SAMPLES
 #define VOICE_NR 256
 #define VOICE_AUTO 512
+#define VOICE_BLEND 1024
 
 struct voice {
     DenoiseState *model[2];
@@ -15,7 +16,7 @@ struct voice {
     int16_t input[2*VOICE_N],dry[2*VOICE_N];
     unsigned filled,pending,limited;
     int requested,control,warm,wet;
-    float probability,gain,automatic;
+    float probability,gain,automatic,mix;
 };
 static void voice_free(struct voice *v){
     for(int c=0;c<2;c++)free(v->model[c]);
@@ -62,18 +63,24 @@ static void voice_render(struct voice *v,const int16_t *next,int16_t *out){
         v->warm=1;
     }else v->warm=0;
     double power=0,processed=0;
+    for(unsigned i=0;i<2*n;i++)power+=(double)v->dry[i]*v->dry[i];
+    int speech=voice_activity(&v->detector,power/(2*n),prob);
+    float endMix=noise;
+    if(noise&&(v->control&VOICE_BLEND)){
+        float desired=voice_strength(&v->detector,power/(2*n),speech);
+        endMix=v->wet?v->mix+(desired-v->mix)*(1-expf(-1.f*HL_V_BLOCKMS/HL_V_WETSMOOTHMS)):desired;
+    }
     for(unsigned i=0;i<n;i++){
-        float mix=noise==v->wet?noise:(noise?(i+1.f)/n:1-(i+1.f)/n);
+        float mix=v->mix+(endMix-v->mix)*(i+1.f)/n;
         for(int c=0;c<2;c++){
             unsigned k=2*i+c;
             float raw=v->dry[k];
-            power+=(double)raw*raw;
+
             work[k]=mix==0?raw:raw+mix*(work[k]-raw);
             processed+=(double)work[k]*work[k];
         }
     }
-    v->wet=noise;
-    int speech=voice_activity(&v->detector,power/(2*n),prob);
+    v->wet=noise;v->mix=endMix;
     v->automatic=agc?voice_auto(v->automatic,sqrt(processed/(2*n))/32768,trim,speech):0;
     float target=(float)pow(10.,fmin(HL_V_GAINLIMIT,trim+v->automatic)/20.);
     if(!v->gain)v->gain=target;
@@ -83,7 +90,7 @@ static void voice_render(struct voice *v,const int16_t *next,int16_t *out){
 // One call consumes at most the unused part of the assembler. Settings
 // belong to the first sample in a block, including across USB packet splits.
 static int voice_block(struct voice *v,const int16_t *src,unsigned n,int16_t *out,int control){
-    if(!v->model[0]||!n||n>VOICE_N-v->filled||(control&255)>12+HL_V_GAINLIMIT||(control&~1023))return -1;
+    if(!v->model[0]||!n||n>VOICE_N-v->filled||(control&255)>12+HL_V_GAINLIMIT||(control&~2047)||((control&VOICE_BLEND)&&!(control&VOICE_NR)))return -1;
     if(!v->filled)v->requested=control;
     memcpy(v->input+2*v->filled,src,n*4);
     v->filled+=n;

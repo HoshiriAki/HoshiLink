@@ -175,7 +175,33 @@ static void alignment(void){
     printf("A04 DSP 1000 stereo hops NR+AGC microseconds p50=%.1f p95=%.1f p99=%.1f max=%.1f\n",t[499],t[949],t[989],t[999]);
     voice_free(&v);
 }
+#include "compensation.h"
+static void calibration(void){
+    HL_CHECK(correction(0,30)==-30&&correction(-6,30)==-24&&correction(-20,10)==0);
+    float signal[960],g=1,k=powf(10,-30.f/20);
+    for(int j=0;j<960;j++)signal[j]=j%2?-.125f:.125f;
+    compensate(signal,480,&g,k);
+    for(int j=0;j<960;j++)HL_CHECK(fabsf(signal[j]*31.6227766f-(j%2?-.125f:.125f))<.00001f);
+    compensate(signal,480,&g,1);
+    HL_CHECK(g>.9999f&&g<=1);
+    struct voice_detector d={0};
+    for(int i=0;i<80;i++)voice_activity(&d,10000,0);
+    HL_CHECK(voice_strength(&d,10000000,1)<.1&&voice_strength(&d,20000,1)==1&&voice_strength(&d,10000000,0)==1);
+    struct voice v={0};HL_CHECK(voice_init(&v));
+    int16_t x[960]={0},y[960];unsigned seed=14,total=0;
+    HL_CHECK(voice_block(&v,x,1,y,1036)<0);
+    int controls[]={12,268,1292,1804};
+    for(int i=0;i<160;i++){
+        for(int j=0;j<960;j++)x[j]=(int16_t)random16(&seed)/64;
+        HL_CHECK(!voice_block(&v,x,127,y,controls[i%4]));
+        int count=voice_block(&v,x+254,353,y,12);
+        HL_CHECK(count==(i?480:0));total+=count;
+    }
+    total+=voice_drain(&v,y);HL_CHECK(total==160*480);voice_free(&v);
+    puts("PASS Steam +30 dB synthetic cancellation, negative net untouched, dynamic NR thresholds and 160 mode changes");
+}
 int main(void){
+    calibration();
     alignment();modulated();
     stationary_noise();dynamics();levels();switches();
 }

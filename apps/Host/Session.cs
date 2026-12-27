@@ -24,7 +24,7 @@ sealed partial class Session {
         config=new(serial==null?null:Devices.Alias(serial),mode,transform,mic?.Source,speaker?.Id??mic?.Route,speaker?.Buffer??mic?.Buffer??0,format,mic?.Direction??"system",speaker?.Solo??false);
         meter=null;
         stop?.Dispose();stop=new();
-        Generation++;Attempt=0;State="Starting";Detail=mic?.Source??(speaker!=null?"Speaker":mode=="pattern"?"Pattern":"Camera "+mode);
+        Generation++;legacyCapture=false;Attempt=0;State="Starting";Detail=mic?.Source??(speaker!=null?"Speaker":mode=="pattern"?"Pattern":"Camera "+mode);
         Running=Run(mode,serial,stop.Token,mic,speaker);
     }
     public async Task Stop(){

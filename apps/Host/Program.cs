@@ -20,14 +20,14 @@ if(!harness&&(args.Length!=1||args[0]!="serve")){
 }
 using var mutex=new Mutex(false,Wire.Name+".owner"+(harness?"."+Environment.ProcessId:""),out bool first);
 if(!first)return 0;
-Log.Event("host start 0.4.0-a04.2");
+Log.Event("host start 0.4.1-a04.1");
 var camera=new Session();
 var audio=new Session();
 var speaker=new Session();
 Session last=camera;
 bool exit=false;
 var catalog=new Dictionary<string,Lens[]>();
-static bool ValidVoice(int c)=>c>=0&&c<1024&&(c&255)<=Contract.GainLimit+12;
+static bool ValidVoice(int c)=>c>=0&&c<2048&&((c&1024)==0||(c&256)!=0)&&(c&255)<=Contract.GainLimit+12;
 async Task<Snapshot> Handle(string command){
     var a=command.Split(' ',StringSplitOptions.RemoveEmptyEntries);
     var session=a.FirstOrDefault() switch{"mic"=>audio,"speaker" or "volume"=>speaker,_=>camera};

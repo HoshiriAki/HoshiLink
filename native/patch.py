@@ -129,7 +129,7 @@ edit('audio_player.c','    bool ok = sc_audio_regulator_push(&ap->audioreg, fram
     bool ok = sc_audio_regulator_push(&ap->audioreg, frame);''')
 edit('audio_player.c','    assert(ap->stream);','    if(hl_active){if(!hl_take)voice_finish(hl_render);if(hl_render)hl_stop();voice_close();return;}\n    assert(ap->stream);')
 edit("server.c",'cmd[count++] = "com.genymobile.scrcpy.Server";','''const char *direction = getenv("HOSHI_DIRECTION");
-    if (direction && strcmp(direction,"front") && strcmp(direction,"back")) direction=NULL;
+    if (direction && strcmp(direction,"front") && strcmp(direction,"back") && strcmp(direction,"system")) direction=NULL;
     cmd[count++] = direction ? "link.hoshi.Directional" : "com.genymobile.scrcpy.Server";''')
 edit("server.c",'    ADD_PARAM("scid=%08x", params->scid);','''    ADD_PARAM("scid=%08x", params->scid);
     if(direction)ADD_PARAM("direction=%s", direction);''')

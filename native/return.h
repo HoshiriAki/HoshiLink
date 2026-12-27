@@ -74,10 +74,20 @@ static int report_return(struct reader *r){
         t.forward,t.back,(unsigned long long)t.missing,(unsigned long long)t.overlap,t.invalid,t.jitter,t.max_us,t.late,t.wake_us);
     unsigned stop=marker>HL_PCMHZ/8?marker-HL_PCMHZ/8:0;
     if(stop>r->total||r->s->e->check==1)stop=r->total;
-    int signal=r->total==r->len;
+    int signal=r->total==r->len&&!r->s->invalid;
+    if(r->s->invalid)puts("FAIL level changed, unknown or muted");
     for(unsigned c=0;c<2;c++){
         float *x=r->pcm+c*r->len;
         signal&=assess(x,stop);
+        if(r->s->steam&&!r->s->raw){
+            float peak=0;
+            for(unsigned j=0;j<stop;j++)peak=fmaxf(peak,fabsf(x[j]));
+            float delta=20*log10f(fmaxf(1.e-7f,peak)/.125f);
+            float expected=fminf(0,r->s->db[0]+r->s->db[1]);
+            int match=fabsf(delta-expected)<=1;
+            printf("HLCAL channel=%u measured_db=%.3f expected_db=%.3f match=%d\n",c,delta,expected,match);
+            signal&=match;
+        }
         if(r->s->e->check!=1)signal&=verify_code(x,r->total,marker);
     }
     int ok=signal&&!t.forward&&!t.back;

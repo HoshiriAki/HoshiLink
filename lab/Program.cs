@@ -30,8 +30,8 @@ static partial class Lab {
         if(reference!=null)reference=reference[..n];
         var report=new List<object>();
         if(!scripted)Save(prefix+"-input",x);
-        foreach(int gain in gains)foreach(int mode in new[]{0,256,512,768}){
-            string name=prefix+"-"+new[]{"bypass","rnnoise","agc","both"}[mode/256]+"-"+gain;
+        foreach(int gain in gains)foreach(int mode in new[]{0,256,512,768,1280,1792}){
+            string name=prefix+"-"+new[]{"bypass","rnnoise","agc","both","reserved","dynamic","dynamic-agc"}[mode/256]+"-"+gain;
             var y=Dsp(x,mode+12+gain,out string stats);
             bool bypass=mode==0&&gain==0;
             if(bypass&&!x.SequenceEqual(y))throw new Exception("旁路数据不一致");
@@ -49,7 +49,7 @@ static partial class Lab {
         Json(prefix+".comparison",new{input=Metrics(x,scripted),report});
     }
     static void Output(string route){
-        if(route!="steam"&&route!="cable")throw new ArgumentException("steam | cable");
+        if(route!="steam"&&route!="steam-raw"&&route!="cable")throw new ArgumentException("steam | cable");
         var r=Run("Engine.exe",route);
         Console.WriteLine(r.output);Json("return",new{route,r.code,r.output});
         if(r.code!=0)Environment.ExitCode=r.code;
@@ -70,7 +70,7 @@ static partial class Lab {
         Check(Math.Abs(test[3].GetProperty("bands")[3].GetProperty("relativeDb").GetDouble())<.1);
         using var data=new MemoryStream("logHLAB01\0\0\0\x02{}"u8.ToArray());Check(Header(data).ValueKind==JsonValueKind.Object);
         try{Header(new MemoryStream("HLAB01\x7f\0\0\0"u8.ToArray()));throw new Exception();}catch(InvalidDataException){}
-        Console.WriteLine("PASS lab WAV, lag, silence, SI-SDR, controlled mixture, 8 DSP paths, spatial delay/bands/crosstalk, metadata bounds");
+        Console.WriteLine("PASS lab WAV, lag, silence, SI-SDR, controlled mixture, 12 DSP paths, spatial delay/bands/crosstalk, metadata bounds");
     }
     static void Archive(){
         var files=Directory.GetFiles(Folder).Order().ToArray();
@@ -82,7 +82,7 @@ static partial class Lab {
     static void Menu(){
         Console.WriteLine("HoshiLink Mic Lab "+Plan.version+"  |  不上传数据");
         Console.WriteLine("1 硬件清单   2 六组对照录音   3 单次录音及降噪对照   4 空间声学");
-        Console.WriteLine("5 Steam 回环   6 VB-CABLE 回环   7 离线自检   8 离线调参   9 参考混音   R 回放旧版 12 秒原始录音   Q 退出");
+        Console.WriteLine("5 Steam 回环   6 VB-CABLE 回环   7 离线自检   8 离线调参   9 参考混音   R 回放旧版 12 秒原始录音   A 阵列   C Steam 补偿校验   Q 退出");
     }
     static string Ask(string prompt){Console.WriteLine(prompt);return (Console.ReadLine()??"").Trim().Trim('"');}
     static void Main(string[] args){
@@ -90,7 +90,7 @@ static partial class Lab {
         if(args.Length==0){
             Menu();
             args=Ask("请选择") switch{
-                "1"=>["probe"],"2"=>["matrix"],"3"=>["voice"],"4"=>["space"],
+                "C" or "c"=>["return","steam"],"A" or "a"=>["array"],"1"=>["probe"],"2"=>["matrix"],"3"=>["voice"],"4"=>["space"],
                 "5"=>["return","steam"],"6"=>["return","cable"],"7"=>["selftest"],
                 "R" or "r"=>["replay",Ask("输入原始 12 秒 WAV 路径")],"8"=>["tune",Ask("输入 WAV 路径")],"9"=>["mix",Ask("干净语音 WAV"),Ask("环境噪声 WAV")],_=>[]};
         }
@@ -100,7 +100,7 @@ static partial class Lab {
         if(args.Length==0)return;
         string op=args[0];
         if(op is "voice" or "take" or "space" && args.Length>1 && !Plan.sources.Contains(args[1])){Environment.ExitCode=2;return;}
-        if(op is "voice" or "matrix" or "space" or "return" or "take"){
+        if(op is "array" or "clock" or "voice" or "matrix" or "space" or "return" or "take"){
             Console.WriteLine("请退出通话、直播、监听及 HoshiLink 后台。录音保存在本机。");
             if(op=="space")Console.WriteLine("默认播放设备将发声。请摘下耳机，用外放并调低音量。");
             if(op=="return")Console.WriteLine("测试音将进入指定虚拟麦克风。");
@@ -110,6 +110,14 @@ static partial class Lab {
         Json("session",new{Plan.version,op,utc=DateTime.UtcNow,windows=Environment.OSVersion.VersionString});
         try{
             switch(op){
+                case "review":Review(args[1..]);break;
+                case "array":Device((id,jar)=>Take(id,jar,"array"));break;
+                case "clock":{
+                    string policy=args[1],source=args[2];int duration=int.Parse(args[3]);
+                    if(policy is not ("legacy" or "lock" or "paced")||!Plan.sources.Contains(source)||duration<10||duration>120)
+                        throw new ArgumentException("clock legacy|lock|paced source seconds");
+                    Device((id,jar)=>Take(id,jar,"clock",source,seconds:duration,policy:policy));break;
+                }
                 case "selftest":SelfTest();break;
                 case "return":Output(args[1]);break;
                 case "replay":{

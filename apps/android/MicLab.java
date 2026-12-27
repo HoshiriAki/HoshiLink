@@ -64,6 +64,9 @@ public final class MicLab {
                .put("agcAvailable",AutomaticGainControl.isAvailable());
             send(j);return;
         }
+        if(a[0].equals("array")){ send(ArrayProbe.run(am));return; }
+        String policy=a.length==5?a[4]:"legacy";
+        j.put("reader",policy);
         int seconds=Integer.parseInt(a[3]);
         if(seconds<1||seconds>120)throw new IllegalArgumentException();
         Class<?> source=Class.forName("com.genymobile.scrcpy.audio.AudioSource");
@@ -83,15 +86,17 @@ public final class MicLab {
                 j.put("accepted",ok);
                 if(ok)j.put("focus",rec.setPreferredMicrophoneFieldDimension(Float.parseFloat(a[2])));
             }catch(Exception e){j.put("focusError",e.getClass().getSimpleName());}
+            try(CaptureClock clock=new CaptureClock(context,policy)){
             active(j,rec);send(j);
             byte[] buf=new byte[1920];
             for(int left=seconds*Wire.PCMHZ*4;left>0;){
-                int n=rec.read(buf,0,Math.min(left,buf.length));
+                int n=clock.read(rec,buf,Math.min(left,buf.length));
                 if(n<=0||n%4!=0)throw new IOException("read");
-                out.writeInt(n);out.writeLong(SystemClock.elapsedRealtimeNanos());out.write(buf,0,n);out.flush();left-=n;
+                out.writeInt(n);out.writeLong(clock.last);out.write(buf,0,n);out.flush();left-=n;
             }
             JSONObject end=new JSONObject();active(end,rec);
-            out.writeInt(0);send(end);
+            end.put("clock",clock.stats());out.writeInt(0);send(end);
+            }
         }finally{capture.getMethod("stop").invoke(owner);}
     }
 }

@@ -11,7 +11,7 @@ import java.lang.reflect.Field;
 // Use the original capture factory and OEM compatibility layer.
 public final class Directional {
     public static void main(String[] args)throws Exception{
-        String id=null,source=null,dir="front";
+        String id=null,source="mic",dir="front";
         for(String arg:args){
             if(arg.startsWith("scid="))id=arg.substring(5);
             if(arg.startsWith("audio_source="))source=arg.substring(13);
@@ -35,18 +35,24 @@ public final class Directional {
             AudioRecord rec=(AudioRecord)field.get(owner);
             int count=-1;boolean accepted=false,focus=false;
             try{
-                if(android.os.Build.VERSION.SDK_INT<29)throw new UnsupportedOperationException();
+                if(dir.equals("system")||android.os.Build.VERSION.SDK_INT<29)throw new UnsupportedOperationException();
                 accepted=rec.setPreferredMicrophoneDirection(dir.equals("front")?MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER:MicrophoneDirection.MIC_DIRECTION_AWAY_FROM_USER);
                 if(accepted)focus=rec.setPreferredMicrophoneFieldDimension(0.65f);
                 count=rec.getActiveMicrophones().size();
             }catch(Exception ignored){}
-            System.out.println("HLDIR "+accepted+" "+focus+" "+count);System.out.flush();
+            if(!dir.equals("system"))System.out.println("HLDIR "+accepted+" "+focus+" "+count);System.out.flush();
             byte[] buf=new byte[1920];long frames=0;
+            android.content.Context context=(android.content.Context)Class.forName("com.genymobile.scrcpy.FakeContext").getMethod("get").invoke(null);
+            try(CaptureClock clock=new CaptureClock(context,"live")){
             while(true){
-                int n=rec.read(buf,0,buf.length);
+                int n=clock.read(rec,buf,buf.length);
+                if(clock.blocks%500==0){
+                    System.out.println("HLREAD "+clock.stats());System.out.flush();
+                }
                 if(n<=0||n%4!=0)break;
                 out.writeLong(frames*1000000L/Wire.PCMHZ);out.writeInt(n);out.write(buf,0,n);
                 frames+=n/4;
+            }
             }
         }finally{capture.getMethod("stop").invoke(owner);}
     }
