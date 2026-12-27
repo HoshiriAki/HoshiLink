@@ -9,7 +9,7 @@
 struct fifo {
     int16_t samples[CAP][2];
     unsigned head,size,target,fade,started,primed,elapsed,low,high;
-    unsigned normal,burst;
+    unsigned normal,burst,guarded;
     uint64_t submitted,last_gap;
     int adjust;
     float last[2],from[2];
@@ -54,7 +54,13 @@ static void push(struct fifo *q,const int16_t *src,unsigned n){
     if(q->size>ceiling)discard(q,q->size-q->target);
 }
 static void pull(struct fifo *q,float *dst,unsigned n){
-    if(!q->primed && q->size>=q->target && q->size>=n){
+    // A two-hop FIFO has no reserve for a late packet plus the filter delay.
+    // Wait one endpoint event at the shortest setting. Never stretch the first
+    // syllable or truncate samples to provision filter history.
+    int defer=!q->primed&&!q->burst&&q->normal==960&&q->size==960&&!q->guarded;
+    if(defer)q->guarded=1;
+    if(!defer&&!q->primed && q->size>=q->target && q->size>=n){
+        q->guarded=0;
         q->primed=1;q->elapsed=q->low=q->high=0;
         if(q->started)transition(q);
         q->started=1;

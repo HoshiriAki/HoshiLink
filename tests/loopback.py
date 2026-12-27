@@ -51,7 +51,8 @@ with tempfile.TemporaryDirectory() as temp,socket.socket() as sock:
 
     import math
     env['HOSHI_MIC']='auto'
-    env['SCRCPY_SERVER_PATH']=str(dist/'scrcpy-server')
+    env['SCRCPY_SERVER_PATH']=str(dist/'hl-aaudio')
+    env['HOSHI_AA']='1'
     env['PATH']=str(dist)+os.pathsep+os.environ['PATH']
     # Metering can fill a Windows anonymous stdout pipe before the peer
     # finishes sending. Drain immediately, like Host, and use a frame barrier.
@@ -80,6 +81,8 @@ with tempfile.TemporaryDirectory() as temp,socket.socket() as sock:
         assert not reader.is_alive()
         out=b''.join(lines)
         assert b'HLQUALITY PASS' in out,out[-800:]
+        assert b'HLTEST live peer' in out,out[:500]
+        print('PASS A043 scid, forward, AAudio push and live command with USB double')
         print('PASS 997 Hz through RAW socket, production decoder, event FIFO and test sink')
     finally:
         if proc.poll() is None:proc.kill();proc.wait()

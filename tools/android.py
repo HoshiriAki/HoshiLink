@@ -16,7 +16,7 @@ with zipfile.ZipFile('dist/scrcpy-server') as src,zipfile.ZipFile('dist/hoshilin
     dst.write(out/'classes.dex','classes.dex')
     dst.writestr('classes2.dex',dex)
 print('PASS Android receiver + original scrcpy compatibility classes',jar,d8)
-# Build only the isolated experiment, using the runner NDK and system libaaudio.
+# Build the shared live and lab peer, using the runner NDK and system libaaudio.
 ndk=P(os.environ['ANDROID_NDK_HOME'])
 clang=ndk/'toolchains/llvm/prebuilt/windows-x86_64/bin/clang.exe'
 aa=P('work/hl-aaudio')

@@ -18,6 +18,13 @@ static int skew_open(struct skew *k){
         &layout,AV_SAMPLE_FMT_S16,HL_PCMHZ,0,NULL)>=0 &&
         av_opt_set_int(k->s,"flags",SWR_FLAG_RESAMPLE,0)>=0 && swr_init(k->s)>=0;
 }
+// Compare after push against the first complete 10 ms packet above the
+// queue target. Waiting until the final packet leaves no headroom for a slow clock.
+static int skew_error(const struct fifo *q,unsigned frames){
+    int aim=(int)((q->normal+479)/480)*480;
+    if(aim==960)aim+=360;
+    return (int)(q->size+frames)-aim;
+}
 static int regulate(struct skew *k,const int16_t **pcm,unsigned n,int error,int enabled){
     if(n>480||!n)return -1;
     if(!enabled){
@@ -28,7 +35,7 @@ static int regulate(struct skew *k,const int16_t **pcm,unsigned n,int error,int 
         k->elapsed+=n;k->area+=(int64_t)n*error;
         if(k->elapsed>=HL_PCMHZ/5){
             int bias=(int)(k->area/k->elapsed);
-            int excess=bias>HL_MS*7?bias-HL_MS*7:bias<-(int)HL_MS*6?bias+HL_MS*6:0;
+            int excess=bias>240?bias-240:bias< -240?bias+240:0;
             if(!excess)k->hold=0;
             else if(k->hold<3)k->hold++;
             int aim=k->hold>=3?-excess/6:0;

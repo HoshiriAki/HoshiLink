@@ -79,6 +79,16 @@ static int adb(int n,char **v){
     if(n==7&&!strcmp(v[3],"shell")&&!strcmp(v[4],"rm")&&strstr(v[6],"hoshilink-p04-speaker-"))return 0;
     if(n==6&&!strcmp(v[3],"shell")&&!strcmp(v[4],"-T")&&strstr(v[5],"link.hoshi.Speaker"))return receive(v[5]);
     if(n==2&&!strcmp(v[1],"start-server"))return 0;
+    if(n>=5&&getenv("HOSHI_AA")&&!strcmp(getenv("HOSHI_AA"),"1")){
+        if(!strcmp(v[3],"push"))return strcmp(v[n-1],"/data/local/tmp/hoshilink-aa43")!=0;
+        if(!strcmp(v[3],"shell")){
+            if(n<12||strcmp(v[4],"chmod")||strcmp(v[5],"500")||strcmp(v[6],"/data/local/tmp/hoshilink-aa43")||
+                strcmp(v[7],"&&")||strcmp(v[8],"exec")||strcmp(v[9],v[6])||strcmp(v[10],"live")||strncmp(v[11],"scid=",5))return 1;
+            puts("HLTEST live peer");fflush(stdout);
+            for(int i=0;i<600;i++)delay();
+            return 0;
+        }
+    }
     if(n>=5&&!strcmp(v[3],"push"))return strstr(v[n-1],"hoshilink-p03b-")?0:1;
     if(n>=5&&!strcmp(v[3],"shell")){
         if(!strstr(v[4],"hoshilink-p03b-"))return 1;

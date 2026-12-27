@@ -404,7 +404,7 @@ int hl_submit(const int16_t *data,unsigned frames,uint64_t *silence,uint64_t *sk
     ULONGLONG now=GetTickCount64(),gap=now-e->queue.submitted;
     observe_delivery(&e->queue,now);
     unsigned state=e->queue.burst,target=e->queue.target/HL_MS;
-    int error=(int)(e->queue.size+frames)-(int)e->queue.target;
+    int error=skew_error(&e->queue,frames);
     int enabled=e->queue.primed&&!state;
     LeaveCriticalSection(&e->lock);
     int count=regulate(&clock_control,&data,frames,error,enabled);
