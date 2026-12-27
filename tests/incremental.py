@@ -31,7 +31,7 @@ with TemporaryDirectory() as d:
         h=dict(version='0.4.3-a04.3',location='local',run='abc',alive=True,written=int(t)+1,drops=0,errors=0,malformed=0)
         if s in ('health','export'):return dict(Detail=json.dumps(h if s=='health' else dict(report=h,events=[])))
         def channel(state,detail):
-            return dict(State=state,Detail=detail,Generation=1,Attempt=1,VideoFrames=int(t*30),Meter=dict(Frames=int(t*48000),Reader="aaudio",CaptureStats=[int(t*100),12,0,0,0,0,0,0,0,128,4096,12],QueueStats=[0]*11,PanelAccepted=panel,Route='steam',Silent=0,Skipped=0,Gaps=0,Direction='黑屏请求已接受 · 触摸仍有效' if panel else ''))
+            return dict(State=state,Detail=detail,Generation=1,Attempt=1,VideoFrames=int(t*30),Meter=dict(Frames=int(t*48000),Reader="aaudio",CaptureStats=[int(t*100),12,0,0,0,0,0,0,0,128,4096,12],QueueStats=[0]*10+[int(t*100)],PanelAccepted=panel,Route='steam',Silent=0,Skipped=0,Gaps=0,Direction='黑屏请求已接受 · 触摸仍有效' if panel else ''))
         return dict(Camera=channel('Live' if b else 'Idle',f'Camera 3 · frame {int(t)*30} '),
                     Mic=channel('Audio' if a else 'Idle',f' · {t:.1f}s · peak 0'),Speaker=channel('Idle',''))
     i.host=host

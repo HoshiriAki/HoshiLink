@@ -109,7 +109,7 @@ def observe(mic,cam,duration,awake=None):
         if mic:check(row['route']=='steam','unexpected route')
         if mic:
             if row['reader']=='fallback':raise ValueError('AAudio fallback')
-            if row['reader']!='aaudio' or not row['queue']:
+            if row['reader']!='aaudio' or not row['device'] or not row['queue']:
                 check(first is None and now()<deadline,'missing telemetry')
                 time.sleep(.5)
                 continue
@@ -127,7 +127,11 @@ def observe(mic,cam,duration,awake=None):
                 check(row['audio']>prev['audio'],'audio stalled')
                 if first['counters']!=row['counters']:result['warnings'].append('counter delta')
         prev=row
-        if row['t']-first['t']>=duration:return row
+        if row['t']-first['t']>=duration:
+            if mic:
+                check(row['device'][0]>first['device'][0] and row['queue'][10]>first['queue'][10],'stale counters')
+                if (row['queue'][10]-first['queue'][10])<(duration-4)*100:result['warnings'].append('queue stats stale')
+            return row
         time.sleep(3)
 
 def first_block(result):

@@ -110,13 +110,14 @@ static int report_return(struct reader *r){
         t.forward,t.back,(unsigned long long)t.missing,(unsigned long long)t.overlap,t.invalid,t.jitter,t.max_us,t.late,t.wake_us);
     unsigned stop=marker>HL_PCMHZ/8?marker-HL_PCMHZ/8:0;
     if(stop>r->total||r->s->e->check==1)stop=r->total;
+    int submitOk=1;
     if(r->submitted){
-        if(!check_tap("submit",r->submitted,r->written,r->len))r->s->invalid=1;
+        submitOk=check_tap("submit",r->submitted,r->written,r->len);
         if(SUCCEEDED(r->probe)&&r->mix)check_tap("mix",r->mix->pcm,r->mix->total,r->len);
         else printf("TAP_RESULT mix unavailable_%08lx\n",(unsigned long)r->probe);
         printf("TAP return\n");
     }
-    int signal=r->total==r->len&&!r->s->invalid;
+    int signal=submitOk&&r->total==r->len&&!r->s->invalid;
     if(r->s->invalid)puts("FAIL level changed, unknown or muted");
     for(unsigned c=0;c<2;c++){
         float *x=r->pcm+c*r->len;

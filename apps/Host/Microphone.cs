@@ -60,10 +60,10 @@ sealed partial class Session {
                         if(data==null)break;
                         line=p.StandardOutput.ReadLineAsync(token).AsTask();
                         if(data.StartsWith("HLAA ")&&aa){
-                            if(Telemetry.Parse(data,"HLAA",12,out var capture)){
-                                reader="aaudio";stats=capture;
-                                direction=$"AAudio · 模式 {capture[1]} · xrun {capture[2]} · 长间隔 {capture[4]}";
-                                if(capture[0]%500==0)Log.Event(data);
+                            if(Telemetry.Parse(data,"HLAA",12,out var reportAA)){
+                                reader="aaudio";stats=reportAA;
+                                direction=$"AAudio · 模式 {reportAA[1]} · xrun {reportAA[2]} · 长间隔 {reportAA[4]}";
+                                if(reportAA[0]%500==0)Log.Event(data);
                             }
                             continue;
                         }
