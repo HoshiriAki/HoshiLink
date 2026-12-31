@@ -1,23 +1,50 @@
-# HoshiLink
+# HoshiLink · W11
 
 [简体中文](../../README.md) · [繁體中文](../../docs/i18n/README.zh-TW.md) · [English](../../README.en.md) · [日本語](../../docs/i18n/README.ja.md) · [한국어](../../docs/i18n/README.ko.md) · [Français](../../docs/i18n/README.fr.md) · [Deutsch](../../docs/i18n/README.de.md) · [Español](../../docs/i18n/README.es.md) · [Português (Brasil)](../../docs/i18n/README.pt-BR.md) · [Italiano](../../docs/i18n/README.it.md) · [Русский](../../docs/i18n/README.ru.md) · [Polski](../../docs/i18n/README.pl.md) · [Türkçe](../../docs/i18n/README.tr.md) · [Bahasa Indonesia](../../docs/i18n/README.id.md) · [Tiếng Việt](../../docs/i18n/README.vi.md) · **ไทย**
 
-ใช้โทรศัพท์หรือแท็บเล็ต Android เป็นไมโครโฟน กล้อง หรือลำโพงสำหรับ Windows ผ่านสาย USB
+ใช้ไมโครโฟน กล้อง และลำโพงของอุปกรณ์ Android บน Windows ผ่าน USB หรือ Wi-Fi
 
-**[↓ ดาวน์โหลด · Windows 11 x64 · A04.4](https://github.com/HoshiriAki/HoshiLink/releases/download/v0.4.4-a04.4/HoshiLink-0.4.4-a04.4-win-x64.zip)** · [SHA-256](https://github.com/HoshiriAki/HoshiLink/releases/download/v0.4.4-a04.4/SHA256SUMS.txt) · [GitHub Issues](https://github.com/HoshiriAki/HoshiLink/issues)
+**[Windows 11 x64 · MSI / ZIP · GitHub Actions](https://github.com/HoshiriAki/HoshiLink/actions/workflows/windows.yml)** · [คู่มือเริ่มต้น](../../docs/guides/th.md) · [GitHub Releases](https://github.com/HoshiriAki/HoshiLink/releases)
 
-> เวอร์ชันตัวอย่างนี้ใช้ภาษาจีนตัวย่อ ไม่ต้องติดตั้ง APK บน Android
+ออกจากรุ่นเก่าที่ถาดระบบ ติดตั้ง MSI สำหรับบัญชีปัจจุบัน หรือแตกไฟล์ ZIP ทั้งหมดแล้วเปิด HoshiLink.exe ติดตั้งไดรเวอร์แยกต่างหาก
 
-## เริ่มต้นใช้งาน
+## อุปกรณ์และภาพรวม · USB / Wi-Fi
 
-1. ออกจากเวอร์ชันเดิมในถาดระบบแล้วแตกไฟล์ ZIP ไปยังโฟลเดอร์ใหม่ เปิดการแก้ไขข้อบกพร่องผ่าน USB บน Android แล้วต่อสายข้อมูล อนุญาตเฉพาะคอมพิวเตอร์ที่เชื่อถือเท่านั้น
-2. `HoshiLink.exe` → เลือกอุปกรณ์ ไมโครโฟนมาตรฐาน และบัฟเฟอร์ 33 ms ทดสอบด้วยหูฟัง จากนั้นปิดไมโครโฟน เลือกเอาต์พุต แล้วเปิดไมโครโฟนอีกครั้ง
-3. เลือกอุปกรณ์บันทึกเสียงแบบเดียวกันในโปรแกรมสนทนาเสียงของคุณ
+ปลดล็อก Android แล้วตรวจสอบลายนิ้วมือของคีย์การแก้ไขข้อบกพร่อง USB ถ้าไม่มีข้อความให้ขอสิทธิ์อีกครั้ง สำหรับ Android 11 ขึ้นไปให้สแกน QR บนเครือข่ายเดียวกันที่เชื่อถือได้ เมื่อเปิดการแก้ไขข้อบกพร่องแบบไร้สายอีกครั้ง mDNS จะช่วยค้นหา IP และพอร์ตใหม่ได้
 
-| HoshiLink · เอาต์พุต | อินพุตในเกม |
-| --- | --- |
-| Steam | Steam Streaming Microphone |
-| [VB-CABLE](https://vb-audio.com/Cable/) | CABLE Output |
+**เพิ่มอุปกรณ์ไร้สาย → จับคู่ด้วยรหัส QR → แสดงรหัส QR** · ขอสิทธิ์ USB อีกครั้ง
+
+แอปจะหยุดค้นหาชั่วคราวเมื่อเลือกอุปกรณ์ และจะเชื่อมต่อกับอุปกรณ์ล่าสุดก่อน
+
+## ไมโครโฟน + กล้อง + ลำโพง
+
+1. **ไมโครโฟน** · ตรวจสอบระดับเสียง หยุดบันทึกแล้วเลือก Steam หรือ VB-CABLE เลือกอุปกรณ์รับเสียงที่ตรงกันในเกม
+2. **กล้อง** · ค้นหาเลนส์และลองใช้ 1280 × 720 ที่ 30 fps เรียกใช้ Drivers/01-Register.cmd ในฐานะผู้ดูแลระบบหนึ่งครั้ง แล้วเลือก scrcpy MF 5.2 ใน OBS
+3. **ลำโพง** · ลดเสียงก่อน โหมดส่งเสียงไปยังอุปกรณ์ปลายทางเท่านั้นจะปิดเสียง PC ชั่วคราว หากใช้ทั้งสามช่องพร้อมกัน ให้ปิดการฟังเสียงตัวเองและใช้ไมโครโฟนเสมือน
+
+## ตัดเสียงสะท้อน · WebRTC AEC3
+
+เมื่อเปิดเพลงจาก PC ให้ใช้การเชื่อมต่อเดียวกันทั้งสองทิศทาง ลองโหมดเน้นเสียงพูดร่วมกับเสียงต้นฉบับและตรวจสอบการซิงค์เวลา AEC3 เพลงที่เล่นบน Android โดยตรงไม่มีสัญญาณอ้างอิง
+
+- **AAudio / AudioRecord** → อัตโนมัติ / PC · WebRTC AEC3 / PC · ♫ เน้นเสียงพูด (AEC3) + เสียงต้นฉบับ
+- **AudioRecord** → Android
+- **WAV** · การตัดผ่านการบันทึกเสียงแบบ Raws Echos ยกเลิก
+
+## การตั้งค่า · WinUI 3
+
+- ลักษณะที่ปรากฏ → ภาษาที่แสดง · ออกจากแอปโดยสมบูรณ์แล้วเปิดใหม่เพื่อเปลี่ยนภาษา
+- ธีม · พื้นหลังของหน้าต่าง · ไอคอนถาดระบบ · SVG / DPI · การเปลี่ยนหน้า
+- เริ่มและปิด → เมื่อปิดหน้าต่าง → ถามทุกครั้ง / ย่อไปที่ถาดระบบ / ออก
+- การตั้งค่าขั้นสูง → แสดงเส้นนําทางของผังแป้นพิมพ์ · สร้างรหัส QR ใหม่
+- อุปกรณ์และการตรวจสอบName → ช่วงของการรีเฟรชของภาพรวม
+
+เปิดหน้าต่างอีกครั้งจากถาดระบบ เมื่อการเชื่อมต่อขาด แอปจะค้นหาอุปกรณ์ล่าสุดก่อน ให้เริ่มเซสชันที่หยุดไปแล้วด้วยตนเอง
+
+## วินิจฉัยและเครื่องมือ
+
+ตรวจสอบแบบเรียลไทม์ → Mic.Aec / Clock / Power · การวินิจฉัย Android → `Dependencies/LinkHost.exe android` · `HoshiLink.android.v1`
+
+[W09](../../packaging/W09.md) · [W10](../../packaging/W10.md) · [W11](../../packaging/W11.md) · [MicLab](../../lab/GUIDE.md) · [CI](../../.github/workflows/windows.yml)
 
 ## โปรไฟล์เสียง
 

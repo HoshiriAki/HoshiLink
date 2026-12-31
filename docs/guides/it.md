@@ -1,0 +1,71 @@
+# HoshiLink · W11
+
+Windows 11 x64
+
+Utilizzare il microfono, la fotocamera e l'altoparlante Android su Windows tramite USB o Wi-Fi.
+
+MSI · %LOCALAPPDATA%\Programs\HoshiLink  /  ZIP · HoshiLink.exe
+
+Chiudi la versione precedente dall’area di notifica. Installa il pacchetto MSI per il tuo account o estrai l’intero ZIP e avvia HoshiLink.exe. I driver sono separati.
+
+## Dispositivi e riepilogo · USB / Wi-Fi
+
+Sblocca Android e verifica l’impronta del PC per il debug USB. Se necessario ripeti la richiesta. Da Android 11, scansiona il QR sulla stessa rete locale fidata. Riattivando il debug wireless, mDNS può trovare il nuovo IP e la porta.
+
+**Aggiungi dispositivo wireless → Associa con QR → Mostra codice QR** · Riprova autorizzazione USB
+
+La ricerca si interrompe alla selezione di un dispositivo. Alla riconnessione ha priorità l’ultimo dispositivo.
+
+## Microfono + Fotocamera + Altoparlante
+
+1. **Microfono** · Verifica il livello, ferma la registrazione e scegli Steam o VB-CABLE. Seleziona l’ingresso corrispondente nel gioco.
+2. **Fotocamera** · Cerca gli obiettivi e prova 1280 × 720 a 30 fps. Esegui una volta Drivers/01-Register.cmd come amministratore e seleziona scrcpy MF 5.2 in OBS.
+3. **Altoparlante** · Abbassa il volume. La sola uscita remota silenzia temporaneamente il PC. Per i tre flussi simultanei, disattiva l’ascolto locale e usa un microfono virtuale.
+
+## Cancellazione eco · WebRTC AEC3
+
+Per la musica del PC usa la stessa connessione in entrambe le direzioni. Prova la priorità alla voce con audio originale e controlla la sincronizzazione AEC3. La musica riprodotta su Android non offre un segnale di riferimento.
+
+- **AAudio / AudioRecord** → Automatico / PC · WebRTC AEC3 / PC · ♫ Priorità alla voce (AEC3) + Audio originale
+- **AudioRecord** → Android
+- **WAV** · La registrazione cruda bypassa la cancellazione eco.
+
+## Impostazioni · WinUI 3
+
+- Aspetto → Lingua dell’interfaccia · Esci completamente e riapri l’app per cambiare lingua.
+- Tema · Sfondo della finestra · Icona di notifica · SVG / DPI · Transizioni di pagina
+- Avvio e chiusura → Quando si chiude la finestra → Chiedi sempre / Riduci a icona / Esci
+- Impostazioni avanzate → Mostra le guide di layout · Nuova durata del codice QR
+- Dispositivi e monitoraggio → Intervallo di aggiornamento
+
+Ripristina la finestra dall’area di notifica. Dopo una disconnessione ha priorità l’ultimo dispositivo. Riavvia le sessioni interrotte.
+
+## Diagnostica e strumenti
+
+Monitoraggio in tempo reale → Mic.Aec / Clock / Power · Diagnostica Android → `Dependencies/LinkHost.exe android` · `HoshiLink.android.v1`
+
+### Metodo di connessione
+
+- Android 11+ · Nel debug wireless scegli l’associazione tramite QR. Scansiona il codice solo con il tuo dispositivo.
+- Inserisci l'indirizzo e il codice mostrato nella finestra di dialogo di accoppiamento.
+- Usa IP e porta della schermata principale del debug wireless. La porta di associazione serve solo per associare i dispositivi.
+- Verifica il supporto mDNS della rete o usa il codice a sei cifre.
+
+### Microfono
+
+| Microfono | Windows |
+| --- | --- |
+| Steam | Steam Streaming Microphone |
+| VB-CABLE | CABLE Output |
+
+48 kHz · PCM16 · 33 ms · AAudio (Android 12+ ARM64)
+
+### Impostazioni avanzate
+
+Intervalli brevi aumentano il carico della CPU e i consumi. Intervalli lunghi rallentano la visualizzazione e il volume. Attivando si usano i valori salvati. Disattiva o riavvia per ripristinare i valori predefiniti.
+
+Spegnere il display / Ripristino del display · Spegnere lo schermo non lo blocca. Il tocco resta attivo. Rimani vicino al dispositivo.
+
+### Informazioni → Sostieni il progetto
+
+WeChat Pay · Alipay · Ko-fi → Apri nel browser ↗

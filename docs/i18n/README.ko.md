@@ -1,23 +1,50 @@
-# HoshiLink
+# HoshiLink · W11
 
 [简体中文](../../README.md) · [繁體中文](../../docs/i18n/README.zh-TW.md) · [English](../../README.en.md) · [日本語](../../docs/i18n/README.ja.md) · **한국어** · [Français](../../docs/i18n/README.fr.md) · [Deutsch](../../docs/i18n/README.de.md) · [Español](../../docs/i18n/README.es.md) · [Português (Brasil)](../../docs/i18n/README.pt-BR.md) · [Italiano](../../docs/i18n/README.it.md) · [Русский](../../docs/i18n/README.ru.md) · [Polski](../../docs/i18n/README.pl.md) · [Türkçe](../../docs/i18n/README.tr.md) · [Bahasa Indonesia](../../docs/i18n/README.id.md) · [Tiếng Việt](../../docs/i18n/README.vi.md) · [ไทย](../../docs/i18n/README.th.md)
 
-Android 스마트폰이나 태블릿을 USB로 연결해 Windows PC의 마이크, 카메라 또는 스피커로 사용할 수 있습니다.
+USB 또는 Wi-Fi를 통해 Windows에서 Android 마이크, 카메라 및 스피커를 사용하십시오.
 
-**[↓ 다운로드 · Windows 11 x64 · A04.4](https://github.com/HoshiriAki/HoshiLink/releases/download/v0.4.4-a04.4/HoshiLink-0.4.4-a04.4-win-x64.zip)** · [SHA-256](https://github.com/HoshiriAki/HoshiLink/releases/download/v0.4.4-a04.4/SHA256SUMS.txt) · [GitHub Issues](https://github.com/HoshiriAki/HoshiLink/issues)
+**[Windows 11 x64 · MSI / ZIP · GitHub Actions](https://github.com/HoshiriAki/HoshiLink/actions/workflows/windows.yml)** · [사용 가이드](../../docs/guides/ko.md) · [GitHub Releases](https://github.com/HoshiriAki/HoshiLink/releases)
 
-> 이 미리 보기 버전은 중국어 간체 UI를 사용합니다. Android에 APK를 설치할 필요가 없습니다.
+트레이에서 이전 버전을 종료하세요. MSI로 현재 사용자 계정에 설치하거나 ZIP을 모두 풀고 HoshiLink.exe를 실행하세요. 드라이버는 별도로 설치합니다.
 
-## 시작하기
+## 기기 및 개요 · USB / Wi-Fi
 
-1. 트레이에서 이전 버전을 종료하고 새 폴더에 ZIP 파일의 압축을 풉니다. Android에서 USB 디버깅을 켜고 데이터 케이블을 연결합니다. 신뢰하는 PC만 승인하세요.
-2. `HoshiLink.exe` → 기기를 선택하고 일반 마이크와 33 ms 버퍼를 설정합니다. 헤드폰으로 먼저 확인한 다음 마이크를 끄고 출력 장치를 선택한 뒤 다시 켭니다.
-3. 게임이나 음성 채팅 응용 프로그램에서 동일한 녹음 장치를 선택하십시오.
+Android 잠금을 풀고 USB 디버깅 키 지문을 확인하세요. 창이 뜨지 않으면 인증을 다시 시도하세요. Android 11 이상에서는 신뢰할 수 있는 같은 LAN에서 QR 코드를 스캔하세요. 무선 디버깅을 다시 켜면 mDNS로 변경된 IP와 포트를 찾을 수 있습니다.
 
-| HoshiLink · 출력 대상 | 게임에서 선택할 입력 장치 |
-| --- | --- |
-| Steam | Steam Streaming Microphone |
-| [VB-CABLE](https://vb-audio.com/Cable/) | CABLE Output |
+**무선 기기 추가 → QR 코드로 페어링 → 페어링 QR 코드 표시** · USB 승인 다시 시도
+
+기기를 선택하면 검색이 중지됩니다. 다시 연결할 때는 마지막 기기를 우선합니다.
+
+## 마이크 + 카메라 + 스피커
+
+1. **마이크** · 입력 레벨을 확인한 뒤 녹음을 멈추고 Steam 또는 VB-CABLE을 선택하세요. 게임에서 해당 녹음 장치를 지정하세요.
+2. **카메라** · 렌즈를 검색하고 1280 × 720, 30 fps로 시작하세요. 처음에는 관리자 권한으로 Drivers/01-Register.cmd를 실행한 뒤 OBS에서 scrcpy MF 5.2를 선택하세요.
+3. **스피커** · 먼저 볼륨을 낮추세요. 원격 전용 출력은 PC 소리를 일시적으로 끕니다. 세 채널을 함께 쓰려면 로컬 모니터링을 끄고 가상 마이크를 사용하세요.
+
+## 에코 제거 · WebRTC AEC3
+
+PC 음악을 재생할 때는 같은 연결에서 스피커와 마이크를 켜세요. 음성 우선과 원음을 선택하고 AEC3 시간 동기화를 확인하세요. Android에서 직접 재생한 음악에는 참조 신호가 없습니다.
+
+- **AAudio / AudioRecord** → 자동 / PC · WebRTC AEC3 / PC · ♫ 음성 우선 (AEC3) + 원음
+- **AudioRecord** → Android
+- **WAV** · echo 취소를 우회합니다.
+
+## 설정 · WinUI 3
+
+- 모양 → 표시 언어 · 앱을 완전히 종료한 후 다시 열면 언어가 변경됩니다.
+- 앱 테마 · 창 배경 · 트레이 아이콘 · SVG / DPI · 페이지 전환
+- 영업 및 종료 → 창문을 닫을 때 → 항상 묻기 / 트레이로 최소화 / 종료
+- 고급 설정 → 본문 바로가기 · 새로운 QR 코드 수명
+- 장치 및 모니터링 → 개요 새로 고침 간격
+
+트레이에서 창을 복원하세요. 연결이 끊기면 마지막 기기를 먼저 찾습니다. 중지된 세션은 직접 다시 시작하세요.
+
+## 진단 및 도구
+
+실시간 모니터링 → Mic.Aec / Clock / Power · Android 진단 → `Dependencies/LinkHost.exe android` · `HoshiLink.android.v1`
+
+[W09](../../packaging/W09.md) · [W10](../../packaging/W10.md) · [W11](../../packaging/W11.md) · [MicLab](../../lab/GUIDE.md) · [CI](../../.github/workflows/windows.yml)
 
 ## 음성 프리셋
 

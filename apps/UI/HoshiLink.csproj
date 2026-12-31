@@ -15,7 +15,9 @@
 <NuGetAudit>false</NuGetAudit>
 </PropertyGroup>
 <ItemGroup><PackageReference Include="QRCoder" Version="1.6.0" GeneratePathProperty="true" ExcludeAssets="all"/>
-<Reference Include="QRCoder" HintPath="$(PkgQRCoder)/lib/net6.0/QRCoder.dll" Private="true"/><PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001"/></ItemGroup>
+<Reference Include="QRCoder" HintPath="$(PkgQRCoder)/lib/net6.0/QRCoder.dll" Private="true"/>
+<PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="1.8.260803003"/>
+<PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="1.8.260921001"/></ItemGroup>
 <ItemGroup>
 <EmbeddedResource Include="../../assets/icons/HoshiLink-*.svg" LogicalName="%(Filename)%(Extension)"/>
 <Content Include="../../assets/icons/*.ico" Link="Icons/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>

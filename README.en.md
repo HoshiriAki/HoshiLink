@@ -1,66 +1,62 @@
-<div align="center">
-
-![HoshiLink · Android and Windows over USB](assets/hoshilink.svg)
+# HoshiLink · W11
 
 [简体中文](README.md) · [繁體中文](docs/i18n/README.zh-TW.md) · **English** · [日本語](docs/i18n/README.ja.md) · [한국어](docs/i18n/README.ko.md) · [Français](docs/i18n/README.fr.md) · [Deutsch](docs/i18n/README.de.md) · [Español](docs/i18n/README.es.md) · [Português (Brasil)](docs/i18n/README.pt-BR.md) · [Italiano](docs/i18n/README.it.md) · [Русский](docs/i18n/README.ru.md) · [Polski](docs/i18n/README.pl.md) · [Türkçe](docs/i18n/README.tr.md) · [Bahasa Indonesia](docs/i18n/README.id.md) · [Tiếng Việt](docs/i18n/README.vi.md) · [ไทย](docs/i18n/README.th.md)
 
-[Releases](https://github.com/HoshiriAki/HoshiLink/releases) · [Report an issue](https://github.com/HoshiriAki/HoshiLink/issues)
+Use your Android microphone, camera and speaker on Windows via USB or Wi-Fi.
 
-Use an Android phone or tablet as a microphone, webcam or speaker for your Windows PC over one USB cable.
+**[Windows 11 x64 · MSI / ZIP · GitHub Actions](https://github.com/HoshiriAki/HoshiLink/actions/workflows/windows.yml)** · [Quick start](docs/guides/en.md) · [GitHub Releases](https://github.com/HoshiriAki/HoshiLink/releases)
 
-**[↓ Download for Windows 11 x64 · A04.4 portable preview](https://github.com/HoshiriAki/HoshiLink/releases/download/v0.4.4-a04.4/HoshiLink-0.4.4-a04.4-win-x64.zip)**　·　[SHA-256](https://github.com/HoshiriAki/HoshiLink/releases/download/v0.4.4-a04.4/SHA256SUMS.txt)
+Quit the previous tray session. Install the MSI for your account or extract the entire ZIP and run HoshiLink.exe. Drivers are separate.
 
-</div>
+## Devices and overview · USB / Wi-Fi
 
-> [!TIP]
-> You only need the main ZIP for everyday use. The A04.4 Windows interface is in Simplified Chinese. No Android APK is required. Virtual audio devices and camera registration are separate from the portable app.
+Unlock Android and check the USB debugging fingerprint. Retry authorization if no prompt appears. On Android 11+, scan the pairing QR code on a trusted LAN. When wireless debugging is back on, mDNS can find a changed IP address and port.
 
-## Get your mic into a game
+**Add wireless device → Scan QR code → Show pairing QR code** · Retry USB authorization
 
-1. **Connect.** Exit the previous version from the system tray. Extract the whole ZIP to a fresh folder and open `HoshiLink.exe`. Enable USB debugging on Android, connect a data cable and authorize only a trusted PC.
-2. **Listen first.** Select your device, 普通麦克风 (standard mic), 系统默认 (system direction) and 33 ms. Choose 游戏语音 under 人声预设. Select 监听 under 输出到 to listen on headphones. Start the mic. Avoid speaker feedback.
-3. **Route the sound.** Stop the mic and choose 自动 (automatic) or a specific backend. Restart the mic, then choose the matching recording device in your game. Closing the window leaves capture running. Stop capture or exit via the tray when finished.
+Discovery pauses when a device is selected. The last device has priority on reconnection.
 
-| Output in HoshiLink | Input in your game | When to use it |
-|---|---|---|
-| 仅 Steam | Steam Streaming Microphone | Preferred by Auto when available |
-| 仅 VB-CABLE | CABLE Output | Alternative with [VB-CABLE](https://vb-audio.com/Cable/) installed |
-| 监听 | Headphones or a mixer you configure | Local audition without a virtual driver |
+## Microphone + Camera + Speaker
+
+1. **Microphone** · Check the meter, stop capture and select Steam or VB-CABLE. Choose the matching recording device in your game.
+2. **Camera** · Scan lenses and try 1280 × 720 at 30 fps. To register the virtual camera, run Drivers/01-Register.cmd as administrator once, then select scrcpy MF 5.2 in OBS.
+3. **Speaker** · Lower the volume first. Remote-only output temporarily mutes the PC. To run all three streams, use a virtual microphone and turn off local monitoring.
+
+## Echo cancellation · WebRTC AEC3
+
+For music from the PC, use the same connection for playback and capture. Try voice priority with the original preset and check AEC3 timestamp alignment. Music played locally on Android has no reference signal.
+
+- **AAudio / AudioRecord** → Automatic · Recommended / Computer · WebRTC AEC3 / Computer · Music playback (voice priority) + Original · No noise reduction or gain
+- **AudioRecord** → Android system
+- **WAV** · Raw recording bypasses echo cancellation.
+
+## Settings · WinUI 3
+
+- Appearance → Display language · Exit completely and reopen the app to apply the language.
+- App theme · Window background · Tray icon · SVG / DPI · Page transitions
+- Startup and closing → When closing the window → Ask every time / Minimize to system tray / Exit
+- Advanced settings → Show layout guides · New QR code lifetime
+- Devices and monitoring → Overview refresh interval
+
+Restore the window from the tray. After a disconnect, the last device takes priority. Restart stopped sessions manually.
+
+## Diagnostics and tools
+
+Live monitoring → Mic.Aec / Clock / Power · Android diagnostics → `Dependencies/LinkHost.exe android` · `HoshiLink.android.v1`
+
+[W09](packaging/W09.md) · [W10](packaging/W10.md) · [W11](packaging/W11.md) · [MicLab](lab/GUIDE.md) · [CI](.github/workflows/windows.yml)
 
 ## Pick a voice preset
 
 | Preset | Noise reduction | Adaptive volume | Trim |
 |---|---|---|---:|
-| 原声 · Original | Off | Off | 0 dB |
-| 游戏语音 · Gaming | Fixed RNNoise | On | 0 dB |
-| 安静直播 · Quiet streaming | Fixed RNNoise | Off | +9 dB |
-| 固定降噪 · Noise reduction only | Fixed RNNoise | Off | 0 dB |
+| Original | Off | Off | 0 dB |
+| Gaming | Fixed RNNoise | On | 0 dB |
+| Quiet streaming | Fixed RNNoise | Off | +9 dB |
+| Noise reduction only | Fixed RNNoise | Off | 0 dB |
 
-Switch between Gaming and Noise reduction only while saying the same sentence to judge the volume control. Reduce trim if the limiter keeps engaging. Enable 动态强度 for an optional blend that lets more of the original voice through. You can fine-tune any preset live without changing the input or output device.
+Switch between Gaming and Noise reduction only while saying the same sentence to judge the volume control. Reduce trim if the limiter keeps engaging. Enable dynamic strength for an optional blend that lets more of the original voice through. You can fine-tune any preset live without changing the input or output device.
 
-## Camera and speaker
-
-- **VTube Studio or OBS.** First-time camera users run `Drivers/01-Register.cmd` as administrator once. Existing 0.3.5 registrations can stay. For 0.3.3 or 0.3.4, unregister the old component first using `Drivers/99-Unregister.cmd`. Run the app as a regular user. Scan lenses (扫描镜头), pick a resolution and frame rate, choose 自动协商 and start the camera. Select the device containing `scrcpy MF 5.2` in the receiving app.
-- **Play PC sound on Android.** Lower the tablet volume first. Under 平板扬声器 choose a Windows playback device. 仅平板输出 mutes the selected local output for all apps while active.
-
-<details>
-<summary><strong>Troubleshooting and preview limits</strong></summary>
-
-- If listening works but your game is silent, check that both virtual endpoints exist and use 48 kHz stereo. Avoid stacking multiple automatic gain controls.
-- For periodic stutter with the screen off, stop the mic and try experimental AAudio on Android 12+ ARM64 with the standard mic and system direction. Noise levels vary. The 33 ms setting is a buffer target, not a latency measurement.
-- Previous tests found occasional audio padding, Steam return shifts and camera access errors in some environments. A04.4 keeps the existing transport and camera paths. For `frame_file 80070005`, include the stage and version in a report.
-- Remove serial numbers, local paths, recordings and face footage before sharing diagnostics.
-
-</details>
-
-<details>
-<summary><strong>Development and optional downloads</strong></summary>
-
-[Release assets](https://github.com/HoshiriAki/HoshiLink/releases/tag/v0.4.4-a04.4) include MicLab for optional audio experiments and library-sources for corresponding third-party sources. The main archive includes project source and notices. Extended desktop support is on hold.
-
-[Windows build](.github/workflows/windows.yml) · [Actions](https://github.com/HoshiriAki/HoshiLink/actions/workflows/windows.yml) · [Project discussion](https://github.com/HoshiriAki/HoshiLink/issues/3)
-
-</details>
 
 ## Credits and license
 

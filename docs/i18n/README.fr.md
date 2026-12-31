@@ -1,23 +1,50 @@
-# HoshiLink
+# HoshiLink · W11
 
 [简体中文](../../README.md) · [繁體中文](../../docs/i18n/README.zh-TW.md) · [English](../../README.en.md) · [日本語](../../docs/i18n/README.ja.md) · [한국어](../../docs/i18n/README.ko.md) · **Français** · [Deutsch](../../docs/i18n/README.de.md) · [Español](../../docs/i18n/README.es.md) · [Português (Brasil)](../../docs/i18n/README.pt-BR.md) · [Italiano](../../docs/i18n/README.it.md) · [Русский](../../docs/i18n/README.ru.md) · [Polski](../../docs/i18n/README.pl.md) · [Türkçe](../../docs/i18n/README.tr.md) · [Bahasa Indonesia](../../docs/i18n/README.id.md) · [Tiếng Việt](../../docs/i18n/README.vi.md) · [ไทย](../../docs/i18n/README.th.md)
 
-Utilisez votre téléphone ou tablette Android comme microphone, caméra ou haut-parleur sous Windows avec un câble USB.
+Utilisez votre microphone, appareil photo et haut-parleur Android sur Windows via USB ou Wi-Fi.
 
-**[↓ Télécharger · Windows 11 x64 · A04.4](https://github.com/HoshiriAki/HoshiLink/releases/download/v0.4.4-a04.4/HoshiLink-0.4.4-a04.4-win-x64.zip)** · [SHA-256](https://github.com/HoshiriAki/HoshiLink/releases/download/v0.4.4-a04.4/SHA256SUMS.txt) · [GitHub Issues](https://github.com/HoshiriAki/HoshiLink/issues)
+**[Windows 11 x64 · MSI / ZIP · GitHub Actions](https://github.com/HoshiriAki/HoshiLink/actions/workflows/windows.yml)** · [Guide rapide](../../docs/guides/fr.md) · [GitHub Releases](https://github.com/HoshiriAki/HoshiLink/releases)
 
-> Cette préversion est en chinois simplifié. Aucune installation d’APK sur Android.
+Quittez l’ancienne version depuis la zone de notification. Installez le MSI pour votre compte ou extrayez tout le ZIP et lancez HoshiLink.exe. Les pilotes sont séparés.
 
-## Premiers pas
+## Appareils et aperçu · USB / Wi-Fi
 
-1. Quittez la version précédente depuis la zone de notification. Décompressez le ZIP dans un nouveau dossier. Activez le débogage USB sur Android et branchez un câble de données. Autorisez uniquement un PC de confiance.
-2. `HoshiLink.exe` → Sélectionnez l’appareil, le micro standard et un tampon de 33 ms. Écoutez au casque, arrêtez le micro, choisissez la sortie et relancez le micro.
-3. Choisissez le même appareil d'enregistrement dans votre application de jeu ou de chat vocal.
+Déverrouillez Android et vérifiez l’empreinte du PC pour le débogage USB. Relancez la demande si nécessaire. Sous Android 11 ou plus, scannez le QR sur le même réseau local de confiance. À la réactivation du débogage sans fil, mDNS peut retrouver la nouvelle IP et le nouveau port.
 
-| HoshiLink · Sortie | Entrée dans le jeu |
-| --- | --- |
-| Steam | Steam Streaming Microphone |
-| [VB-CABLE](https://vb-audio.com/Cable/) | CABLE Output |
+**Ajouter un appareil sans fil → Associer par QR code → Afficher le QR code** · Réessayer l’autorisation USB
+
+La recherche s’arrête à la sélection d’un appareil. Le dernier appareil est prioritaire à la reconnexion.
+
+## Microphone + Caméra + Haut-parleur
+
+1. **Microphone** · Vérifiez le niveau, arrêtez la capture et sélectionnez Steam ou VB-CABLE. Choisissez l’entrée correspondante dans le jeu.
+2. **Caméra** · Recherchez les objectifs et essayez 1280 × 720 à 30 fps. Exécutez une fois Drivers/01-Register.cmd en tant qu’administrateur, puis sélectionnez scrcpy MF 5.2 dans OBS.
+3. **Haut-parleur** · Baissez le volume. La sortie distante seule coupe temporairement le son du PC. Pour les trois flux simultanés, désactivez l’écoute locale et utilisez un micro virtuel.
+
+## Annulation d’écho · WebRTC AEC3
+
+Pour écouter de la musique du PC, utilisez la même connexion pour les deux sens. Essayez la priorité à la voix et le son original. Vérifiez la synchronisation AEC3. La musique lue directement sur Android ne fournit aucun signal de référence.
+
+- **AAudio / AudioRecord** → Automatique / PC · WebRTC AEC3 / PC · ♫ Priorité à la voix (AEC3) + Son original
+- **AudioRecord** → Android
+- **WAV** · L'enregistrement brut contourne l'annulation de l'écho.
+
+## Paramètres · WinUI 3
+
+- Apparence → Langue d’affichage · Quittez complètement l’application, puis relancez-la pour changer la langue.
+- Thème · Fond de la fenêtre · Icône de notification · SVG / DPI · Transitions des pages
+- Démarrage et fermeture → Lorsque vous fermez la fenêtre → Toujours demander / Réduire dans la barre / Quitter
+- Paramètres avancés → Afficher les guides de mise en page · Nouvelle durée de vie du code QR
+- Dispositifs et surveillance → Aperçu de l'intervalle de rafraichissement
+
+Restaurez la fenêtre depuis la zone de notification. Après une coupure, le dernier appareil est prioritaire. Relancez les sessions arrêtées.
+
+## Diagnostic et outils
+
+Suivi en direct → Mic.Aec / Clock / Power · Diagnostics Android → `Dependencies/LinkHost.exe android` · `HoshiLink.android.v1`
+
+[W09](../../packaging/W09.md) · [W10](../../packaging/W10.md) · [W11](../../packaging/W11.md) · [MicLab](../../lab/GUIDE.md) · [CI](../../.github/workflows/windows.yml)
 
 ## Préréglage vocal
 

@@ -18,8 +18,10 @@ with tempfile.TemporaryDirectory() as temp:
         if sha(a.cable)!='bc44e8974191a5a2427d6c979e2dab08dbb09925f3f435dfa2f0ba3e45b6eb90':
             raise SystemExit('Unexpected VB-CABLE archive')
         shutil.copyfile(a.cable,d/'Drivers/VBCABLE_Driver_Pack46.zip')
-    for n in ('HoshiLink.exe','LinkHost.exe','LinkHost.dll','HoshiLink.dll','scrcpy-mf.exe','HoshiAEC.dll','Speaker.exe','hoshilink-speaker.jar','Broker.exe','Probe.exe','Formats.exe','Pattern.exe','ScrcpySource.dll','scrcpy-server','adb.exe','SDL3.dll','avcodec-63.dll','Microsoft.UI.Xaml.Controls.pri','resources.pri'):
+    for n in ('HoshiLink.exe','LinkHost.exe','LinkHost.dll','HoshiLink.dll','scrcpy-mf.exe','HoshiAEC.dll','QRCoder.dll','Speaker.exe','hoshilink-speaker.jar','Broker.exe','Probe.exe','Formats.exe','Pattern.exe','ScrcpySource.dll','scrcpy-server','adb.exe','SDL3.dll','avcodec-63.dll','Microsoft.UI.Xaml.Controls.pri','resources.pri'):
         if not (deps/n).is_file():raise SystemExit('Missing '+n)
+    assert len(list((d/'Docs').glob('START-HERE.*.md')))==16
+    assert not any((deps/f).exists() for f in ('DirectML.dll','onnxruntime.dll'))
     for n in ('LICENSE','THIRD_PARTY.md'):shutil.copy2(root/n,d/"Docs"/n)
     (d/'Source').mkdir()
     for cmd in ('01-Register.cmd','99-Unregister.cmd'):

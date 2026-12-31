@@ -1,31 +1,50 @@
-<div align="center">
-
-![HoshiLink · 用一根 USB 線連線 Android 與 Windows](../../assets/hoshilink.svg)
+# HoshiLink · W11
 
 [简体中文](../../README.md) · **繁體中文** · [English](../../README.en.md) · [日本語](../../docs/i18n/README.ja.md) · [한국어](../../docs/i18n/README.ko.md) · [Français](../../docs/i18n/README.fr.md) · [Deutsch](../../docs/i18n/README.de.md) · [Español](../../docs/i18n/README.es.md) · [Português (Brasil)](../../docs/i18n/README.pt-BR.md) · [Italiano](../../docs/i18n/README.it.md) · [Русский](../../docs/i18n/README.ru.md) · [Polski](../../docs/i18n/README.pl.md) · [Türkçe](../../docs/i18n/README.tr.md) · [Bahasa Indonesia](../../docs/i18n/README.id.md) · [Tiếng Việt](../../docs/i18n/README.vi.md) · [ไทย](../../docs/i18n/README.th.md)
 
-[使用指南](../../packaging/START-HERE.md) · [版本記錄](https://github.com/HoshiriAki/HoshiLink/releases) · [反饋問題](https://github.com/HoshiriAki/HoshiLink/issues)
+透過 USB 或 Wi-Fi，在 Windows 上使用 Android 裝置的麥克風、相機和揚聲器。
 
-把 Android 手機或平板接到電腦，開麥打遊戲、用前攝做面捕，或讓平板播放電腦聲音。
+**[Windows 11 x64 · MSI / ZIP · GitHub Actions](https://github.com/HoshiriAki/HoshiLink/actions/workflows/windows.yml)** · [使用嚮導](../../docs/guides/zh-TW.md) · [GitHub Releases](https://github.com/HoshiriAki/HoshiLink/releases)
 
-**[↓ 下載 Windows 11 x64 便攜版 · A04.4 預覽](https://github.com/HoshiriAki/HoshiLink/releases/download/v0.4.4-a04.4/HoshiLink-0.4.4-a04.4-win-x64.zip)**　·　[SHA-256](https://github.com/HoshiriAki/HoshiLink/releases/download/v0.4.4-a04.4/SHA256SUMS.txt)
+先從系統匣結束舊版。用 MSI 為目前使用者安裝，或完整解壓縮 ZIP 後執行 HoshiLink.exe。驅動程式另裝。
 
-</div>
+## 裝置與概覽 · USB / Wi-Fi
 
-> [!TIP]
-> 日常使用只下載上面的主包。無需在 Android 上安裝 APK。Windows 虛擬麥克風需要已有的音訊端點，首次使用虛擬攝像頭需要單獨註冊。介面為簡體中文。
+先解鎖 Android，再核對 USB 偵錯授權指紋。若未出現提示，請重試授權。Android 11+ 可在同一可信任區域網路掃碼配對。重新開啟無線偵錯後，mDNS 可找到新的 IP 和連接埠。
 
-## 三步開麥
+**新增無線裝置 → 掃碼配對 → 顯示配對QR 碼** · 重試 USB 授權
 
-1. **連線**　退出舊版托盤後臺，完整解壓到新目錄。用 USB 資料線接入平板，開啟開發者選項中的 USB 除錯，只在自己的電腦上允許授權。
-2. **選聲音**　開啟根目錄的 `HoshiLink.exe`，選擇裝置。推薦普通麥克風、系統方向、33 ms 和「遊戲語音」。戴耳機選「監聽」可先試聽，無需虛擬驅動。
-3. **送入遊戲**　停麥後把「輸出到」切至自動或指定後端，重新開麥，在遊戲或語音軟體中選擇下表對應的錄音裝置。關閉視窗會保留後臺採集，結束使用請停麥或從托盤退出。
+選中裝置後暫停查詢。斷開後優先連線上次使用的裝置。
 
-| HoshiLink 輸出 | 遊戲或通話軟體的麥克風 | 適用情況 |
-|---|---|---|
-| 僅 Steam | Steam Streaming Microphone | 已安裝並可用，自動模式優先 |
-| 僅 VB-CABLE | CABLE Output | 已安裝 [VB-CABLE](https://vb-audio.com/Cable/) 時的備選 |
-| 監聽 | 耳機或自行配置的混音軟體 | 對比音色，避免外放回授 |
+## 麥克風 + 相機 + 揚聲器
+
+1. **麥克風** · 先確認音量表有反應，再停止擷取並選擇 Steam 或 VB-CABLE。在遊戲中選取對應的錄音裝置。
+2. **相機** · 掃描鏡頭，先試 1280 × 720、30 fps。首次使用虛擬相機時，以系統管理員身分執行 Drivers/01-Register.cmd，再於 OBS 選擇 scrcpy MF 5.2。
+3. **揚聲器** · 先調低音量。僅遠端輸出會暫時將電腦靜音。三路並行時請使用虛擬麥克風並關閉本機監聽。
+
+## 回聲消除 · WebRTC AEC3
+
+播放電腦音樂時，透過同一連線開啟喇叭和麥克風。選擇人聲優先與原聲，查看 AEC3 時間戳記對齊狀態。Android 本機音樂沒有參考訊號。
+
+- **AAudio / AudioRecord** → 自動 · 推薦 / 電腦端 · WebRTC AEC3 / 電腦端 · 音樂外放（人聲優先） + 原聲 · 關閉降噪與增益
+- **AudioRecord** → Android 系統
+- **WAV** · 原音取樣不啟用回聲消除。
+
+## 設定 · WinUI 3
+
+- 外觀 → 介面語言 · 完全退出後重新開啟即可應用語言設定。
+- 應用主題 · 視窗背景 · 托盤圖示 · SVG / DPI · 頁面切換動畫
+- 啟動與關閉 → 點選視窗關閉按鈕時 → 每次詢問 / 最小化到系統托盤 / 完全退出
+- 高階設定 → 顯示佈局輔助線 · 新QR 碼有效期
+- 裝置與監控 → 概覽更新間隔
+
+從系統匣還原視窗。斷線後會優先尋找上次的裝置，已停止的工作階段需手動重新啟動。
+
+## 診斷與工具
+
+實時監控 → Mic.Aec / Clock / Power · Android 診斷 → `Dependencies/LinkHost.exe android` · `HoshiLink.android.v1`
+
+[W09](../../packaging/W09.md) · [W10](../../packaging/W10.md) · [W11](../../packaging/W11.md) · [MicLab](../../lab/GUIDE.md) · [CI](../../.github/workflows/windows.yml)
 
 ## 選一個適合房間的聲音
 
@@ -38,31 +57,6 @@
 
 打遊戲時先試「遊戲語音」。想聽自動音量的區別，切到「固定降噪」對比同一句話。近講或限幅計數持續增加時，降低手動增益。想多保留一點原聲，可在降噪開啟時勾選「動態強度」。這些設定可在開麥時調整，不改變採集裝置和輸出路由。
 
-## 再接上攝像頭或揚聲器
-
-- **VTube Studio / OBS**　首次按[註冊說明](../../packaging/CAMERA.md)操作，已註冊 0.3.5 的使用者無需重灌。掃描鏡頭，選尺寸和幀率，開「自動協商」，再在客戶端選擇 `scrcpy MF 5.2`。只用麥克風可跳過註冊。
-- **平板揚聲器**　先降低平板音量，再選電腦上的播放裝置。「僅平板輸出」會影響該裝置的全部本地聲音。[回傳指南](../../docs/P04.md)
-
-<details>
-<summary><strong>沒有聲音、熄屏卡頓或相機無法啟動？</strong></summary>
-
-- 查不到麥克風時，先用耳機監聽，再檢查虛擬播放和錄音端是否齊全、均為 48 kHz 雙聲道。Steam 的正增益由程式嘗試補償，避免疊加多個自動增益。
-- 熄屏出現週期性卡頓時，可停麥後嘗試實驗性 AAudio（Android 12+ ARM64，普通麥克風、系統方向）。不同裝置底噪會有差異。33 ms 是目標緩衝值。
-- 本版沿用既有音訊傳輸和相機實現。歷史測試仍有執行補零、Steam 返回波形錯位和部分環境的 `frame_file 80070005`。遇到後者請記錄失敗階段和版本，勿手動刪除在用幀檔案。
-- [診斷指南](../../packaging/START-HERE.md) · [音訊處理說明](../../packaging/A04.md)。公開反饋請去掉裝置標識、個人路徑、錄音和人臉影片。
-
-</details>
-
-<details>
-<summary><strong>開發、構建與其他下載</strong></summary>
-
-[全部製品](https://github.com/HoshiriAki/HoshiLink/releases/tag/v0.4.4-a04.4)中的 MicLab 用於可選的離線對照和取樣，library-sources 提供第三方庫對應原始碼。主包也含專案原始碼和許可宣告。
-
-[原生構建流程](../../.github/workflows/windows.yml) · [Actions](https://github.com/HoshiriAki/HoshiLink/actions/workflows/windows.yml) · [Mic Lab](../../lab/GUIDE.md) · [歷史路線圖](../../docs/ROADMAP.md) · [專案討論](https://github.com/HoshiriAki/HoshiLink/issues/3)
-
-擴充套件桌面暫緩。請勿將預覽版測試結果視為所有機型的相容性承諾。
-
-</details>
 
 ## 致謝與許可
 

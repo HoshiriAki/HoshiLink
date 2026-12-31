@@ -1,23 +1,50 @@
-# HoshiLink
+# HoshiLink · W11
 
 [简体中文](../../README.md) · [繁體中文](../../docs/i18n/README.zh-TW.md) · [English](../../README.en.md) · [日本語](../../docs/i18n/README.ja.md) · [한국어](../../docs/i18n/README.ko.md) · [Français](../../docs/i18n/README.fr.md) · [Deutsch](../../docs/i18n/README.de.md) · [Español](../../docs/i18n/README.es.md) · [Português (Brasil)](../../docs/i18n/README.pt-BR.md) · [Italiano](../../docs/i18n/README.it.md) · [Русский](../../docs/i18n/README.ru.md) · [Polski](../../docs/i18n/README.pl.md) · **Türkçe** · [Bahasa Indonesia](../../docs/i18n/README.id.md) · [Tiếng Việt](../../docs/i18n/README.vi.md) · [ไทย](../../docs/i18n/README.th.md)
 
-Android telefonunuzu veya tabletinizi USB üzerinden Windows için mikrofon, kamera ya da hoparlör olarak kullanın.
+Android cihazınızın mikrofonunu, kamerasını ve hoparlörünü USB veya Wi-Fi üzerinden Windows’ta kullanın.
 
-**[↓ İndir · Windows 11 x64 · A04.4](https://github.com/HoshiriAki/HoshiLink/releases/download/v0.4.4-a04.4/HoshiLink-0.4.4-a04.4-win-x64.zip)** · [SHA-256](https://github.com/HoshiriAki/HoshiLink/releases/download/v0.4.4-a04.4/SHA256SUMS.txt) · [GitHub Issues](https://github.com/HoshiriAki/HoshiLink/issues)
+**[Windows 11 x64 · MSI / ZIP · GitHub Actions](https://github.com/HoshiriAki/HoshiLink/actions/workflows/windows.yml)** · [Hızlı başlangıç](../../docs/guides/tr.md) · [GitHub Releases](https://github.com/HoshiriAki/HoshiLink/releases)
 
-> Bu önizleme sürümünün arayüzü basitleştirilmiş Çincedir. Android’e APK yüklemek gerekmez.
+Önceki sürümü sistem tepsisinden kapatın. MSI ile kendi hesabınıza kurun veya ZIP dosyasını tamamen açıp HoshiLink.exe dosyasını çalıştırın. Sürücüler ayrı kurulur.
 
-## İlk adımlar
+## Cihazlar ve genel bakış · USB / Wi-Fi
 
-1. Önceki sürümü sistem tepsisinden kapatın ve ZIP dosyasını yeni bir klasöre çıkarın. Android’de USB hata ayıklamayı açıp veri kablosunu bağlayın. Yalnızca güvendiğiniz bilgisayarlara izin verin.
-2. `HoshiLink.exe` → Cihazı, standart mikrofonu ve 33 ms arabelleği seçin. Kulaklıkla deneyin, mikrofonu durdurun, çıkışı seçin ve mikrofonu yeniden açın.
-3. Oyununuzda veya ses sohbet uygulamanızda aynı kayıt cihazı seçin.
+Android kilidini açıp USB hata ayıklama anahtarının parmak izini doğrulayın. Gerekirse yetkilendirmeyi tekrar deneyin. Android 11 ve üzerinde aynı güvenilir yerel ağda QR kodunu tarayın. Kablosuz hata ayıklamayı tekrar açınca mDNS yeni IP ve bağlantı noktasını bulabilir.
 
-| HoshiLink · Çıkış | Oyundaki giriş |
-| --- | --- |
-| Steam | Steam Streaming Microphone |
-| [VB-CABLE](https://vb-audio.com/Cable/) | CABLE Output |
+**Kablosuz cihaz ekle → QR ile eşleştir → QR kodunu göster** · USB iznini yeniden iste
+
+Cihaz seçildiğinde arama duraklar. Yeniden bağlanırken son cihaza öncelik verilir.
+
+## Mikrofon + Kamera + Hoparlör
+
+1. **Mikrofon** · Seviyeyi kontrol edin, kaydı durdurup Steam veya VB-CABLE seçin. Oyunda ilgili giriş aygıtını seçin.
+2. **Kamera** · Kameraları tarayın ve 1280 × 720, 30 fps deneyin. Drivers/01-Register.cmd dosyasını bir kez yönetici olarak çalıştırın ve OBS içinde scrcpy MF 5.2 seçin.
+3. **Hoparlör** · Önce sesi kısın. Yalnızca uzak çıkış bilgisayarı geçici olarak sessize alır. Üç akış için yerel dinlemeyi kapatıp sanal mikrofon kullanın.
+
+## Yankı giderme · WebRTC AEC3
+
+Bilgisayardan müzik çalarken iki yönde de aynı bağlantıyı kullanın. Konuşma önceliğini özgün sesle deneyip AEC3 zaman eşlemesini kontrol edin. Android üzerinde çalan müzik için referans sinyali yoktur.
+
+- **AAudio / AudioRecord** → Otomatik / PC · WebRTC AEC3 / PC · ♫ Ses önceliği (AEC3) + Orijinal ses
+- **AudioRecord** → Android
+- **WAV** · Raw kaydı yankı iptal eder.
+
+## Ayarlar · WinUI 3
+
+- Görünüm → Arayüz dili · Dili değiştirmek için uygulamadan tamamen çıkıp yeniden açın.
+- Tema · Pencere arka plan · Tepsi simgesi · SVG / DPI · Sayfa geçişleri
+- Startup ve kapanış → Pencereyi kapatdığınızda → Her zaman sor / Tepsiye küçült / Çıkış
+- Gelişmiş ayarlar → Gösterme kılavuzları · Yeni QR kodu ömür boyu
+- Cihazlar ve izleme → Genel Bakış yenileme aralığı
+
+Pencereyi sistem tepsisinden geri açın. Bağlantı kesilirse son cihaza öncelik verilir. Duran oturumları elle yeniden başlatın.
+
+## Tanılama ve araçlar
+
+Canlı izleme → Mic.Aec / Clock / Power · Android tanıları → `Dependencies/LinkHost.exe android` · `HoshiLink.android.v1`
+
+[W09](../../packaging/W09.md) · [W10](../../packaging/W10.md) · [W11](../../packaging/W11.md) · [MicLab](../../lab/GUIDE.md) · [CI](../../.github/workflows/windows.yml)
 
 ## Ses profili
 

@@ -25,6 +25,8 @@ jobs:
           foreach ($file in (Get-ChildItem packaging/*.ps1,tools/*.ps1)) { $null = [scriptblock]::Create((Get-Content $file.FullName -Raw)) }
           python tools/generate.py --check
           if ($LASTEXITCODE) { exit 1 }
+          python tests/catalogs.py
+          if ($LASTEXITCODE) { exit 1 }
           dotnet run --project lab/LocaleCheck
           if ($LASTEXITCODE) { exit 1 }
           dotnet run --project tests
@@ -45,6 +47,10 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           python -c "import subprocess, pathlib; pathlib.Path('work/ref.wav').write_bytes(subprocess.check_output(['work/pcm.exe']))"
           ./dist/LinkHost.exe analyze work/ref.wav
+      - uses: actions/cache@v4
+        with:
+          path: native/aec3/win/HoshiAEC.dll
+          key: aec3-win-x64-zig0141-${{ hashFiles('native/aec3.zip', 'tools/windows.py') }}
       - name: Native scrcpy, MF and NV12
         timeout-minutes: 30
         run: python tools/windows.py

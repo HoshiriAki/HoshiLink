@@ -1,31 +1,50 @@
-<div align="center">
-
-![HoshiLink · 用一根 USB 线连接 Android 与 Windows](assets/hoshilink.svg)
+# HoshiLink · W11
 
 **简体中文** · [繁體中文](docs/i18n/README.zh-TW.md) · [English](README.en.md) · [日本語](docs/i18n/README.ja.md) · [한국어](docs/i18n/README.ko.md) · [Français](docs/i18n/README.fr.md) · [Deutsch](docs/i18n/README.de.md) · [Español](docs/i18n/README.es.md) · [Português (Brasil)](docs/i18n/README.pt-BR.md) · [Italiano](docs/i18n/README.it.md) · [Русский](docs/i18n/README.ru.md) · [Polski](docs/i18n/README.pl.md) · [Türkçe](docs/i18n/README.tr.md) · [Bahasa Indonesia](docs/i18n/README.id.md) · [Tiếng Việt](docs/i18n/README.vi.md) · [ไทย](docs/i18n/README.th.md)
 
-[使用指南](packaging/START-HERE.md) · [版本记录](https://github.com/HoshiriAki/HoshiLink/releases) · [反馈问题](https://github.com/HoshiriAki/HoshiLink/issues)
+通过 USB 或 Wi-Fi，在 Windows 上使用 Android 设备的麦克风、摄像头和扬声器。
 
-把 Android 手机或平板接到电脑，开麦打游戏、用前摄做面捕，或让平板播放电脑声音。
+**[Windows 11 x64 · MSI / ZIP · GitHub Actions](https://github.com/HoshiriAki/HoshiLink/actions/workflows/windows.yml)** · [使用向导](docs/guides/zh-CN.md) · [GitHub Releases](https://github.com/HoshiriAki/HoshiLink/releases)
 
-**[↓ 下载 Windows 11 x64 便携版 · A04.4 预览](https://github.com/HoshiriAki/HoshiLink/releases/download/v0.4.4-a04.4/HoshiLink-0.4.4-a04.4-win-x64.zip)**　·　[SHA-256](https://github.com/HoshiriAki/HoshiLink/releases/download/v0.4.4-a04.4/SHA256SUMS.txt)
+退出旧版托盘进程。用 MSI 安装到当前用户，或完整解压 ZIP 后运行 HoshiLink.exe。驱动另装。
 
-</div>
+## 设备与概览 · USB / Wi-Fi
 
-> [!TIP]
-> 日常使用只下载上面的主包。无需在 Android 上安装 APK。Windows 虚拟麦克风需要已有的音频端点，首次使用虚拟摄像头需要单独注册。A04.4 的软件界面为简体中文。
+USB 连接前请解锁 Android 并核对授权指纹。没有弹窗时重试授权。Android 11+ 可在同一可信局域网内扫描配对二维码。重开无线调试后，mDNS 可发现变化后的 IP 和端口。
 
-## 三步开麦
+**添加无线设备 → 扫码配对 → 显示配对二维码** · 重试 USB 授权
 
-1. **连接**　退出旧版托盘后台，完整解压到新目录。用 USB 数据线接入平板，开启开发者选项中的 USB 调试，只在自己的电脑上允许授权。
-2. **选声音**　打开根目录的 `HoshiLink.exe`，选择设备。推荐普通麦克风、系统方向、33 ms 和「游戏语音」。戴耳机选「监听」可先试听，无需虚拟驱动。
-3. **送入游戏**　停麦后把「输出到」切至自动或指定后端，重新开麦，在游戏或语音软件中选择下表对应的录音设备。关闭窗口会保留后台采集，结束使用请停麦或从托盘退出。
+选中设备后暂停查找。断开后优先连接上次使用的设备。
 
-| HoshiLink 输出 | 游戏或通话软件的麦克风 | 适用情况 |
-|---|---|---|
-| 仅 Steam | Steam Streaming Microphone | 已安装并可用，自动模式优先 |
-| 仅 VB-CABLE | CABLE Output | 已安装 [VB-CABLE](https://vb-audio.com/Cable/) 时的备选 |
-| 监听 | 耳机或自行配置的混音软件 | 对比音色，避免外放回授 |
+## 麦克风 + 摄像头 + 扬声器
+
+1. **麦克风** · 先看电平，再停止采集并选择 Steam 或 VB-CABLE。在游戏里选择对应的录音设备。
+2. **摄像头** · 扫描镜头，先试 1280 × 720、30 fps。首次使用虚拟摄像头时，以管理员身份运行 Drivers/01-Register.cmd，再在 OBS 中选择 scrcpy MF 5.2。
+3. **扬声器** · 先调低音量。仅远端输出会暂时静音电脑。三路并发时用虚拟麦克风，关闭本地监听。
+
+## 回声消除 · WebRTC AEC3
+
+外放电脑音乐时，在同一连接上开启扬声器和麦克风。选择人声优先与原声，观察 AEC3 时间戳对齐状态。Android 本地音乐没有参考信号。
+
+- **AAudio / AudioRecord** → 自动 · 推荐 / 电脑端 · WebRTC AEC3 / 电脑端 · 音乐外放（人声优先） + 原声 · 关闭降噪与增益
+- **AudioRecord** → Android 系统
+- **WAV** · 原音采样不启用回声消除。
+
+## 设置 · WinUI 3
+
+- 外观 → 界面语言 · 完全退出后重新打开即可应用语言设置。
+- 应用主题 · 窗口背景 · 托盘图标 · SVG / DPI · 页面切换动画
+- 启动与关闭 → 点击窗口关闭按钮时 → 每次询问 / 最小化到系统托盘 / 完全退出
+- 高级设置 → 显示布局辅助线 · 新二维码有效期
+- 设备与监控 → 概览更新间隔
+
+托盘可恢复窗口。设备断开后会优先查找上次设备，已停止的会话需手动重启。
+
+## 诊断与工具
+
+实时监控 → Mic.Aec / Clock / Power · Android 诊断 → `Dependencies/LinkHost.exe android` · `HoshiLink.android.v1`
+
+[W09](packaging/W09.md) · [W10](packaging/W10.md) · [W11](packaging/W11.md) · [MicLab](lab/GUIDE.md) · [CI](.github/workflows/windows.yml)
 
 ## 选一个适合房间的声音
 
@@ -38,31 +57,6 @@
 
 打游戏时先试「游戏语音」。想听自动音量的区别，切到「固定降噪」对比同一句话。近讲或限幅计数持续增加时，降低手动增益。想多保留一点原声，可在降噪开启时勾选「动态强度」。这些设置可在开麦时调整，不改变采集设备和输出路由。
 
-## 再接上摄像头或扬声器
-
-- **VTube Studio / OBS**　首次按[注册说明](packaging/CAMERA.md)操作，已注册 0.3.5 的用户无需重装。扫描镜头，选尺寸和帧率，开「自动协商」，再在客户端选择 `scrcpy MF 5.2`。只用麦克风可跳过注册。
-- **平板扬声器**　先降低平板音量，再选电脑上的播放设备。「仅平板输出」会影响该设备的全部本地声音。[回传指南](docs/P04.md)
-
-<details>
-<summary><strong>没有声音、熄屏卡顿或相机无法启动？</strong></summary>
-
-- 查不到麦克风时，先用耳机监听，再检查虚拟播放和录音端是否齐全、均为 48 kHz 双声道。Steam 的正增益由程序尝试补偿，避免叠加多个自动增益。
-- 熄屏出现周期性卡顿时，可停麦后尝试实验性 AAudio（Android 12+ ARM64，普通麦克风、系统方向）。不同设备底噪会有差异。33 ms 是目标缓冲值。
-- 本版沿用既有音频传输和相机实现。历史测试仍有运行补零、Steam 返回波形错位和部分环境的 `frame_file 80070005`。遇到后者请记录失败阶段和版本，勿手动删除在用帧文件。
-- [诊断指南](packaging/START-HERE.md) · [音频处理说明](packaging/A04.md)。公开反馈请去掉设备标识、个人路径、录音和人脸视频。
-
-</details>
-
-<details>
-<summary><strong>开发、构建与其他下载</strong></summary>
-
-[全部制品](https://github.com/HoshiriAki/HoshiLink/releases/tag/v0.4.4-a04.4)中的 MicLab 用于可选的离线对照和采样，library-sources 提供第三方库对应源码。主包也含项目源码和许可声明。
-
-[原生构建流程](.github/workflows/windows.yml) · [Actions](https://github.com/HoshiriAki/HoshiLink/actions/workflows/windows.yml) · [Mic Lab](lab/GUIDE.md) · [历史路线图](docs/ROADMAP.md) · [项目讨论](https://github.com/HoshiriAki/HoshiLink/issues/3)
-
-扩展桌面暂缓。请勿将预览版测试结果视为所有机型的兼容性承诺。
-
-</details>
 
 ## 致谢与许可
 

@@ -1,23 +1,50 @@
-# HoshiLink
+# HoshiLink · W11
 
 [简体中文](../../README.md) · [繁體中文](../../docs/i18n/README.zh-TW.md) · [English](../../README.en.md) · [日本語](../../docs/i18n/README.ja.md) · [한국어](../../docs/i18n/README.ko.md) · [Français](../../docs/i18n/README.fr.md) · [Deutsch](../../docs/i18n/README.de.md) · [Español](../../docs/i18n/README.es.md) · [Português (Brasil)](../../docs/i18n/README.pt-BR.md) · [Italiano](../../docs/i18n/README.it.md) · [Русский](../../docs/i18n/README.ru.md) · [Polski](../../docs/i18n/README.pl.md) · [Türkçe](../../docs/i18n/README.tr.md) · **Bahasa Indonesia** · [Tiếng Việt](../../docs/i18n/README.vi.md) · [ไทย](../../docs/i18n/README.th.md)
 
-Gunakan ponsel atau tablet Android sebagai mikrofon, kamera, atau speaker di Windows melalui USB.
+Gunakan mikrofon, kamera, dan speaker Android di Windows melalui USB atau Wi-Fi.
 
-**[↓ Unduh · Windows 11 x64 · A04.4](https://github.com/HoshiriAki/HoshiLink/releases/download/v0.4.4-a04.4/HoshiLink-0.4.4-a04.4-win-x64.zip)** · [SHA-256](https://github.com/HoshiriAki/HoshiLink/releases/download/v0.4.4-a04.4/SHA256SUMS.txt) · [GitHub Issues](https://github.com/HoshiriAki/HoshiLink/issues)
+**[Windows 11 x64 · MSI / ZIP · GitHub Actions](https://github.com/HoshiriAki/HoshiLink/actions/workflows/windows.yml)** · [Panduan awal](../../docs/guides/id.md) · [GitHub Releases](https://github.com/HoshiriAki/HoshiLink/releases)
 
-> Antarmuka versi pratinjau ini menggunakan bahasa Mandarin sederhana. Tidak perlu memasang APK di Android.
+Tutup versi lama dari baki sistem. Pasang MSI untuk akun Anda atau ekstrak seluruh ZIP dan jalankan HoshiLink.exe. Driver dipasang terpisah.
 
-## Mulai
+## Perangkat dan ringkasan · USB / Wi-Fi
 
-1. Tutup versi sebelumnya dari baki sistem dan ekstrak ZIP ke folder baru. Aktifkan proses debug USB di Android lalu sambungkan kabel data. Hanya izinkan komputer tepercaya.
-2. `HoshiLink.exe` → Pilih perangkat, mikrofon standar, dan buffer 33 ms. Uji dengan headphone, hentikan mikrofon, pilih keluaran, lalu aktifkan kembali mikrofon.
-3. Pilih perangkat rekaman yang sama dalam aplikasi game atau voice chat.
+Buka kunci Android dan periksa sidik jari kunci debug USB. Ulangi permintaan izin jika perlu. Di Android 11 ke atas, pindai QR di jaringan lokal tepercaya yang sama. Saat debug nirkabel diaktifkan kembali, mDNS dapat menemukan IP dan port baru.
 
-| HoshiLink · Keluaran | Masukan di gim |
-| --- | --- |
-| Steam | Steam Streaming Microphone |
-| [VB-CABLE](https://vb-audio.com/Cable/) | CABLE Output |
+**Tambah perangkat nirkabel → Pasangkan via QR → Tampilkan kode QR** · Ulangi izin USB
+
+Pencarian dijeda saat perangkat dipilih. Perangkat terakhir diprioritaskan saat menyambung kembali.
+
+## Mikrofon + Kamera + Speaker
+
+1. **Mikrofon** · Periksa level, hentikan perekaman dan pilih Steam atau VB-CABLE. Pilih masukan yang sesuai di gim.
+2. **Kamera** · Pindai lensa dan coba 1280 × 720 pada 30 fps. Jalankan Drivers/01-Register.cmd sekali sebagai administrator, lalu pilih scrcpy MF 5.2 di OBS.
+3. **Speaker** · Kecilkan volume. Keluaran jarak jauh saja akan membisukan PC untuk sementara. Untuk tiga aliran sekaligus, matikan pemantauan lokal dan gunakan mikrofon virtual.
+
+## Peredam gema · WebRTC AEC3
+
+Untuk musik dari PC, gunakan koneksi yang sama di kedua arah. Coba prioritas suara dengan suara asli dan periksa sinkronisasi AEC3. Musik yang diputar langsung di Android tidak memiliki sinyal referensi.
+
+- **AAudio / AudioRecord** → Otomatis / PC · WebRTC AEC3 / PC · ♫ Prioritas suara (AEC3) + Suara asli
+- **AudioRecord** → Android
+- **WAV** · Rekaman raw bypass pembatalan echo.
+
+## Pengaturan · WinUI 3
+
+- Tampilan → Bahasa tampilan · Keluar sepenuhnya lalu buka kembali untuk mengganti bahasa.
+- Tema · Latar belakang jendela · Ikon baki · SVG / DPI · Transisi halaman
+- Startup dan penutupan → Ketika menutup jendela → Selalu tanyakan / Minimalkan ke baki / Keluar
+- Pengaturan lanjutan → Tampilkan panduan tata letak · Kode QR baru seumur hidup
+- Perangkat dan pemantau → Interval penyegaran tinjauan
+
+Pulihkan jendela dari baki sistem. Setelah koneksi putus, perangkat terakhir diprioritaskan. Mulai ulang sesi yang berhenti secara manual.
+
+## Diagnostik dan alat
+
+Pemantauan langsung → Mic.Aec / Clock / Power · Diagnosa Android → `Dependencies/LinkHost.exe android` · `HoshiLink.android.v1`
+
+[W09](../../packaging/W09.md) · [W10](../../packaging/W10.md) · [W11](../../packaging/W11.md) · [MicLab](../../lab/GUIDE.md) · [CI](../../.github/workflows/windows.yml)
 
 ## Profil suara
 

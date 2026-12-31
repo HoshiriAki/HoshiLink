@@ -1,23 +1,50 @@
-# HoshiLink
+# HoshiLink · W11
 
 [简体中文](../../README.md) · [繁體中文](../../docs/i18n/README.zh-TW.md) · [English](../../README.en.md) · [日本語](../../docs/i18n/README.ja.md) · [한국어](../../docs/i18n/README.ko.md) · [Français](../../docs/i18n/README.fr.md) · [Deutsch](../../docs/i18n/README.de.md) · [Español](../../docs/i18n/README.es.md) · **Português (Brasil)** · [Italiano](../../docs/i18n/README.it.md) · [Русский](../../docs/i18n/README.ru.md) · [Polski](../../docs/i18n/README.pl.md) · [Türkçe](../../docs/i18n/README.tr.md) · [Bahasa Indonesia](../../docs/i18n/README.id.md) · [Tiếng Việt](../../docs/i18n/README.vi.md) · [ไทย](../../docs/i18n/README.th.md)
 
-Use seu celular ou tablet Android como microfone, câmera ou alto-falante no Windows com um cabo USB.
+Use seu microfone Android, câmera e alto-falante no Windows via USB ou Wi-Fi.
 
-**[↓ Baixar · Windows 11 x64 · A04.4](https://github.com/HoshiriAki/HoshiLink/releases/download/v0.4.4-a04.4/HoshiLink-0.4.4-a04.4-win-x64.zip)** · [SHA-256](https://github.com/HoshiriAki/HoshiLink/releases/download/v0.4.4-a04.4/SHA256SUMS.txt) · [GitHub Issues](https://github.com/HoshiriAki/HoshiLink/issues)
+**[Windows 11 x64 · MSI / ZIP · GitHub Actions](https://github.com/HoshiriAki/HoshiLink/actions/workflows/windows.yml)** · [Guia rápido](../../docs/guides/pt-BR.md) · [GitHub Releases](https://github.com/HoshiriAki/HoshiLink/releases)
 
-> Esta prévia tem interface em chinês simplificado. Não é necessário instalar um APK no Android.
+Encerre a versão anterior pela bandeja do sistema. Instale o MSI para sua conta ou extraia todo o ZIP e execute HoshiLink.exe. Os drivers são instalados à parte.
 
-## Primeiros passos
+## Dispositivos e visão geral · USB / Wi-Fi
 
-1. Encerre a versão anterior pela bandeja do sistema e extraia o ZIP em uma pasta nova. Ative a depuração USB no Android, conecte um cabo de dados e autorize apenas computadores de confiança.
-2. `HoshiLink.exe` → Selecione o dispositivo, o microfone padrão e o buffer de 33 ms. Teste com fones de ouvido, pare o microfone, escolha a saída e ative-o novamente.
-3. Escolha o mesmo dispositivo de gravação em seu jogo ou aplicativo de chat de voz.
+Desbloqueie o Android e confira a impressão digital da chave de depuração USB. Solicite a autorização de novo se necessário. No Android 11 ou superior, leia o QR na mesma rede local confiável. Ao reativar a depuração sem fio, o mDNS pode localizar o novo IP e a porta.
 
-| HoshiLink · Saída | Entrada no jogo |
-| --- | --- |
-| Steam | Steam Streaming Microphone |
-| [VB-CABLE](https://vb-audio.com/Cable/) | CABLE Output |
+**Adicionar dispositivo sem fio → Parear por QR Code → Mostrar QR Code** · Tentar autorização USB de novo
+
+A busca é pausada ao selecionar um dispositivo. O último dispositivo tem prioridade na reconexão.
+
+## Microfone + Câmera + Alto-falante
+
+1. **Microfone** · Confira o nível, pare a captura e escolha Steam ou VB-CABLE. Selecione a entrada correspondente no jogo.
+2. **Câmera** · Busque as lentes e teste 1280 × 720 a 30 fps. Execute Drivers/01-Register.cmd uma vez como administrador e escolha scrcpy MF 5.2 no OBS.
+3. **Alto-falante** · Abaixe o volume. A saída somente remota silencia o PC temporariamente. Para usar os três canais juntos, desligue o monitoramento local e use um microfone virtual.
+
+## Cancelamento de eco · WebRTC AEC3
+
+Para músicas do PC, use a mesma conexão nos dois sentidos. Teste a prioridade de voz com som original e confira a sincronização do AEC3. Músicas tocadas diretamente no Android não fornecem sinal de referência.
+
+- **AAudio / AudioRecord** → Automático / PC · WebRTC AEC3 / PC · ♫ Prioridade de voz (AEC3) + Som original
+- **AudioRecord** → Android
+- **WAV** · A gravação em bruto ignora o cancelamento do eco.
+
+## Configurações · WinUI 3
+
+- Aparência → Idioma da interface · Encerre o aplicativo e abra-o novamente para alterar o idioma.
+- Tema · Fundo da janela · Ícone da bandeja · SVG / DPI · Transições da página
+- Iniciar e fechar → Ao fechar a janela → Sempre perguntar / Minimizar na bandeja / Sair
+- Configurações avançadas → Mostrar guias de disposição · Novo tempo de vida do código QR
+- Dispositivos e monitorização → Intervalo de atualização da visão geral
+
+Restaure a janela pela bandeja. Após uma desconexão, o último dispositivo tem prioridade. Reinicie as sessões interrompidas.
+
+## Diagnóstico e ferramentas
+
+Monitor em tempo real → Mic.Aec / Clock / Power · Diagnósticos Android → `Dependencies/LinkHost.exe android` · `HoshiLink.android.v1`
+
+[W09](../../packaging/W09.md) · [W10](../../packaging/W10.md) · [W11](../../packaging/W11.md) · [MicLab](../../lab/GUIDE.md) · [CI](../../.github/workflows/windows.yml)
 
 ## Perfil de voz
 

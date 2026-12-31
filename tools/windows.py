@@ -29,8 +29,15 @@ inc=['-I'+str(model/'include'),'-I.' ,'-Iscrcpy-5.2/app/src','-ISDL-release-3.4.
 win=P('scrcpy-win64-v5.2')
 out=root/'dist'
 out.mkdir(exist_ok=True)
-with zipfile.ZipFile("aec3.zip") as z:z.extractall("aec3")
-subprocess.run([sys.executable,"build.py","win","4"],cwd="aec3",env={**os.environ,"ZIG":str(Z/"zig.exe")},check=True)
+if not P('aec3/win/HoshiAEC.dll').is_file():
+    with zipfile.ZipFile("aec3.zip") as z:z.extractall("aec3")
+    try:
+        run(str(Z/'zig.exe'),'version')
+        subprocess.run([sys.executable,"build.py","win","4"],cwd="aec3",env={**os.environ,"ZIG":str(Z/"zig.exe")},check=True)
+    except subprocess.CalledProcessError:
+        for log in [p for p in P('aec3/win').glob('*.log') if p.stat().st_size][:3]:
+            print(log.read_text(errors='replace')[:3000])
+        raise
 shutil.copy2("aec3/win/HoshiAEC.dll",out/"HoshiAEC.dll")
 libs=[f for f in win.glob('*.dll') if f.name.startswith(('av','SDL','swres'))]
 for f in [*libs,win/'adb.exe',*win.glob('Adb*.dll'),win/'scrcpy-server',*win.glob('*.png')]:shutil.copy2(f,out/f.name)
