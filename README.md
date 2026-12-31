@@ -2,7 +2,9 @@
 
 ![HoshiLink · 用一根 USB 线连接 Android 与 Windows](assets/hoshilink.svg)
 
-**简体中文** · [English](README.en.md)　|　[使用指南](packaging/START-HERE.md) · [版本记录](https://github.com/HoshiriAki/HoshiLink/releases) · [反馈问题](https://github.com/HoshiriAki/HoshiLink/issues)
+**简体中文** · [繁體中文](docs/i18n/README.zh-TW.md) · [English](README.en.md) · [日本語](docs/i18n/README.ja.md) · [한국어](docs/i18n/README.ko.md) · [Français](docs/i18n/README.fr.md) · [Deutsch](docs/i18n/README.de.md) · [Español](docs/i18n/README.es.md) · [Português (Brasil)](docs/i18n/README.pt-BR.md) · [Italiano](docs/i18n/README.it.md) · [Русский](docs/i18n/README.ru.md) · [Polski](docs/i18n/README.pl.md) · [Türkçe](docs/i18n/README.tr.md) · [Bahasa Indonesia](docs/i18n/README.id.md) · [Tiếng Việt](docs/i18n/README.vi.md) · [ไทย](docs/i18n/README.th.md)
+
+[使用指南](packaging/START-HERE.md) · [版本记录](https://github.com/HoshiriAki/HoshiLink/releases) · [反馈问题](https://github.com/HoshiriAki/HoshiLink/issues)
 
 把 Android 手机或平板接到电脑，开麦打游戏、用前摄做面捕，或让平板播放电脑声音。
 
@@ -11,7 +13,7 @@
 </div>
 
 > [!TIP]
-> 日常使用只下载上面的主包。无需在 Android 上安装 APK。Windows 虚拟麦克风需要已有的音频端点，首次使用虚拟摄像头需要单独注册。界面为简体中文。
+> 日常使用只下载上面的主包。无需在 Android 上安装 APK。Windows 虚拟麦克风需要已有的音频端点，首次使用虚拟摄像头需要单独注册。A04.4 的软件界面为简体中文。
 
 ## 三步开麦
 
@@ -65,3 +67,14 @@
 ## 致谢与许可
 
 感谢 [scrcpy](https://github.com/Genymobile/scrcpy)、[RNNoise](https://github.com/xiph/rnnoise)、[TabletMonitor](https://github.com/hpixsel/TabletMonitor) 和 [AudioShare](https://github.com/ysbing/AudioShare)。项目原创代码采用 [Apache 2.0](LICENSE)，[第三方组件](THIRD_PARTY.md)沿用各自许可。
+
+## 赞助项目
+
+赞助完全自愿，不影响任何功能。点击二维码可放大，也可以直接在浏览器中打开 Ko-fi。
+
+<table>
+<tr><th>微信支付</th><th>支付宝</th><th>Ko-fi</th></tr>
+<tr><td align="center"><a href="assets/sponsor/wechat.png"><img src="assets/sponsor/wechat.png" alt="微信支付" width="180"></a></td><td align="center"><a href="assets/sponsor/alipay.png"><img src="assets/sponsor/alipay.png" alt="支付宝" width="180"></a></td><td align="center"><a href="assets/sponsor/kofi.png"><img src="assets/sponsor/kofi.png" alt="Ko-fi" width="180"></a></td></tr>
+</table>
+
+**[Ko-fi · 在浏览器中打开 ↗](https://ko-fi.com/D2V52DHE2V/?ref=qr&v=2)**

@@ -2,7 +2,9 @@
 
 ![HoshiLink · Android and Windows over USB](assets/hoshilink.svg)
 
-[简体中文](README.md) · **English**　|　[Releases](https://github.com/HoshiriAki/HoshiLink/releases) · [Report an issue](https://github.com/HoshiriAki/HoshiLink/issues)
+[简体中文](README.md) · [繁體中文](docs/i18n/README.zh-TW.md) · **English** · [日本語](docs/i18n/README.ja.md) · [한국어](docs/i18n/README.ko.md) · [Français](docs/i18n/README.fr.md) · [Deutsch](docs/i18n/README.de.md) · [Español](docs/i18n/README.es.md) · [Português (Brasil)](docs/i18n/README.pt-BR.md) · [Italiano](docs/i18n/README.it.md) · [Русский](docs/i18n/README.ru.md) · [Polski](docs/i18n/README.pl.md) · [Türkçe](docs/i18n/README.tr.md) · [Bahasa Indonesia](docs/i18n/README.id.md) · [Tiếng Việt](docs/i18n/README.vi.md) · [ไทย](docs/i18n/README.th.md)
+
+[Releases](https://github.com/HoshiriAki/HoshiLink/releases) · [Report an issue](https://github.com/HoshiriAki/HoshiLink/issues)
 
 Use an Android phone or tablet as a microphone, webcam or speaker for your Windows PC over one USB cable.
 
@@ -11,7 +13,7 @@ Use an Android phone or tablet as a microphone, webcam or speaker for your Windo
 </div>
 
 > [!TIP]
-> You only need the main ZIP for everyday use. The Windows interface is in Simplified Chinese. No Android APK is required. Virtual audio devices and camera registration are separate from the portable app.
+> You only need the main ZIP for everyday use. The A04.4 Windows interface is in Simplified Chinese. No Android APK is required. Virtual audio devices and camera registration are separate from the portable app.
 
 ## Get your mic into a game
 
@@ -63,3 +65,14 @@ Switch between Gaming and Noise reduction only while saying the same sentence to
 ## Credits and license
 
 Thanks to [scrcpy](https://github.com/Genymobile/scrcpy), [RNNoise](https://github.com/xiph/rnnoise), [TabletMonitor](https://github.com/hpixsel/TabletMonitor) and [AudioShare](https://github.com/ysbing/AudioShare). Original code is licensed under [Apache 2.0](LICENSE). [Third-party components](THIRD_PARTY.md) retain their own licenses.
+
+## Support this project
+
+Support is optional. All features are available for free. Select a QR code to enlarge it or open Ko-fi in your browser.
+
+<table>
+<tr><th>WeChat Pay</th><th>Alipay</th><th>Ko-fi</th></tr>
+<tr><td align="center"><a href="assets/sponsor/wechat.png"><img src="assets/sponsor/wechat.png" alt="WeChat Pay" width="180"></a></td><td align="center"><a href="assets/sponsor/alipay.png"><img src="assets/sponsor/alipay.png" alt="Alipay" width="180"></a></td><td align="center"><a href="assets/sponsor/kofi.png"><img src="assets/sponsor/kofi.png" alt="Ko-fi" width="180"></a></td></tr>
+</table>
+
+**[Ko-fi · Open in browser ↗](https://ko-fi.com/D2V52DHE2V/?ref=qr&v=2)**
