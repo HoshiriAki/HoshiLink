@@ -47,6 +47,54 @@ with scratch() as temp:
         return x
     try:
         wait('Idle','Idle')
+        import hashlib
+        key="W-"+hashlib.sha256(b"adb-unittest-123").hexdigest().upper()
+        drop("roam")
+        assert len(send("devices discover -")["Devices"])==1
+        devices=send("devices discover "+key)["Devices"]
+        assert len(devices)==2 and devices[1]["Key"]==key and devices[1]["Transport"]==17
+        assert not P("wrong.addr").exists()
+        resume("roam");resume("attached")
+        print("PASS paired endpoint change with same-model decoy",flush=True)
+        drop("revoked");drop("extra")
+        assert send("devices retry")["State"]=="Error" and P("revoked").exists()
+        resume("extra")
+        assert send("devices retry")["Devices"][0]["State"]=="device"
+        drop("wifi")
+        wifi=send("devices")["Devices"][0]["Id"]
+        assert wifi.startswith("WiFi-")
+        assert send("mic mic 33 meter "+wifi)["State"]=="Starting"
+        assert wait("Idle","Audio")["Mic"]["Config"]["DeviceId"]==wifi
+        assert send("devices retry")["State"]=="Error"
+        send("stop");wait("Idle","Idle");assert not links()
+        for state in ("已启用","设备不可用"):
+            if state=="设备不可用":drop("no.aec")
+            assert send("mic mic-voice-communication 33 meter "+wifi)["State"]=="Starting"
+            assert state in wait("Idle","Audio")["Mic"]["Meter"]["Direction"]
+            send("stop");wait("Idle","Idle")
+        resume("no.aec")
+        for source in ("mic","mic-voice-recognition","mic-unprocessed","mic-voice-communication"):
+            for mode in ("on","off"):
+                assert send(f"mic {source} 33 meter {wifi} front 12 --aec={mode}")["State"]=="Starting"
+                mic=wait("Idle","Audio")["Mic"]
+                assert mic["Config"]["Source"]==source and mic["Config"]["Echo"]==(mode=="on")
+                assert ("系统回声消除 · 已启用" in mic["Meter"]["Direction"])==(mode=="on")
+                send("stop");wait("Idle","Idle")
+        assert send("mic mic 33 meter --reader=aaudio --aec=on")["State"]=="Error"
+        assert send("mic mic 33 sample --aec=on")["State"]=="Error"
+        print("PASS four AEC modes, off, unavailable, AAudio and sample guards",flush=True)
+        for source,reader in [("mic","aaudio"),("mic","record"),("mic-voice-communication","record"),("mic-unprocessed","record"),("mic-voice-recognition","record")]:
+            for mode in ("auto","pc","music"):
+                assert send(f"mic {source} 33 meter {wifi} system 12 --reader={reader} --aec={mode}")["State"]=="Starting"
+                m=wait("Idle","Audio")["Mic"]
+                assert not m["Config"]["Echo"] and m["Config"]["EchoMode"]==mode,m
+                assert m["Aec"]["ErleDb"]==15.4 and m["Clock"]["Data"] is not None,m
+                assert send("android")["Detail"]=="HoshiLink.android.v1"
+                send("stop");wait("Idle","Idle")
+        assert send("android bad")["State"]=="Error"
+        print("PASS W10 music/PC/auto propagation, AAudio, 4 record modes, metrics and diagnostics")
+        resume("wifi")
+        print("PASS USB recovery guard, wireless mic routing and cleanup",flush=True)
         drop("malformed")
         send("mic mic 33 meter")
         wait("Idle","Audio");time.sleep(.6)

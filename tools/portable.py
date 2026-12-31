@@ -18,7 +18,7 @@ with tempfile.TemporaryDirectory() as temp:
         if sha(a.cable)!='bc44e8974191a5a2427d6c979e2dab08dbb09925f3f435dfa2f0ba3e45b6eb90':
             raise SystemExit('Unexpected VB-CABLE archive')
         shutil.copyfile(a.cable,d/'Drivers/VBCABLE_Driver_Pack46.zip')
-    for n in ('HoshiLink.exe','LinkHost.exe','LinkHost.dll','HoshiLink.dll','scrcpy-mf.exe','Speaker.exe','hoshilink-speaker.jar','Broker.exe','Probe.exe','Formats.exe','Pattern.exe','ScrcpySource.dll','scrcpy-server','adb.exe','SDL3.dll','avcodec-63.dll','Microsoft.UI.Xaml.Controls.pri','resources.pri'):
+    for n in ('HoshiLink.exe','LinkHost.exe','LinkHost.dll','HoshiLink.dll','scrcpy-mf.exe','HoshiAEC.dll','Speaker.exe','hoshilink-speaker.jar','Broker.exe','Probe.exe','Formats.exe','Pattern.exe','ScrcpySource.dll','scrcpy-server','adb.exe','SDL3.dll','avcodec-63.dll','Microsoft.UI.Xaml.Controls.pri','resources.pri'):
         if not (deps/n).is_file():raise SystemExit('Missing '+n)
     for n in ('LICENSE','THIRD_PARTY.md'):shutil.copy2(root/n,d/"Docs"/n)
     (d/'Source').mkdir()
@@ -28,6 +28,8 @@ with tempfile.TemporaryDirectory() as temp:
     for n in ('RNNoise','RNNoise-Files','DotNet-Notices','DotNet','FFmpeg','PlatformTools','SDL','VCamSample','WinAppSDK-Notices','WinAppSDK','Zig','dav1d','scrcpy'):
         if not (a.notices/(n+'.txt')).is_file():raise SystemExit('Missing notice '+n)
     shutil.copytree(a.notices,d/'Notices')
+    shutil.copy2(root/'packaging/notices/QRCoder.txt',d/'Notices/QRCoder.txt')
+    shutil.copy2(root/"packaging/notices/WebRTC-AEC3.txt",d/"Notices/WebRTC-AEC3.txt")
     subprocess.run(['git','archive','--format=zip','-o',str(d/'Source/Source.zip'),a.tree],cwd=root,check=True)
     files=sorted(x for x in d.rglob('*') if x.is_file())
     sums={f.relative_to(d).as_posix():sha(f) for f in files}

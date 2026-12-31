@@ -13,6 +13,7 @@
   "usbProbeMs": 1800,
   "commands": [
     "devices",
+    "android",
     "health",
     "export",
     "panel",

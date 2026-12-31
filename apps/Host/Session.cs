@@ -16,7 +16,9 @@ sealed partial class Session {
     Settings? config;
     volatile Levels? meter;
     volatile int videoFrames;
-    public ChannelState View()=>new(Busy && (State is "Failed" or "Idle")?"Closing":State,Generation,Detail,Attempt,config,State=="Audio"?meter:null,volume,voice,State is "Live" or "Dark"?preview:null,videoFrames);
+    volatile DeviceSignal? audioClock;
+    volatile EchoReport? echoReport;
+    public ChannelState View()=>new(Busy && (State is "Failed" or "Idle")?"Closing":State,Generation,Detail,Attempt,config,State=="Audio"?meter:null,volume,voice,State is "Live" or "Dark"?preview:null,videoFrames,State=="Audio"?echoReport:null,Busy?audioClock:null,Busy?watch?.PowerData:null,Busy?watch?.Probe:null);
     public async Task Shutdown(){await Stop();await Reconcile();}
     public Task Running=Task.CompletedTask;
     CancellationTokenSource? stop;
@@ -27,7 +29,7 @@ sealed partial class Session {
         if(Busy)throw new InvalidOperationException();
         if(mic==null&&speaker==null)Plan(camera,lens);
         preview=null;format=camera;orientation=transform;
-        config=new(serial==null?null:Devices.Alias(serial),mode,transform,mic?.Source,speaker?.Id??mic?.Route,speaker?.Buffer??mic?.Buffer??0,format,mic?.Direction??"system",speaker?.Solo??false,mic?.Reader??"record");
+        config=new(serial==null?null:Devices.Alias(serial),mode,transform,mic?.Source,speaker?.Id??mic?.Route,speaker?.Buffer??mic?.Buffer??0,format,mic?.Direction??"system",speaker?.Solo??false,mic?.Reader??"record",mic?.Echo??false,mic?.Mode??"off");
         meter=null;videoFrames=0;
         stop?.Dispose();stop=new();
         Generation++;legacyCapture=false;nativeFailed=false;Attempt=0;State="Starting";Detail=mic?.Source??(speaker!=null?"Speaker":mode=="pattern"?"Pattern":"Camera "+mode);
@@ -112,7 +114,7 @@ sealed partial class Session {
                         var (line,change)=measurement.Observe(this,fields,seq,now);
                         if(change)return "renegotiate";
                         if(format.Policy=="native"&&fields.Length==10&&$"{fields[2]}x{fields[3]}"!=input.Size)
-                            return "原生尺寸与请求不匹配";
+                            return Loc.T("原生尺寸与请求不匹配");
                         State=black>=8?"Dark":"Live";Detail=$"Camera {mode} · frame {seq/2} "+line;
                     }
                     if(now-last>(seq==0?Contract.StartupMs:Contract.StallMs))return seq==0?"no first frame":"stalled";
@@ -149,14 +151,14 @@ sealed partial class Session {
                 if(broker!=null){
                     var failure=await Handshake(broker,token);
                     if(failure!=null){
-                        Detail="Broker "+failure+(failure=="HLMF frame_file 80070005"?" · 帧目录拒绝访问，请在桌面普通权限运行诊断":"");Log.Event("broker "+failure);State="Failed";return;
+                        Detail="Broker "+failure+(failure=="HLMF frame_file 80070005"?Loc.T(" · 帧目录拒绝访问，请在桌面普通权限运行诊断"):"");Log.Event("broker "+failure);State="Failed";return;
                     }
                     Log.Event("broker ready modes="+choices.Length+" bytes="+capacity);
                 }
                 for(int n=0;;n++){
                     token.ThrowIfCancellationRequested();
                     await Reconcile();
-                    firstSample=0;Attempt++;State="Starting";Detail=$"{mic?.Source??(speaker!=null?"Speaker":"Camera "+mode)} · attempt {Attempt}";
+                    firstSample=0;audioClock=null;echoReport=null;Attempt++;State="Starting";Detail=$"{mic?.Source??(speaker!=null?"Speaker":"Camera "+mode)} · attempt {Attempt}";
                     string reason;
                     string channel=mic!=null?"mic":speaker!=null?"speaker":"camera";
                     Log.Event($"{channel} gen={Generation} attempt={Attempt} start profile={format.Profile} solo={speaker?.Solo} voice={voice}");
@@ -185,7 +187,7 @@ sealed partial class Session {
                     if(firstSample!=0 && Environment.TickCount64-firstSample>=Contract.StableMs)n=0;
                     Detail=reason;
                     if(reason=="ended"){State="Idle";break;}
-                    if(reason.StartsWith("原生尺寸")||reason.StartsWith("电脑静音")||reason.StartsWith("无法静音")||mic?.Route=="sample"||reason.StartsWith("PCM error")||reason=="unauthorized"||n>=Contract.RetrySeconds.Length||reason=="startup error"&&Attempt==1){State="Failed";break;}
+                    if(reason.Equals(Loc.T("原生尺寸与请求不匹配"))||reason.Equals(Loc.T("电脑静音已解除或端点已切换"))||reason.Equals(Loc.T("无法静音电脑端，请关闭仅远端输出"))||mic?.Route=="sample"||reason.StartsWith("PCM error")||reason=="unauthorized"||n>=Contract.RetrySeconds.Length||reason=="startup error"&&Attempt==1){State="Failed";break;}
                     State="Retry";Detail=reason+" · "+Contract.RetrySeconds[n]+"s";
                     await Task.Delay(TimeSpan.FromSeconds(Contract.RetrySeconds[n]),token);
                 }

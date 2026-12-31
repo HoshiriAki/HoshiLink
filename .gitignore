@@ -4,6 +4,8 @@ obj/
 *.dll
 *.pdb
 *.zip
+!/native/aec3.zip
+/release/
 *.tgz
 *.log
 *.key

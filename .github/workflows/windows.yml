@@ -8,7 +8,7 @@ permissions:
 jobs:
   windows:
     runs-on: windows-2025
-    timeout-minutes: 18
+    timeout-minutes: 55
     env:
       PYTHONUTF8: "1"
     steps:
@@ -25,6 +25,8 @@ jobs:
           foreach ($file in (Get-ChildItem packaging/*.ps1,tools/*.ps1)) { $null = [scriptblock]::Create((Get-Content $file.FullName -Raw)) }
           python tools/generate.py --check
           if ($LASTEXITCODE) { exit 1 }
+          dotnet run --project lab/LocaleCheck
+          if ($LASTEXITCODE) { exit 1 }
           dotnet run --project tests
       - name: Build WinUI and Host
         run: |
@@ -34,9 +36,6 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           Copy-Item work/host/LinkHost.* dist
           python tools/resources.py dist
-      - name: Mic Lab Windows x64
-        if: startsWith(github.event.head_commit.message, 'Release v0.4.4-a04.4 ')
-        run: dotnet publish lab -c Release -r win-x64 --self-contained -o work/HoshiLink-MicLab/Dependencies
       - name: PCM sample integrity
         timeout-minutes: 4
         run: |
@@ -47,13 +46,10 @@ jobs:
           python -c "import subprocess, pathlib; pathlib.Path('work/ref.wav').write_bytes(subprocess.check_output(['work/pcm.exe']))"
           ./dist/LinkHost.exe analyze work/ref.wav
       - name: Native scrcpy, MF and NV12
-        timeout-minutes: 9
+        timeout-minutes: 30
         run: python tools/windows.py
       - name: Android receiver and wire verification
         run: python tools/android.py
-      - name: Lab native engine and extracted portable verification
-        if: startsWith(github.event.head_commit.message, 'Release v0.4.4-a04.4 ')
-        run: python -u tools/miclab.py
       - name: WinUI window and pipe
         id: window
         timeout-minutes: 2
@@ -81,8 +77,13 @@ jobs:
       - name: Native dual session tests
         # Test directory substitutes only device-side processes and the MF broker.
         if: always() && !cancelled() && hashFiles('work/host/LinkHost.exe') != ''
-        timeout-minutes: 6
-        run: python -u tests/dual.py work/host
+        timeout-minutes: 10
+        env:
+          HOSHILINK_UI_TEST: '1'
+          HOSHILINK_TEST_LANG: zh-CN
+        run: |
+          Copy-Item dist/HoshiAEC.dll work/host
+          python -u tests/dual.py work/host
       - name: Native pipes
         # Includes cold launch from a redirected CLI and orderly quit.
         if: always() && !cancelled() && hashFiles('work/host/LinkHost.exe') != ''
@@ -104,7 +105,7 @@ jobs:
       - name: Hash first-party binaries
         run: |
           Set-Location dist
-          $files = 'Launch.exe','HoshiLink.exe','HoshiLink.dll','LinkHost.exe','LinkHost.dll','Probe.exe','Formats.exe','Broker.exe','Pattern.exe','ScrcpySource.dll','scrcpy-mf.exe','Speaker.exe','hoshilink-speaker.jar','hl-aaudio','LinkHost.deps.json','HoshiLink.deps.json','LinkHost.runtimeconfig.json','HoshiLink.runtimeconfig.json'
+          $files = 'HoshiAEC.dll','QRCoder.dll','Launch.exe','HoshiLink.exe','HoshiLink.dll','LinkHost.exe','LinkHost.dll','Probe.exe','Formats.exe','Broker.exe','Pattern.exe','ScrcpySource.dll','scrcpy-mf.exe','Speaker.exe','hoshilink-speaker.jar','hl-aaudio','LinkHost.deps.json','HoshiLink.deps.json','LinkHost.runtimeconfig.json','HoshiLink.runtimeconfig.json'
           $files | ForEach-Object { "$((Get-FileHash $_).Hash.ToLower())  $_" } | Set-Content SHA256SUMS -Encoding ascii
           Get-Content SHA256SUMS
       - uses: actions/upload-artifact@v6
@@ -130,41 +131,22 @@ jobs:
             dist/Speaker.exe
             dist/hoshilink-speaker.jar
           retention-days: 5
+      - name: Exercise all eight WinUI pages in 16 languages at two widths
+        timeout-minutes: 12
+        run: ./tools/layout-test.ps1
       - name: Assemble and verify portable release
-        if: startsWith(github.event.head_commit.message, 'Release v0.4.4-a04.4 ')
         run: python tools/release.py
+      - name: Build and test per-user MSI
+        timeout-minutes: 10
+        run: |
+          dotnet tool install wix --tool-path work/wix --version 4.0.6
+          if ($LASTEXITCODE) { exit 1 }
+          python tools/installer.py $env:GITHUB_RUN_NUMBER work/wix/wix.exe
+          if ($LASTEXITCODE) { exit 1 }
+          ./tools/install-test.ps1
       - uses: actions/upload-artifact@v6
-        if: startsWith(github.event.head_commit.message, 'Release v0.4.4-a04.4 ')
         with:
-          name: portable-0.4.4-a04.4
+          name: HoshiLink-W11-x64-${{ github.run_number }}
           path: release/*
           if-no-files-found: error
-          retention-days: 7
-  publish:
-    needs: windows
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v0.4.4-a04.4 ')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v7
-        with:
-          name: portable-0.4.4-a04.4
-      - name: Publish tested preview and verify remote asset digests
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          set -eu
-          sha256sum -c SHA256SUMS.txt
-          gh release create v0.4.4-a04.4 --target "$GITHUB_SHA" --prerelease --title 'HoshiLink 0.4.4-a04.4 · 人声与降噪' --notes 'Windows 11 x64 · 日常试用 / Daily preview
-
-          只需下载 **HoshiLink-0.4.4-a04.4-win-x64.zip**。先退出旧版托盘后台，解压至新目录，运行 HoshiLink.exe。游戏语音优先试固定降噪与自适应音量，安静直播预设含 +9 dB，请注意峰值。默认原声。摄像头路径未改。Steam 回环、补零与相机目录问题未作修复承诺。
-
-          Download the main ZIP above. Exit the previous tray session first. MicLab is optional. Chinese UI. [English guide](https://github.com/HoshiriAki/HoshiLink/blob/v0.4.4-a04.4/README.en.md) · [中文指南](https://github.com/HoshiriAki/HoshiLink/blob/v0.4.4-a04.4/README.md)' HoshiLink-*.zip SHA256SUMS.txt
-          gh release view v0.4.4-a04.4 --json url,assets,isPrerelease,targetCommitish
-          mkdir remote
-          gh release download v0.4.4-a04.4 --dir remote
-          cmp SHA256SUMS.txt remote/SHA256SUMS.txt
-          cd remote
-          sha256sum -c SHA256SUMS.txt
+          retention-days: 14

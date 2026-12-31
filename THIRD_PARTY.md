@@ -25,3 +25,9 @@ Microphone processing optionally uses [Xiph RNNoise v0.1](https://github.com/xip
 ## A04 voice processor
 
 Both the Windows microphone worker and the standalone Mic Lab engine compile the same pinned RNNoise 0.1 sources. No new model or driver is included. The application ships Notices/RNNoise.txt and Notices/RNNoise-Files.txt. Mic Lab ships the same pair under Licenses. The latter enumerates every hashed input, including the compiled-in rnn_data.c weights, and preserves original per-file copyright, redistribution terms and disclaimers including the Octasic, CSIRO and KISS FFT notices. See tools/voice_notices.py and contracts/rnnoise.json. The corresponding RNNoise upstream archive is included in the library-sources ZIP on this release.
+
+## W11
+
+- QRCoder 1.6.0 generates wireless pairing codes offline. [MIT notice](packaging/notices/QRCoder.txt).
+- WebRTC AEC3 and the stereo bridge build from [bundled sources](native/aec3.zip). [Attribution and license](packaging/notices/WebRTC-AEC3.txt).
+- WiX is a build tool. The MSI does not install WiX or virtual audio drivers.

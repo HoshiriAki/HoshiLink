@@ -1,5 +1,7 @@
+param([string]$Root="$PSScriptRoot/../work/Portable Test")
 $ErrorActionPreference='Stop'
-Set-Location "$PSScriptRoot/../work/Portable Test/Dependencies"
+Push-Location "$Root/Dependencies"
+Remove-Item activation.log -ErrorAction SilentlyContinue
 function Invoke-Link([string[]]$words) {
     $result = & .\LinkHost.exe @words
     if ($LASTEXITCODE) { throw "Host failed $result" }
@@ -44,9 +46,18 @@ try {
         "PASS dashboard device refresh and Host state"
         "PASS WinUI TitleBar"
         "PASS portable launcher, language, WinUI native window and PerMonitorV2"
+        if ($env:HOSHILINK_LAYOUT_TEST -eq "1") {
+            for ($i=0; $i -lt 100; $i++) {
+                $log=Get-Content activation.log -Raw
+                if ($log.Contains("Layout OK $env:HOSHILINK_TEST_LANG") -or $ui.HasExited) { break }
+                Start-Sleep -Milliseconds 200
+            }
+            $log
+            if (!$log.Contains("Layout OK $env:HOSHILINK_TEST_LANG")) { throw "Layout failed" }
+        }
         $null=$ui.CloseMainWindow()
         if(!$ui.WaitForExit(8000)){throw 'window close timeout'}
         if((Invoke-Link @('status')).State -ne 'Idle'){throw 'Host after UI'}
     } finally { if(!$ui.HasExited){$ui.Kill()} }
     "PASS named pipe and Host"
-} finally { .\LinkHost.exe quit }
+} finally { .\LinkHost.exe quit; Remove-Item activation.log -ErrorAction SilentlyContinue; Pop-Location }

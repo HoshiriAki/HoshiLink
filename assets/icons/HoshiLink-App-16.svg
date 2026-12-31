@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="-280 -280 560 560">
+<title>HoshiLink · App · 16px</title>
+<defs>
+<linearGradient id="base" x1="0" y1="0.84" x2="1" y2="0.16"><stop stop-color="#817db4"/><stop offset=".48" stop-color="#5877ad"/><stop offset="1" stop-color="#60adb1"/></linearGradient>
+<linearGradient id="fold" x1=".5" y1=".77" x2=".5" y2="0"><stop stop-color="#323867" stop-opacity="0"/><stop offset="1" stop-color="#323867" stop-opacity=".4"/></linearGradient>
+<clipPath id="cut"><path clip-rule="evenodd" d="M -120 -74 C -84 -183 -5 -260 87 -260 C 176 -260 246 -188 246 -99 C 246 -19 201 42 120 74 C 84 183 5 260 -87 260 C -176 260 -246 188 -246 99 C -246 19 -201 -42 -120 -74 Z M 70 -65 C 50 -85 94 -146 130 -155 C 163 -163 175 -140 161 -111 C 150 -80 94 -43 70 -65Z M -70 65 C -50 85 -94 146 -130 155 C -163 163 -175 140 -161 111 C -150 80 -94 43 -70 65Z"/></clipPath>
+</defs>
+<g clip-path="url(#cut)">
+<rect x="-280" y="-280" width="560" height="560" fill="url(#base)"/>
+<g opacity="0.36"><path d="M-120 -74 C-39 -97 57 -189 128 -134 C88 -130 60 -106 33 -49 L-120 -49Z" fill="url(#fold)"/><path transform="rotate(180)" d="M-120 -74 C-39 -97 57 -189 128 -134 C88 -130 60 -106 33 -49 L-120 -49Z" fill="url(#fold)"/></g>
+</g><path id="star" fill="#ffffff" d="M-14 -116H14L23 -43Q26 -26 43 -23L116 -14V14L43 23Q26 26 23 43L14 116H-14L-23 43Q-26 26 -43 23L-116 14V-14L-43 -23Q-26 -26 -23 -43Z"/></svg>

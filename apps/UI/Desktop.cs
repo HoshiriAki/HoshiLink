@@ -20,28 +20,4 @@ static class Desktop {
         return $"PMv2={AreDpiAwarenessContextsEqual(GetWindowDpiAwarenessContext(hwnd),-4)} DPI={dpi} size={w}x{h}";
     }
 
-    // Windows resolves MUI satellites beside the module. Stage only UI fallback locales.
-    public static void PrepareLanguages(){
-        var root=Path.GetFullPath("..",AppContext.BaseDirectory);
-        var languages=Path.Combine(root,"Languages");
-        if(!Directory.Exists(languages))return;
-        var wanted=new HashSet<string>(StringComparer.OrdinalIgnoreCase){"en-US"};
-        foreach(var name in Windows.System.UserProfile.GlobalizationPreferences.Languages)
-            wanted.Add(name);
-        var current=System.Globalization.CultureInfo.CurrentUICulture;
-        wanted.Add(current.Name);
-        if(current.TwoLetterISOLanguageName=="zh")
-            wanted.Add(current.Name.Contains("TW")||current.Name.Contains("HK")||current.Name.Contains("Hant")?"zh-TW":"zh-CN");
-        foreach(var path in Directory.GetDirectories(languages)){
-            string name=Path.GetFileName(path);
-            if(!wanted.Contains(name))continue;
-            var dst=Path.Combine(AppContext.BaseDirectory,name);
-            foreach(var from in Directory.GetFiles(path,"*.dll.mui")){
-                var to=Path.Combine(dst,Path.GetFileName(from));
-                if(File.Exists(to))continue;
-                try{Directory.CreateDirectory(dst);File.Copy(from,to);}
-                catch(IOException){}catch(UnauthorizedAccessException){}
-            }
-        }
-    }
 }

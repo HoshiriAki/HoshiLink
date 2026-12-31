@@ -104,6 +104,9 @@ static int voice_block(struct voice *v,const int16_t *src,unsigned n,int16_t *ou
     memcpy(v->input+2*v->filled,src,n*4);
     v->filled+=n;
     if(v->filled<VOICE_N)return 0;
+#ifdef HL_ECHO_BLOCK
+    HL_ECHO_BLOCK(v->input);
+#endif
     unsigned count=v->pending;
     if(count)voice_render(v,v->input,out);
     memcpy(v->dry,v->input,sizeof(v->dry));

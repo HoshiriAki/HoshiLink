@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><NuGetAudit>false</NuGetAudit></PropertyGroup>
+<ItemGroup><Compile Include="../../apps/Loc.cs"/><EmbeddedResource Include="../../apps/i18n/*.json" WithCulture="false" LogicalName="HoshiLink.i18n.%(Filename)%(Extension)"/></ItemGroup>
+</Project>

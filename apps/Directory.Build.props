@@ -1,6 +1,9 @@
 <Project>
+  <PropertyGroup><Version>0.5.0-w11</Version></PropertyGroup>
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)Contract.g.cs"/>
     <Compile Include="$(MSBuildThisFileDirectory)Wire.cs"/>
+    <Compile Include="$(MSBuildThisFileDirectory)Loc.cs"/>
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)i18n/*.json" WithCulture="false" LogicalName="HoshiLink.i18n.%(Filename)%(Extension)"/>
   </ItemGroup>
 </Project>

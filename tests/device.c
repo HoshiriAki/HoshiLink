@@ -95,16 +95,38 @@ static int adb(int n,char **v){
         for(int i=0;i<600;i++)delay();
         return 0;
     }
+    if(n==3 && !strcmp(v[1],"reconnect") && !strcmp(v[2],"offline")){
+        return remove("revoked");
+    }
+    if(exists("roam")&&n==3){
+        if(!strcmp(v[1],"mdns")&&!strcmp(v[2],"services")){
+            puts("different _adb-tls-connect._tcp 192.0.2.8:37123");
+            puts("adb-unittest-123 _adb-tls-connect._tcp 192.0.2.9:48761");
+            return 0;
+        }
+        if(!strcmp(v[1],"connect")){
+            if(strcmp(v[2],"192.0.2.9:48761")){fclose(fopen("wrong.addr","w"));return 1;}
+            fclose(fopen("attached","w"));return 0;
+        }
+        if(!strcmp(v[1],"devices")){
+            puts("List of devices attached");
+            puts("OTHER device model:Tablet transport_id:12");
+            if(exists("attached"))puts("192.0.2.9:48761 device model:Tablet transport_id:17");
+            return 0;
+        }
+    }
+    const char *serial=exists("wifi")?"192.0.2.8:37123":"FAKE";
     if(n==3 && !strcmp(v[1],"devices")){
         puts("List of devices attached");
         if(exists("probe.fail"))return 2;
         if(exists("probe.once")){remove("probe.once");return 0;}
+        if(exists("extra"))puts("emulator-5554 offline");
         if(exists("revoked"))puts("FAKE unauthorized");
-        else if(!exists("unplug"))puts("FAKE device model:Tablet");
+        else if(!exists("unplug"))printf("%s device model:Tablet\n",serial);
         else puts("OTHER device model:Other");
         return 0;
     }
-    if(n<5||strcmp(v[1],"-s")||strcmp(v[2],"FAKE")||strcmp(v[3],"forward"))return 9;
+    if(n<5||strcmp(v[1],"-s")||strcmp(v[2],serial)||strcmp(v[3],"forward"))return 9;
     if(!strcmp(v[4],"--list")){
         puts("OTHER tcp:31019 tcp:8888");
         if(exists("c.link")){
@@ -119,7 +141,7 @@ static int adb(int n,char **v){
     if(n==7&&!strcmp(v[4],"--no-rebind")&&!strcmp(v[5],"tcp:0")){
         if(strlen(v[6])>40){
             FILE *p=fopen("speaker.port","r");int port=0;fscanf(p,"%d",&port);fclose(p);
-            p=fopen("c.link","w");fprintf(p,"FAKE tcp:%d %s",port,v[6]);fclose(p);printf("%d\n",port);return 0;
+            p=fopen("c.link","w");fprintf(p,"%s tcp:%d %s",serial,port,v[6]);fclose(p);printf("%d\n",port);return 0;
         }
         for(int i=0;i<2;i++){
 #ifdef _WIN32
@@ -129,7 +151,7 @@ static int adb(int n,char **v){
             FILE *f=fopen(i?"b.link":"a.link","wx");
 #endif
             if(!f)continue;
-            fprintf(f,"FAKE tcp:%d %s",31020+i,v[6]);fclose(f);printf("%d\n",31020+i);return 0;
+            fprintf(f,"%s tcp:%d %s",serial,31020+i,v[6]);fclose(f);printf("%d\n",31020+i);return 0;
         }
     }
     if(n==6&&!strcmp(v[4],"--remove")){
@@ -179,6 +201,8 @@ int main(int argc,char **argv){
         }
     }
     const char *route=getenv("HOSHI_MIC");
+    if(mic&&(strtoul(id,NULL,16)&(1u<<30)))
+        puts(exists("no.aec")?"HLAEC unavailable":"HLAEC enabled");
     int automatic=mic&&!strcmp(route,"auto");
     int steam=mic&&(automatic||!strcmp(route,"steam"))&&!exists("no.steam");
     if(mic&&(automatic||!strcmp(route,"steam"))){
@@ -195,6 +219,11 @@ int main(int argc,char **argv){
         if(mic&&getenv("HOSHI_AA")&&!strcmp(getenv("HOSHI_AA"),"1")){
             if(exists("aa.fail"))return 1;
             if(i==1)puts("HLAA 0 12 0 0 0 0 -1 -1 -1 128 4096 0");
+        }
+        if(mic&&i==1&&getenv("HOSHI_ECHO")&&!strcmp(getenv("HOSHI_ECHO"),"1")){
+            if(strtoul(id,NULL,16)&(1u<<30))return 2;
+            puts("HLPC 2 81 3 154 1 8 274 1 1");
+            if(!strcmp(getenv("HOSHI_AA"),"0"))puts("HLREC 4800 1000000000 960 15 0 0 0 12200");
         }
         if(mic&&i==2&&exists("malformed")){
             puts("HLPCM 1 badvalue 3 0 0 0 0 0 48000 2 240");puts("HLLEVEL 1 foo 3 4");

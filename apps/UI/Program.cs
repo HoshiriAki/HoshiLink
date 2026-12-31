@@ -34,7 +34,7 @@ sealed partial class PanelApp : Application, IXamlMetadataProvider {
         Trace("Main");
         AppDomain.CurrentDomain.UnhandledException+=(_,e)=>Trace(e.ExceptionObject.ToString()??"Unhandled");
         WinRT.ComWrappersSupport.InitializeComWrappers();
-        Desktop.PrepareLanguages();
+
         Application.Start(_=>{
             SynchronizationContext.SetSynchronizationContext(
                 new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));

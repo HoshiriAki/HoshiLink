@@ -8,6 +8,8 @@ sealed class UsbWatch {
     readonly string serial;
     int users;
     public volatile string? Failure;
+    public volatile DeviceSignal? PowerData;
+    public volatile ProbeSignal? Probe;
     public volatile bool PanelOff;
     public volatile bool PanelAccepted;
     public async Task Restore(){
@@ -48,6 +50,7 @@ sealed class UsbWatch {
                 catch(OperationCanceledException){throw;}
                 catch{state="probe_error";}
                 long ms=Environment.TickCount64-then;
+                Probe=new(Environment.TickCount64,state,ms);
                 if(state!="device"||missed!=0||ms>200)Log.Event($"usb state={state} probe_ms={ms}");
                 // A failing ADB command alone does not revoke a live stream.
                 if(state=="device"||state=="probe_error"){missed=0;Failure=null;}
@@ -65,10 +68,12 @@ sealed class UsbWatch {
             using var p=Devices.Spawn("adb.exe",["-s",serial,"shell","-T",
                 $"chmod 444 {path} && export CLASSPATH={path} && exec app_process / link.hoshi.Power"]);
             p.OutputDataReceived+=(_,e)=>{
+                if(e.Data is {} row&&row.StartsWith("HLDEVICE ")&&Telemetry.Parse(row,"HLDEVICE",8,out var v))
+                    PowerData=new(Environment.TickCount64,v);
                 if(e.Data is "HLPANEL requested" or "HLPANEL normal" or "HLPANEL unavailable" or "HLPANEL restore_failed"){
                     string state=e.Data[8..];
                     PanelAccepted=state=="requested";
-                    PanelState=state=="normal"?"":state=="requested"?"黑屏请求已接受 · 触摸仍有效":"显示控制 "+state;
+                    PanelState=state=="normal"?"":state=="requested"?Loc.T("黑屏请求已接受 · 触摸仍有效"):Loc.T("显示控制 ")+state;
                     Log.Event("panel "+state);
                 }
                 if(e.Data is string s && System.Text.RegularExpressions.Regex.IsMatch(s,@"^HLPOWER [01] [01] [01]$"))

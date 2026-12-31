@@ -1,0 +1,8 @@
+normal coherent leak gain dB -41.36 lag 430 near gain dB -0.52 weak blocks 0.3% far attenuation dB 37.27 post 44.96
+soft coherent leak gain dB -49.61 lag 430 near gain dB -0.59 weak blocks 1.1% far attenuation dB 37.27 post 44.57
+no acoustic echo coherent leak gain dB -120.00 lag 430 near gain dB -2.66 weak blocks 21.3% far attenuation dB -120.00 post -120.00
+distortion coherent leak gain dB -36.69 lag 430 near gain dB -0.52 weak blocks 0.6% far attenuation dB 22.69 post 20.66
+wide coherent leak gain dB -41.08 lag 430 near gain dB -0.57 weak blocks 3.5% far attenuation dB 23.63 post 38.55
+wide soft coherent leak gain dB -48.95 lag 430 near gain dB -0.92 weak blocks 12.2% far attenuation dB 23.63 post 36.18
+wide nonlinear coherent leak gain dB -70.52 lag 430 near gain dB -0.58 weak blocks 3.7% far attenuation dB 21.83 post 23.57
+wide nonlinear soft coherent leak gain dB -51.09 lag 430 near gain dB -1.00 weak blocks 12.2% far attenuation dB 21.83 post 23.59

@@ -71,6 +71,9 @@ public final class Speaker {
             stage="write";
             long next=0,frames=0;int expected=0,gaps=0,primed=0,level=-1,under=0;
             boolean playing=false;
+            AudioTimestamp stamp=new AudioTimestamp();
+            long written=0,reportAt=0,validAfter=0;
+            int epoch=0;
             while(!ended){
                 Packet p=queue.poll(300,TimeUnit.MILLISECONDS);
                 if(p==null)continue;
@@ -81,20 +84,33 @@ public final class Speaker {
                     if(out.setVolume(level/100f)!=AudioTrack.SUCCESS)throw new IOException("volume");
                 }
                 if(p.frames==0){
-                    if(playing||primed>0){out.pause();out.flush();playing=false;primed=0;}
+                    if(playing||primed>0){out.pause();out.flush();playing=false;primed=0;written=0;epoch++;validAfter=System.nanoTime();}
                 }else{
                     int u=out.getUnderrunCount();
-                    if(playing&&u>under){out.pause();out.flush();playing=false;primed=0;}
+                    if(playing&&u>under){out.pause();out.flush();playing=false;primed=0;written=0;epoch++;validAfter=System.nanoTime();}
                     under=u;
                     for(int i=0;i<p.frames*2;){
                         int n=out.write(p.data,i,p.frames*2-i,AudioTrack.WRITE_BLOCKING);
                         if(n<=0)throw new IOException("write");
                         i+=n;
                     }
-                    frames+=p.frames;
+                    frames+=p.frames;written+=p.frames;
                     if(!playing&&(primed+=p.frames)>=prime){out.play();playing=true;}
                 }
                 long now=SystemClock.elapsedRealtime();
+                if(now>=reportAt){
+                    reportAt=now+100;
+                    long pos=-1,ns=0;
+                    int route=-1;
+                    try{
+                        if(playing&&out.getTimestamp(stamp)&&stamp.nanoTime>validAfter&&Math.abs(System.nanoTime()-stamp.nanoTime)<500000000L){
+                            pos=stamp.framePosition;ns=stamp.nanoTime;
+                        }
+                        AudioDeviceInfo dev=out.getRoutedDevice();
+                        if(dev!=null)route=dev.getType();
+                    }catch(RuntimeException ignored){}
+                    log.println("HLPLAY "+p.sequence+" "+written+" "+pos+" "+ns+" "+queue.size()+" "+route+" "+epoch+" "+out.getUnderrunCount()+" "+gaps+" "+dropped+" "+level+" "+size);
+                }
                 if(now>=next){
                     log.println("HLSP "+frames+" "+out.getUnderrunCount()+" "+gaps+" "+dropped+" "+size+" "+level);
                     log.flush();next=now+250;

@@ -4,4 +4,5 @@
     <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
     <InvariantGlobalization>true</InvariantGlobalization><Version>0.4.4-a04.4</Version>
   </PropertyGroup>
+  <ItemGroup><Compile Remove="Aec09/**/*.cs;LocaleCheck/**/*.cs" /></ItemGroup>
 </Project>

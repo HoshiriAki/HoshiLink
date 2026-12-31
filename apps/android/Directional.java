@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package link.hoshi;
 import android.media.*;
+import android.media.audiofx.AcousticEchoCanceler;
 import android.net.LocalServerSocket;
 import android.net.LocalSocket;
 import android.os.Looper;
@@ -23,6 +24,7 @@ public final class Directional {
         Object value=type.getMethod("findByName",String.class).invoke(null,source);
         Class<?> capture=Class.forName("com.genymobile.scrcpy.audio.AudioDirectCapture");
         Object owner=capture.getConstructor(type).newInstance(value);
+        AcousticEchoCanceler effect=null;
         try(LocalServerSocket server=new LocalServerSocket("scrcpy_"+id);LocalSocket peer=server.accept()){
             int uid=peer.getPeerCredentials().getUid();
             if(uid!=2000&&uid!=0)throw new SecurityException();
@@ -33,6 +35,20 @@ public final class Directional {
             capture.getMethod("start").invoke(owner);
             Field field=capture.getDeclaredField("recorder");field.setAccessible(true);
             AudioRecord rec=(AudioRecord)field.get(owner);
+            // Microphone.cs reserves scid bit 30 for an explicit request.
+            if(id!=null && (Integer.parseInt(id,16) & (1<<30))!=0){
+                String state="unavailable";
+                try{
+                    if(AcousticEchoCanceler.isAvailable()){
+                        effect=AcousticEchoCanceler.create(rec.getAudioSessionId());
+                        if(effect!=null){
+                            if(!effect.getEnabled())effect.setEnabled(true);
+                            state=effect.getEnabled()?"enabled":"declined";
+                        }
+                    }
+                }catch(RuntimeException ignored){state="declined";}
+                System.out.println("HLAEC "+state);System.out.flush();
+            }
             int count=-1;boolean accepted=false,focus=false;
             try{
                 if(dir.equals("system")||android.os.Build.VERSION.SDK_INT<29)throw new UnsupportedOperationException();
@@ -46,6 +62,16 @@ public final class Directional {
             try(CaptureClock clock=new CaptureClock(context,"live")){
             while(true){
                 int n=clock.read(rec,buf,buf.length);
+                if(clock.blocks%20==0){
+                    int route=-1,buffer=-1;
+                    try{
+                        AudioDeviceInfo dev=rec.getRoutedDevice();
+                        if(dev!=null)route=dev.getType();
+                        buffer=rec.getBufferSizeInFrames();
+                    }catch(RuntimeException ignored){}
+                    long valid=clock.lastTime>0&&Math.abs(System.nanoTime()-clock.lastTime)<500000000L?clock.lastTime:0;
+                    System.out.println("HLREC "+clock.position+" "+valid+" "+buffer+" "+route+" "+clock.timestampGaps+" "+clock.positionBackwards+" "+clock.late+" "+clock.maxGap/1000);System.out.flush();
+                }
                 if(clock.blocks%500==0){
                     System.out.println("HLREAD "+clock.stats());System.out.flush();
                 }
@@ -54,6 +80,9 @@ public final class Directional {
                 frames+=n/4;
             }
             }
-        }finally{capture.getMethod("stop").invoke(owner);}
+        }finally{
+            try{if(effect!=null)effect.release();}catch(RuntimeException ignored){}
+            finally{capture.getMethod("stop").invoke(owner);}
+        }
     }
 }

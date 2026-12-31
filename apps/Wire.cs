@@ -3,7 +3,7 @@ using System.IO.Pipes;
 using System.Text.Json;
 using System.Security.Principal;
 
-record Device(string Id,string Model,string State);
+record Device(string Id,string Model,string State,string? Key=null,ulong Transport=0);
 record Lens(string Id,string Facing,string[] Sizes,int[] Fps,Dictionary<string,int[]>? Limits=null){
     public int[] Rates(string size)=>Limits?.GetValueOrDefault(size)??Fps;
     public bool Supports(string size,int fps)=>Sizes.Contains(size)&&Rates(size).Contains(fps);
@@ -36,10 +36,21 @@ record Capture(string Size="1920x1080",int Fps=30,int Profile=0,string Policy="c
         return $"{Contract.VideoSizes[n/Contract.VideoFps.Length]} · {Contract.VideoFps[n%Contract.VideoFps.Length]} fps · {Contract.VideoPixels[id%Contract.VideoPixels.Length]}";
     }
 }
-record Settings(string? DeviceId,string Mode,string Orientation,string? Source,string? Route,int Buffer,Capture Camera,string Direction,bool Solo=false,string Reader="record");
+record Settings(string? DeviceId,string Mode,string Orientation,string? Source,string? Route,int Buffer,Capture Camera,string Direction,bool Solo=false,string Reader="record",bool Echo=false,string EchoMode="off");
 record Levels(string Route,double Peak,long Silent,long Skipped,long Gaps,double Rms=-120,double Raw=-120,long Limited=0,double AutoDb=0,string Direction="",long Frames=0,bool Protected=false,bool PanelAccepted=false,string Reader="record",long[]? CaptureStats=null,long[]? QueueStats=null);
-record ChannelState(string State,long Generation,string Detail,int Attempt,Settings? Config=null,Levels? Meter=null,int Volume=0,int Voice=12,string? Map=null,int VideoFrames=0);
+record EchoReport(int State,int DelayMs,int JitterMs,double ErleDb,int Flags,int FilterDelayMs,int ProcessingUs,int Resets,bool FarActive);
+record ProbeSignal(long TimeMs,string State,long RoundTripMs);
+record DeviceSignal(long TimeMs,long[] Data);
+record ChannelState(string State,long Generation,string Detail,int Attempt,Settings? Config=null,Levels? Meter=null,int Volume=0,int Voice=12,string? Map=null,int VideoFrames=0,EchoReport? Aec=null,DeviceSignal? Clock=null,DeviceSignal? Power=null,ProbeSignal? Probe=null);
 static class Selection {
+    public static bool PendingUsb(Device d)=>d.Id.StartsWith("USB-")&&d.State is "offline" or "unauthorized";
+    public static bool CanRetry(Device[] items)=>items.Count(PendingUsb)==1&&items.Count(d=>d.State!="device")==1;
+    public static int Remembered(Device[] devices,string? preferred,string? prior,bool pinned){
+        if(!Wireless.ValidKey(preferred))return Pick(devices,prior,pinned);
+        var matches=devices.Where(d=>d.State=="device"&&d.Key==preferred).ToArray();
+        if(matches.Length==1)return Array.IndexOf(devices,matches[0]);
+        return Array.FindIndex(devices,d=>d.Id==prior&&d.Key==preferred);
+    }
     public static int Pick(Device[] devices,string? prior,bool pinned){
         var old=Array.FindIndex(devices,d=>d.Id==prior);
         if(pinned || old>=0&&devices[old].State=="device")return old;
@@ -49,6 +60,7 @@ static class Selection {
 }
 record Snapshot(string State,long Generation,string Detail,Device[] Devices,ChannelState? Camera=null,ChannelState? Mic=null,ChannelState? Speaker=null,Lens[]? Lenses=null);
 static class Wire {
+    public const string BuildLabel="0.5.0-w11";
     public static string LogDir=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HoshiLink","Logs");
     [System.Runtime.InteropServices.DllImport("kernel32.dll")]
     static extern IntPtr GetStdHandle(int code);
@@ -120,5 +132,101 @@ record Playback(string Id,string Name){
                 result.Add(new(key,$"{name} · {hz} Hz / {ch} ch"));
         }
         return result.ToArray();
+    }
+}
+
+static class Wireless {
+    public static string Key(string name,bool wifi=true)=>(wifi?"W-":"U-")+
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(name)));
+    public static bool ValidKey(string? key)=>key is {Length:66}&&(key.StartsWith("W-")||key.StartsWith("U-"))&&key[2..].All(char.IsAsciiHexDigit);
+    public static string? GuidKey(string text){
+        var m=System.Text.RegularExpressions.Regex.Match(text,@"\[guid=([a-zA-Z0-9_.-]+)\]");
+        return m.Success?Key(m.Groups[1].Value):null;
+    }
+    public static string? SerialKey(string serial)=>Endpoint(serial)?null:Mdns(serial)?
+        Key(serial[..serial.IndexOf("._adb-tls-connect.",StringComparison.Ordinal)]):Key(serial,false);
+    public static IEnumerable<(string Key,string Address)> Services(string text){
+        foreach(var line in text.Split('\n')){
+            if(line.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries) is not [var name,var type,var address]||
+                type.TrimEnd('.')!="_adb-tls-connect._tcp"||!Endpoint(address)||!Mdns(name+"._adb-tls-connect._tcp"))continue;
+            yield return (Key(name),address);
+        }
+    }
+    public static string? Resolve(string rows,string? key){
+        if(!ValidKey(key)||!key!.StartsWith("W-"))return null;
+        var all=Services(rows).Distinct().ToArray();
+        var found=all.Where(x=>x.Key==key).ToArray();
+        return found.Length==1&&all.Count(x=>x.Address==found[0].Address)==1?found[0].Address:null;
+    }
+
+    public static bool Endpoint(string value){
+        if(value.Split(':') is not [var host,var port] || host.Split('.') is not [_,_,_,_])return false;
+        return host.Split('.').All(s=>byte.TryParse(s,out var n)&&n.ToString()==s)
+            && ushort.TryParse(port,out var p)&&p>0&&p.ToString()==port;
+    }
+    public static bool Mdns(string value)=>System.Text.RegularExpressions.Regex.IsMatch(value,
+        @"\A[A-Za-z0-9_][A-Za-z0-9_.-]*\._adb-tls-connect\._tcp\.?\z");
+    public static bool Code(string value)=>value.Length==6&&value.All(char.IsAsciiDigit);
+    public static bool Discover(bool enabled,bool ready,bool active,bool editing)=>enabled&&!ready&&!active&&!editing;
+    public static async Task<bool> Run(string endpoint,string? code,Action<string>? onPaired=null){
+        if(!Endpoint(endpoint)||code!=null&&!Code(code))return false;
+        return await Execute(endpoint,code,CancellationToken.None,onPaired);
+    }
+    internal static string? MatchService(string rows,string name){
+        var matches=rows.Split('\n').Select(row=>row.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries))
+            .Where(a=>a.Length==3&&a[0]==name&&a[1].TrimEnd('.')=="_adb-tls-pairing._tcp"&&Endpoint(a[2]))
+            .Select(a=>a[2]).Distinct().Take(2).ToArray();
+        return matches.Length==1?matches[0]:null;
+    }
+    public static async Task<bool> PairQr(string name,string secret,CancellationToken token,Action<string>? onPaired=null){
+        while(true){
+            token.ThrowIfCancellationRequested();
+            var info=new ProcessStartInfo(Path.Combine(Wire.Root,"adb.exe")){
+                WorkingDirectory=Wire.Root,UseShellExecute=false,CreateNoWindow=true,
+                RedirectStandardOutput=true,RedirectStandardError=true
+            };
+            info.ArgumentList.Add("mdns");info.ArgumentList.Add("services");
+            string? endpoint;
+            using(var p=Process.Start(info)!){
+                try{
+                    var stdout=p.StandardOutput.ReadToEndAsync(token);
+                    var stderr=p.StandardError.ReadToEndAsync(token);
+                    await p.WaitForExitAsync(token).WaitAsync(TimeSpan.FromSeconds(6),token);
+                    await stderr;
+                    if(p.ExitCode!=0)throw new IOException();
+                    endpoint=MatchService(await stdout,name);
+                }finally{if(!p.HasExited)p.Kill();}
+            }
+            if(endpoint!=null)return await Execute(endpoint,secret,token,onPaired);
+            await Task.Delay(1250,token);
+        }
+    }
+    static async Task<bool> Execute(string endpoint,string? code,CancellationToken cancel,Action<string>? onPaired){
+        cancel.ThrowIfCancellationRequested();
+        var info=new ProcessStartInfo(Path.Combine(Wire.Root,"adb.exe")){
+            WorkingDirectory=Wire.Root,UseShellExecute=false,CreateNoWindow=true,
+            RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true
+        };
+        info.ArgumentList.Add(code==null?"connect":"pair");
+        info.ArgumentList.Add(endpoint);
+        using var process=Process.Start(info)!;
+        using var timeout=CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        timeout.CancelAfter(TimeSpan.FromSeconds(20));
+        try{
+            var stdout=process.StandardOutput.ReadToEndAsync(timeout.Token);
+            var stderr=process.StandardError.ReadToEndAsync(timeout.Token);
+            if(code!=null)await process.StandardInput.WriteLineAsync(code.AsMemory(),timeout.Token);
+            process.StandardInput.Close();
+            await process.WaitForExitAsync(timeout.Token);
+            var result=(await stdout)+"\n"+(await stderr);
+            if(process.ExitCode!=0)return false;
+            if(code!=null){
+                if(!result.Contains("Successfully paired to "+endpoint,StringComparison.OrdinalIgnoreCase))return false;
+                if(GuidKey(result) is {} key)onPaired?.Invoke(key);
+                return true;
+            }
+            return
+                result.Split('\n').Any(line=>line.Trim()=="connected to "+endpoint||line.Trim()=="already connected to "+endpoint);
+        }finally{if(!process.HasExited)process.Kill();}
     }
 }
