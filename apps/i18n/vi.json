@@ -494,5 +494,6 @@
  "操作未完成": "Thao tác chưa hoàn tất",
  "安装驱动": "Cài trình điều khiển",
  "移除驱动": "Gỡ trình điều khiển",
- "未附带驱动包": "Không kèm gói trình điều khiển"
+ "未附带驱动包": "Không kèm gói trình điều khiển",
+ "安装会重启 USB 集线器。请先停止传输并创建还原点。卸载本应用会保留共享驱动。": "Cài đặt sẽ khởi động lại các bộ chia USB. Hãy dừng truyền dữ liệu và tạo điểm khôi phục. Trình điều khiển dùng chung vẫn còn khi gỡ ứng dụng."
 }

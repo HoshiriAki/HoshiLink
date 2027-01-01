@@ -359,9 +359,10 @@ done:
     DROP(IMMDeviceEnumerator,en);CoUninitialize();return ok;
 }
 #include "wave_feed.h"
+#include "usb_feed.h"
 static DWORD WINAPI run_output(void *arg){
     struct engine *e=arg;
-    int ok=!strcmp(e->mode,"hoshi")?wave_run(e):execute(e,0);
+    int ok=!strcmp(e->mode,"hoshi")?wave_run(e):!strcmp(e->mode,"usbmic")?usb_run(e):execute(e,0);
     InterlockedExchange(&e->dead,1);SetEvent(e->ready);
     return !ok;
 }
@@ -411,7 +412,7 @@ int hl_submit(const int16_t *data,unsigned frames,uint64_t *silence,uint64_t *sk
     int count=regulate(&clock_control,&data,frames,error,enabled);
     if(count<=0)return 0;
     EnterCriticalSection(&e->lock);
-    push(&e->queue,data,(unsigned)count);
+    if(e->period||strcmp(e->mode,"usbmic"))push(&e->queue,data,(unsigned)count);
     e->queue.adjust=clock_control.delta;
     struct fifo *q=&e->queue;
     unsigned water=q->size;

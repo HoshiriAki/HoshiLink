@@ -50,7 +50,7 @@ sealed partial class PanelApp {
         if(Active(m)){
             data.Add(ecStatus.Text);
             if(Fresh(m.Meter?.Wave) is {Length:4} w)
-                data.Add($"WaveRT · 48 kHz · {w[0]/48d:F1} ms · capture {Yes(w[3])} · silence {w[1]} · drop {w[2]}");
+                data.Add($"{(m.Meter?.Route=="usbmic"?"USB/IP":"WaveRT")} · 48 kHz · {w[0]/48d:F1} ms · capture {Yes(w[3])} · silence {w[1]} · {(m.Meter?.Route=="usbmic"?"late":"drop")} {w[2]}");
             if(m.Meter is {} meter)data.Add(Loc.F($"{meter.Reader} · 峰值 {meter.Peak:F1} dBFS · RMS {meter.Rms:F1} dBFS · 补零 {meter.Silent} · 跳帧 {meter.Skipped}\n{meter.Direction}"));
         }
         liveFacts.Text=data.Count==0?Loc.T("会话启动后自动显示可用指标。"):string.Join("\n\n",data);

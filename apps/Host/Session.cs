@@ -155,6 +155,7 @@ sealed partial class Session {
                     }
                     Log.Event("broker ready modes="+choices.Length+" bytes="+capacity);
                 }
+                await using var usbMic=mic?.Route=="usbmic"?await UsbBridge.Open(token):null;
                 for(int n=0;;n++){
                     token.ThrowIfCancellationRequested();
                     await Reconcile();
@@ -164,7 +165,7 @@ sealed partial class Session {
                     Log.Event($"{channel} gen={Generation} attempt={Attempt} start profile={format.Profile} solo={speaker?.Solo} voice={voice}");
                     watch=UsbWatch.Join(serial!);
                     try{
-                        reason=speaker!=null?await Downlink(speaker,serial!,token):mic!=null?await Microphone(mic,serial!,token):await Capture(broker!,map,serial!,mode,token);
+                        reason=speaker!=null?await Downlink(speaker,serial!,token):mic!=null?await Microphone(mic,serial!,token,usbMic):await Capture(broker!,map,serial!,mode,token);
                     }
                     catch(IOException) when(broker?.HasExited!=true){reason="transport error";}
                     catch(TimeoutException) when(broker?.HasExited!=true){reason="timeout";}
@@ -193,6 +194,7 @@ sealed partial class Session {
                 }
             }finally{if(broker!=null)await Close(broker,true);}
         }catch(OperationCanceledException){State="Idle";Detail="Stopped";}
+        catch(Exception ex) when(mic?.Route=="usbmic"){State="Failed";Detail="USB/IP · "+Loc.T("操作未完成")+" · "+ex.GetType().Name+" · Steam / VB-CABLE";Log.Event(Detail);}
         catch(Exception ex){Log.Event($"worker failure={ex.GetType().Name} hr={ex.HResult:X8} method={ex.TargetSite?.Name}");State="Failed";Detail=(speaker!=null?"Speaker · ":mic==null?"Check registration and files · ":"Microphone failed · ")+ex.GetType().Name;}
         finally{Log.Event($"session {config?.Mode} gen={Generation} state={State}");if(pending.Count!=0)Detail+=" · cleanup pending";}
     }

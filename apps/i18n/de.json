@@ -494,5 +494,6 @@
  "操作未完成": "Vorgang nicht abgeschlossen",
  "安装驱动": "Treiber installieren",
  "移除驱动": "Treiber entfernen",
- "未附带驱动包": "Treiberpaket nicht enthalten"
+ "未附带驱动包": "Treiberpaket nicht enthalten",
+ "安装会重启 USB 集线器。请先停止传输并创建还原点。卸载本应用会保留共享驱动。": "Die Installation startet USB-Hubs neu. Beenden Sie Übertragungen und erstellen Sie einen Wiederherstellungspunkt. Der gemeinsame Treiber bleibt nach der Deinstallation erhalten."
 }

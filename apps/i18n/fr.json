@@ -494,5 +494,6 @@
  "操作未完成": "Opération inachevée",
  "安装驱动": "Installer le pilote",
  "移除驱动": "Retirer le pilote",
- "未附带驱动包": "Pilote non fourni"
+ "未附带驱动包": "Pilote non fourni",
+ "安装会重启 USB 集线器。请先停止传输并创建还原点。卸载本应用会保留共享驱动。": "L’installation redémarre les concentrateurs USB. Arrêtez les transferts et créez un point de restauration. Le pilote partagé restera installé après la suppression de l’application."
 }

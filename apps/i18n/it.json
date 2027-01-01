@@ -494,5 +494,6 @@
  "操作未完成": "Operazione incompleta",
  "安装驱动": "Installa driver",
  "移除驱动": "Rimuovi driver",
- "未附带驱动包": "Pacchetto driver non incluso"
+ "未附带驱动包": "Pacchetto driver non incluso",
+ "安装会重启 USB 集线器。请先停止传输并创建还原点。卸载本应用会保留共享驱动。": "L’installazione riavvia gli hub USB. Interrompi i trasferimenti e crea un punto di ripristino. Il driver condiviso resterà dopo la rimozione dell’app."
 }

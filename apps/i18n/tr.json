@@ -494,5 +494,6 @@
  "操作未完成": "İşlem tamamlanmadı",
  "安装驱动": "Sürücüyü yükle",
  "移除驱动": "Sürücüyü kaldır",
- "未附带驱动包": "Sürücü paketi dahil değil"
+ "未附带驱动包": "Sürücü paketi dahil değil",
+ "安装会重启 USB 集线器。请先停止传输并创建还原点。卸载本应用会保留共享驱动。": "Kurulum USB hub’larını yeniden başlatır. Aktarımları durdurup geri yükleme noktası oluşturun. Uygulama kaldırılsa da paylaşılan sürücü kalır."
 }

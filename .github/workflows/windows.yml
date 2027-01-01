@@ -1,7 +1,7 @@
 name: Windows native
 on:
   push:
-    branches: [main, w12-mic]
+    branches: [main, w12-mic, w13-usb-audio]
   workflow_dispatch:
 permissions:
   contents: read
@@ -30,6 +30,8 @@ jobs:
           dotnet run --project lab/LocaleCheck
           if ($LASTEXITCODE) { exit 1 }
           dotnet run --project tests
+      - name: W13 private USB audio protocol
+        run: dotnet run --project lab/UsbTest -c Release
       - name: Build WinUI and Host
         run: |
           dotnet publish apps/UI -c Release -o dist
@@ -156,7 +158,7 @@ jobs:
           retention-days: 14
       - uses: actions/upload-artifact@v6
         with:
-          name: HoshiLink-W12-x64-${{ github.run_number }}
+          name: HoshiLink-W13-x64-${{ github.run_number }}
           path: release/*
           if-no-files-found: error
           retention-days: 14

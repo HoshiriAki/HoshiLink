@@ -7,7 +7,7 @@ sealed partial class Session {
     bool legacyCapture,nativeFailed;
     volatile int voice=12;
     public void SetVoice(int value)=>voice=value;
-    async Task<string> Microphone(Mic mic,string serial,CancellationToken token){
+    async Task<string> Microphone(Mic mic,string serial,CancellationToken token,UsbBridge? usbMic){
         var access=await Access(serial);
         if(access!="device")return access;
         string file="";
@@ -41,14 +41,15 @@ sealed partial class Session {
             string direction=aa?Loc.T("AAudio 等待回执"):nativeFailed?Loc.T("AAudio 不可用 · 已回退 AudioRecord"):focus?Loc.T("方向请求中"):"";
             string echo=mic.Echo?
                 (guarded?Loc.T("系统回声消除 · 等待设备确认"):Loc.T("系统回声消除 · 兼容路径未确认")):"";
+            using var inputUsb=usbMic?.Bind();
             using var p=Devices.Spawn("scrcpy-mf.exe",["-s",serial,"--force-adb-forward",
                 "--no-window","--no-video","--no-control","--require-audio","--audio-codec=raw",
                 "--audio-source="+mic.Source,"--audio-buffer="+mic.Buffer,"--audio-output-buffer="+Contract.OutputMs],
-                new(){["HOSHI_MIC"]=mic.Route,["HOSHI_NEAR"]=mic.Mode=="music"?"1":"0",["HOSHI_ECHO"]=pcEcho?"1":"0",["HOSHI_AA"]=aa?"1":"0",["HOSHI_VOICE"]=name,["HOSHI_DIRECTION"]=guarded?mic.Direction:"",
+                new(){["HOSHI_USB"]=inputUsb?.Name??"",["HOSHI_MIC"]=mic.Route,["HOSHI_NEAR"]=mic.Mode=="music"?"1":"0",["HOSHI_ECHO"]=pcEcho?"1":"0",["HOSHI_AA"]=aa?"1":"0",["HOSHI_VOICE"]=name,["HOSHI_DIRECTION"]=guarded?mic.Direction:"",
                       ["SCRCPY_SERVER_PATH"]=Path.Combine(Wire.Root,aa?"hl-aaudio":guarded?"hoshilink-speaker.jar":"scrcpy-server"),["HOSHI_SCID"]=id,["HOSHI_FORWARD"]=lease.Local[4..],
                       ["HOSHI_WAV"]=file,["ADB"]=Path.Combine(Wire.Root,"adb.exe")});
             try{
-                bool virtualMic=mic.Route is "auto" or "hoshi"||Contract.Backends.Contains(mic.Route);
+                bool virtualMic=mic.Route is "auto" or "hoshi" or "usbmic"||Contract.Backends.Contains(mic.Route);
                 string active=mic.Route,bound=mic.Route;
                 long last=Environment.TickCount64,report=last,previous=last,frames=0;
                 DeviceSignal? waveSignal=null;
@@ -58,6 +59,7 @@ sealed partial class Session {
                     await Task.WhenAny(line,Task.Delay(Contract.PollMs,token));
                     token.ThrowIfCancellationRequested();
                     long now=Environment.TickCount64;
+                    if(usbMic?.Offline==true)return "PCM error · USB/IP";
                     if(applied!=voice){applied=voice;control?.Write(0,applied);}
                     if(now-last>(frames==0?Contract.StartupMs:Contract.StallMs)){
                         if(aa)nativeFailed=true;
@@ -98,8 +100,8 @@ sealed partial class Session {
                         if(data=="HLSAVED" && mic.Route=="sample")
                             return File.Exists(file)&&new FileInfo(file).Length==1920044?"Saved "+Path.GetFileName(file):"PCM error · WAV length";
                         if(data.StartsWith("HLBOUND ") && data.Split(' ') is [_,var idBound,var hz,var channels]){
-                            if(idBound=="hoshi"&&mic.Route=="hoshi"){
-                                active="HoshiLink Microphone · 48000 Hz / 1ch";continue;
+                            if(idBound==mic.Route&&(idBound is "hoshi" or "usbmic")&&hz=="48000"&&channels=="1"){
+                                active=(usbMic!=null?"USB/IP · ":"")+"HoshiLink Microphone · 48000 Hz / 1ch";continue;
                             }
                             var index=Array.IndexOf(Contract.Backends,idBound);
                             if(idBound!="steam")calibration="";
@@ -140,9 +142,9 @@ sealed partial class Session {
                                 if(firstSample!=0&&now-last>200)Log.Event($"mic delivery_ms={now-last} frames={v[0]} pts_count={v[4]} silence={v[5]} skip={v[6]}");
                                 if(firstSample==0)firstSample=now;
                                 frames=v[0];last=now;
-                                var route=virtualMic||mic.Route=="listen"?$" · {mic.Buffer}+{(bound=="hoshi"?10:Contract.OutputMs)}ms target · output {v[8]}Hz/{v[9]}ch/{v[10]}f · silence {v[5]} skip {v[6]} drift {v[7]}":"";
+                                var route=virtualMic||mic.Route=="listen"?$" · {mic.Buffer}+{(bound=="hoshi"?10:bound=="usbmic"?0:Contract.OutputMs)}ms target · output {v[8]}Hz/{v[9]}ch/{v[10]}f · silence {v[5]} skip {v[6]} drift {v[7]}":"";
                                 Detail=$"{mic.Source} · {active} · 48k S16LE ×2 · {frames/48000.0:F1}s · peak {v[1]/10.0:F1} RMS {v[2]/10.0:F1} dBFS · clips {v[3]} gaps {v[4]}{route}{protection} {calibration}{wave}";
-                                meter=new(bound,!haveOutput?v[1]/10.0:peak,v[5],v[6],v[4],rms,v[1]/10d,limited,automatic,(echo+" "+direction+" "+calibration+" "+watch?.PanelState).Trim(),frames,protection.Length!=0,watch?.PanelAccepted==true,reader,stats,queueStats,waveSignal);
+                                meter=new(bound,!haveOutput?v[1]/10.0:peak,v[5],v[6],v[4],rms,v[1]/10d,limited,automatic,(echo+" "+direction+" "+calibration+" "+watch?.PanelState).Trim(),frames,protection.Length!=0,watch?.PanelAccepted==true,reader,stats,queueStats,usbMic?.Stats(now)??waveSignal);
                                 State="Audio";
                             }
                         }

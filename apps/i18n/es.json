@@ -494,5 +494,6 @@
  "操作未完成": "Operación incompleta",
  "安装驱动": "Instalar controlador",
  "移除驱动": "Quitar controlador",
- "未附带驱动包": "Paquete de controladores no incluido"
+ "未附带驱动包": "Paquete de controladores no incluido",
+ "安装会重启 USB 集线器。请先停止传输并创建还原点。卸载本应用会保留共享驱动。": "La instalación reinicia los concentradores USB. Detén las transferencias y crea un punto de restauración. Al desinstalar la aplicación se conserva el controlador compartido."
 }

@@ -33,6 +33,10 @@ function Test-Camera($present) {
 function Test-Payload {
     if (!(Test-Path $shortcut)) { throw 'Missing shortcut' }
     if ($Fixture) { return }
+    $usbPackage="$root\Drivers\USBip-0.9.8.1-x64.exe"
+    if ((Get-FileHash $usbPackage).Hash -ne '38cad6d4432b52d5bb9409d9ad03b72fdffc4ada4cd3a48fbeca1a2752a8518a') {throw 'USBip SHA mismatch'}
+    if ((Get-AuthenticodeSignature $usbPackage).Status -ne 'Valid') {throw 'USBip signature invalid'}
+    Write-Host 'PASS W13 optional USBip installer digest and Authenticode'
     $manager="$root\Dependencies\MicSetup.exe"
     if (!(Test-Path $manager) -or (Test-Path "$root\Dependencies\WaveRT\HoshiLinkMic.sys")) {throw 'Unexpected driver payload'}
     if ((Start-Process $manager -ArgumentList install -PassThru -Wait).ExitCode -ne 2) {throw 'Absent driver should return file not found'}

@@ -494,5 +494,6 @@
  "操作未完成": "Operasi belum selesai",
  "安装驱动": "Pasang driver",
  "移除驱动": "Hapus driver",
- "未附带驱动包": "Paket driver tidak disertakan"
+ "未附带驱动包": "Paket driver tidak disertakan",
+ "安装会重启 USB 集线器。请先停止传输并创建还原点。卸载本应用会保留共享驱动。": "Instalasi memulai ulang hub USB. Hentikan transfer dan buat titik pemulihan. Driver bersama tetap ada setelah aplikasi dihapus."
 }

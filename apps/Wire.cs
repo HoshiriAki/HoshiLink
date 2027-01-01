@@ -60,7 +60,7 @@ static class Selection {
 }
 record Snapshot(string State,long Generation,string Detail,Device[] Devices,ChannelState? Camera=null,ChannelState? Mic=null,ChannelState? Speaker=null,Lens[]? Lenses=null);
 static class Wire {
-    public const string BuildLabel="0.5.0-w12";
+    public const string BuildLabel="0.5.0-w13";
     public static string LogDir=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HoshiLink","Logs");
     [System.Runtime.InteropServices.DllImport("kernel32.dll")]
     static extern IntPtr GetStdHandle(int code);
@@ -228,5 +228,17 @@ static class Wireless {
             return
                 result.Split('\n').Any(line=>line.Trim()=="connected to "+endpoint||line.Trim()=="already connected to "+endpoint);
         }finally{if(!process.HasExited)process.Kill();}
+    }
+}
+
+static class UsbComponent {
+    public const string Package="USBip-0.9.8.1-x64.exe";
+    public const string Digest="38cad6d4432b52d5bb9409d9ad03b72fdffc4ada4cd3a48fbeca1a2752a8518a";
+    public static string? Cli(){
+        if(!OperatingSystem.IsWindows())return null;
+        var root=Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        var dir=Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{199505b0-b93d-4521-a8c7-897818e0205a}_is1","InstallLocation",null) as string;
+        var path=Path.Combine(string.IsNullOrWhiteSpace(dir)?Path.Combine(root,"USBip"):dir,"usbip.exe");
+        return File.Exists(path)?path:null;
     }
 }

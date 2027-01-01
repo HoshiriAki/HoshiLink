@@ -494,5 +494,6 @@
  "操作未完成": "Nie ukończono operacji",
  "安装驱动": "Zainstaluj sterownik",
  "移除驱动": "Usuń sterownik",
- "未附带驱动包": "Brak pakietu sterownika"
+ "未附带驱动包": "Brak pakietu sterownika",
+ "安装会重启 USB 集线器。请先停止传输并创建还原点。卸载本应用会保留共享驱动。": "Instalacja uruchomi ponownie koncentratory USB. Zatrzymaj transfery i utwórz punkt przywracania. Wspólny sterownik pozostanie po usunięciu aplikacji."
 }

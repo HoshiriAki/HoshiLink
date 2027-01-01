@@ -14,6 +14,9 @@ def sha(path):return hashlib.sha256(path.read_bytes()).hexdigest()
 with tempfile.TemporaryDirectory() as temp:
     d=Path(temp)/'HoshiLink'
     deps=stage(a.dist,d)
+    usb=root/'work/USBip-0.9.8.1-x64.exe'
+    if sha(usb)!='38cad6d4432b52d5bb9409d9ad03b72fdffc4ada4cd3a48fbeca1a2752a8518a':raise SystemExit('USBip package mismatch')
+    shutil.copy2(usb,d/'Drivers'/usb.name)
     if a.cable:
         if sha(a.cable)!='bc44e8974191a5a2427d6c979e2dab08dbb09925f3f435dfa2f0ba3e45b6eb90':
             raise SystemExit('Unexpected VB-CABLE archive')

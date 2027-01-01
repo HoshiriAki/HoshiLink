@@ -102,7 +102,7 @@ edit('audio_player.c','    (void) session;','''    (void) session;
         hl_render=!hl_take && strcmp(mode,"meter");
         if(!hl_take&&!voice_open())return false;
         if(!hl_render)return true;
-        hl_hz=48000;hl_channels=!strcmp(mode,"hoshi")?1:2;
+        hl_hz=48000;hl_channels=(!strcmp(mode,"hoshi")||!strcmp(mode,"usbmic"))?1:2;
         unsigned ms=(unsigned)(DOWNCAST(sink)->target_buffering_delay*1000/SC_TICK_FREQ);
         if(hl_start(mode,voice_queue_ms(ms)))return true;
         voice_close();

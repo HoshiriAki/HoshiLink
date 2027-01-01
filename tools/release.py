@@ -15,6 +15,8 @@ def sha(f):return hashlib.sha256(f.read_bytes()).hexdigest()
 def download(url,path,digest):
     subprocess.run(['curl.exe','--fail','--location','--silent','--show-error','--retry','3','-o',path,url],check=True)
     if sha(path)!=digest:raise ValueError(path)
+package='USBip-0.9.8.1-x64.exe'
+download('https://github.com/vadimgrn/usbip-win2/releases/download/v.0.9.8.1/'+package,P('work')/package,'38cad6d4432b52d5bb9409d9ad03b72fdffc4ada4cd3a48fbeca1a2752a8518a')
 platform=P('work/platform.zip')
 download('https://dl.google.com/android/repository/platform-tools_r37.0.4-win.zip',platform,'03970b47fa3fa4115287c1ed1a47226bbee4d7af467abf42b31ddcdbac02722a')
 with zipfile.ZipFile(platform) as z:
@@ -30,11 +32,11 @@ for label,file in {'DotNet':runtime/'LICENSE.TXT','DotNet-Notices':runtime/'THIR
 for f in P('packaging/notices').glob('*.txt'):shutil.copyfile(f,notices/f.name)
 dav=P('work/dav1d-1.5.5.tar.xz')
 download('https://downloads.videolan.org/pub/videolan/dav1d/1.5.5/dav1d-1.5.5.tar.xz',dav,'ca96b1d0ba3f01f55de7231d775892b64994ba061aaeeaaa4f662a390b3abf9e')
-with zipfile.ZipFile(release/'HoshiLink-0.5.0-w12-library-sources.zip','w') as z:
+with zipfile.ZipFile(release/'HoshiLink-0.5.0-w13-library-sources.zip','w') as z:
     for path,name in [('native/rn.tar.gz','rnnoise-0.1.tar.gz'),('native/ffmpeg.tar.xz','ffmpeg-9.1.tar.xz'),('native/sdl.tar.gz','SDL-3.4.22.tar.gz'),
                       ('native/scrcpy.tar.gz','scrcpy-5.2.tar.gz'),(dav,dav.name)]:
         z.write(path,name)
-out=release/'HoshiLink-0.5.0-w12-win-x64.zip'
+out=release/'HoshiLink-0.5.0-w13-win-x64.zip'
 subprocess.run([sys.executable,'tools/portable.py','dist',notices,out],check=True)
 with zipfile.ZipFile(out) as z:
     for line in P('dist/SHA256SUMS').read_text(encoding='utf-8-sig').splitlines():

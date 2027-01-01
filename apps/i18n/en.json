@@ -494,5 +494,6 @@
  "操作未完成": "Operation incomplete",
  "安装驱动": "Install driver",
  "移除驱动": "Remove driver",
- "未附带驱动包": "Driver package not included"
+ "未附带驱动包": "Driver package not included",
+ "安装会重启 USB 集线器。请先停止传输并创建还原点。卸载本应用会保留共享驱动。": "Setup restarts USB hubs. Stop transfers and create a restore point first. Removing this app keeps the shared driver."
 }
