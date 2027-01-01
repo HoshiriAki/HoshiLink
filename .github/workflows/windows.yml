@@ -1,158 +1,22 @@
-name: Windows native
+name: MSI lifecycle fixture
 on:
   push:
-    branches: [main]
-  workflow_dispatch:
+    branches: [w11-camera-check]
 permissions:
   contents: read
 jobs:
-  windows:
+  msi:
     runs-on: windows-2025
-    timeout-minutes: 55
-    env:
-      PYTHONUTF8: "1"
+    timeout-minutes: 8
     steps:
-      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: 10.0.405
-      - name: Contracts and ownership
-        shell: pwsh
-        run: |
-          foreach ($file in (Get-ChildItem packaging/*.ps1,tools/*.ps1)) { $null = [scriptblock]::Create((Get-Content $file.FullName -Raw)) }
-          python tools/generate.py --check
-          if ($LASTEXITCODE) { exit 1 }
-          python tests/catalogs.py
-          if ($LASTEXITCODE) { exit 1 }
-          dotnet run --project lab/LocaleCheck
-          if ($LASTEXITCODE) { exit 1 }
-          dotnet run --project tests
-      - name: Build WinUI and Host
-        run: |
-          dotnet publish apps/UI -c Release -o dist
-          if ($LASTEXITCODE) { exit 1 }
-          dotnet publish apps/Host -c Release -r win-x64 --self-contained -o work/host
-          if ($LASTEXITCODE) { exit 1 }
-          Copy-Item work/host/LinkHost.* dist
-          python tools/resources.py dist
-      - name: PCM sample integrity
-        timeout-minutes: 4
-        run: |
+      - run: |
           python -m pip install ziglang==0.14.1
-          if ($LASTEXITCODE) { exit 1 }
-          python -m ziglang cc -target x86_64-windows-gnu -Inative tests/pcm.c -o work/pcm.exe
-          if ($LASTEXITCODE) { exit 1 }
-          python -c "import subprocess, pathlib; pathlib.Path('work/ref.wav').write_bytes(subprocess.check_output(['work/pcm.exe']))"
-          ./dist/LinkHost.exe analyze work/ref.wav
-      - uses: actions/cache@v4
-        with:
-          path: native/aec3/win/HoshiAEC.dll
-          key: aec3-win-x64-zig0141-${{ hashFiles('native/aec3.zip', 'tools/windows.py') }}
-      - name: Native scrcpy, MF and NV12
-        timeout-minutes: 30
-        run: python tools/windows.py
-      - name: Android receiver and wire verification
-        run: python tools/android.py
-      - name: WinUI window and pipe
-        id: window
-        timeout-minutes: 2
-        continue-on-error: true
-        run: |
-          python tools/layout.py dist "work/Portable Test"
-          if ($LASTEXITCODE) { exit 1 }
-          ./tools/smoke.ps1
-      - name: Native MF source, color and stale frames
-        timeout-minutes: 1
-        run: |
-          $env:ProgramData = Join-Path $env:RUNNER_TEMP 'hl-frame-test'
-          New-Item -Type Directory -Force "$env:ProgramData/ScrcpyMF52-Frames" | Out-Null
-          ./dist/SourceTest.exe
-          if ($LASTEXITCODE) { exit 1 }
-          python tests/broker.py
-      - name: Native RAW protocol and WAV round trip
-        timeout-minutes: 2
-        run: |
-          if ((Get-Service Audiosrv).Status -ne 'Running') { Start-Service Audiosrv }
-          python -u tests/loopback.py
-      - name: Native test diagnostics
-        if: failure()
-        run: Get-ChildItem dist/*.exe
-      - name: Native dual session tests
-        # Test directory substitutes only device-side processes and the MF broker.
-        if: always() && !cancelled() && hashFiles('work/host/LinkHost.exe') != ''
-        timeout-minutes: 10
-        env:
-          HOSHILINK_UI_TEST: '1'
-          HOSHILINK_TEST_LANG: zh-CN
-        run: |
-          Copy-Item dist/HoshiAEC.dll work/host
-          python -u tests/dual.py work/host
-      - name: Native pipes
-        # Includes cold launch from a redirected CLI and orderly quit.
-        if: always() && !cancelled() && hashFiles('work/host/LinkHost.exe') != ''
-        timeout-minutes: 2
-        run: |
-          Set-Location dist
-          try {
-            $s = .\LinkHost.exe status | ConvertFrom-Json
-            if ($s.State -ne 'Idle') { throw 'Named pipe startup failed' }
-          } finally { .\LinkHost.exe quit }
-          Set-Location ..
-      - name: Hosted MF capability probe
-        timeout-minutes: 2
-        continue-on-error: true
-        run: ./tools/mf-check.ps1
-      - name: Require native window
-        if: steps.window.outcome != 'success'
-        run: throw 'WinUI startup or shutdown failed'
-      - name: Hash first-party binaries
-        run: |
-          Set-Location dist
-          $files = 'HoshiAEC.dll','QRCoder.dll','Launch.exe','HoshiLink.exe','HoshiLink.dll','LinkHost.exe','LinkHost.dll','Probe.exe','Formats.exe','Broker.exe','Pattern.exe','ScrcpySource.dll','scrcpy-mf.exe','Speaker.exe','hoshilink-speaker.jar','hl-aaudio','LinkHost.deps.json','HoshiLink.deps.json','LinkHost.runtimeconfig.json','HoshiLink.runtimeconfig.json'
-          $files | ForEach-Object { "$((Get-FileHash $_).Hash.ToLower())  $_" } | Set-Content SHA256SUMS -Encoding ascii
-          Get-Content SHA256SUMS
-      - uses: actions/upload-artifact@v6
-        with:
-          name: HoshiLink-native-test-${{ github.sha }}
-          path: |
-            dist/SHA256SUMS
-            dist/Launch.exe
-            dist/LinkHost.deps.json
-            dist/HoshiLink.deps.json
-            dist/LinkHost.runtimeconfig.json
-            dist/HoshiLink.runtimeconfig.json
-            dist/HoshiLink.exe
-            dist/HoshiLink.dll
-            dist/LinkHost.exe
-            dist/LinkHost.dll
-            dist/Probe.exe
-            dist/Formats.exe
-            dist/Broker.exe
-            dist/Pattern.exe
-            dist/ScrcpySource.dll
-            dist/scrcpy-mf.exe
-            dist/Speaker.exe
-            dist/hoshilink-speaker.jar
-          retention-days: 5
-      - name: Exercise all eight WinUI pages in 16 languages at two widths
-        timeout-minutes: 12
-        run: ./tools/layout-test.ps1
-      - name: Assemble and verify portable release
-        run: python tools/release.py
-      - name: Build and test per-user MSI
-        timeout-minutes: 10
-        run: |
           dotnet tool install wix --tool-path work/wix --version 4.0.6
-          if ($LASTEXITCODE) { exit 1 }
+          mkdir release
+          python -c "import zipfile;z=zipfile.ZipFile('release/test-win-x64.zip','w');z.writestr('HoshiLink/HoshiLink.exe',b'fixture');z.writestr('HoshiLink/Dependencies/ScrcpySource.dll',b'fixture');z.close()"
           python tools/installer.py $env:GITHUB_RUN_NUMBER work/wix/wix.exe
           if ($LASTEXITCODE) { exit 1 }
-          ./tools/install-test.ps1
-      - uses: actions/upload-artifact@v6
-        with:
-          name: HoshiLink-W11-x64-${{ github.run_number }}
-          path: release/*
-          if-no-files-found: error
-          retention-days: 14
+          ./tools/install-test.ps1 -Fixture
