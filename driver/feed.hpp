@@ -1,11 +1,12 @@
 // Included once by minwavert.cpp. No allocation, user pointers or waiting in DMA.
 static KSPIN_LOCK feedLock; // zero-initialized, single adapter
 static hl_ring ring;
-static ULONG writer;
+static ULONG_PTR writer;
 static ULONGLONG lease;
 NTSTATUS FeedProperty(PPCPROPERTY_REQUEST req){
     if(!req->Irp || !req->Value)return STATUS_INVALID_PARAMETER;
-    ULONG pid=IoGetRequestorProcessId(req->Irp);
+    PFILE_OBJECT file=IoGetCurrentIrpStackLocation(req->Irp)->FileObject;
+    ULONG_PTR pid=(ULONG_PTR)file;
     ULONGLONG now=KeQueryInterruptTime()/10000;
     KIRQL old;
     NTSTATUS status=STATUS_INVALID_PARAMETER;
@@ -18,7 +19,7 @@ NTSTATUS FeedProperty(PPCPROPERTY_REQUEST req){
         RtlCopyMemory(req->Value,&info,sizeof(info));
         return STATUS_SUCCESS;
     }
-    if(req->Verb!=KSPROPERTY_TYPE_SET || req->ValueSize!=sizeof(hl_packet) || !pid)return status;
+    if(req->Verb!=KSPROPERTY_TYPE_SET || req->ValueSize!=sizeof(hl_packet) || !pid || !file->WriteAccess)return status;
     hl_packet p;
     RtlCopyMemory(&p,req->Value,sizeof(p));
     if(p.abi!=HL_ABI || p.frames>HL_QUANTUM)return status;
