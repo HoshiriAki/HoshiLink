@@ -6,7 +6,9 @@ USB 또는 Wi-Fi를 통해 Windows에서 Android 마이크, 카메라 및 스피
 
 **[Windows 11 x64 · MSI / ZIP · GitHub Actions](https://github.com/HoshiriAki/HoshiLink/actions/workflows/windows.yml)** · [사용 가이드](../../docs/guides/ko.md) · [GitHub Releases](https://github.com/HoshiriAki/HoshiLink/releases)
 
-트레이에서 이전 버전을 종료하세요. MSI로 현재 사용자 계정에 설치하거나 ZIP을 모두 풀고 HoshiLink.exe를 실행하세요. 드라이버는 별도로 설치합니다.
+이전 버전을 종료하고 기존 사용자별 MSI를 제거하세요. 시스템 전체에 MSI를 설치하거나 ZIP을 모두 풀고 HoshiLink.exe를 실행하세요. 가상 오디오 드라이버는 별도로 설치합니다.
+
+**MSI** · 카메라 → 가상 카메라 등록 / 가상 카메라 제거 · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
 
 ## 기기 및 개요 · USB / Wi-Fi
 
@@ -19,7 +21,7 @@ Android 잠금을 풀고 USB 디버깅 키 지문을 확인하세요. 창이 뜨
 ## 마이크 + 카메라 + 스피커
 
 1. **마이크** · 입력 레벨을 확인한 뒤 녹음을 멈추고 Steam 또는 VB-CABLE을 선택하세요. 게임에서 해당 녹음 장치를 지정하세요.
-2. **카메라** · 렌즈를 검색하고 1280 × 720, 30 fps로 시작하세요. 처음에는 관리자 권한으로 Drivers/01-Register.cmd를 실행한 뒤 OBS에서 scrcpy MF 5.2를 선택하세요.
+2. **카메라** · 카메라 → 가상 카메라 등록 (UAC) → OBS / VTube Studio → scrcpy MF 5.2 · 1280 × 720 / 30 fps
 3. **스피커** · 먼저 볼륨을 낮추세요. 원격 전용 출력은 PC 소리를 일시적으로 끕니다. 세 채널을 함께 쓰려면 로컬 모니터링을 끄고 가상 마이크를 사용하세요.
 
 ## 에코 제거 · WebRTC AEC3
@@ -57,16 +59,6 @@ PC 음악을 재생할 때는 같은 연결에서 스피커와 마이크를 켜�
 
 동일한 문장을 반복해서 다른 presets를 시험하십시오. limiter가 자주 활성화되면 이득을 줄입니다.
 
-## 카메라
-
-처음 한 번만 관리자 권한으로 등록 스크립트를 실행하세요. 0.3.3 또는 0.3.4는 먼저 등록을 해제하고 0.3.5는 그대로 사용하세요.
-
-- 0.3.3 / 0.3.4 → `Drivers/99-Unregister.cmd` → `Drivers/01-Register.cmd`
-- 카메라 → `Drivers/01-Register.cmd`
-
-앱은 일반 권한으로 실행합니다. 카메라를 검색하고 해상도와 프레임 속도를 선택한 다음 미리 보기를 확인하고 아래 장치를 선택하세요.
-
-**OBS / VTube Studio** → `scrcpy MF 5.2`
 
 ## 스피커
 

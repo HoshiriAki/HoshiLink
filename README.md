@@ -6,7 +6,9 @@
 
 **[Windows 11 x64 · MSI / ZIP · GitHub Actions](https://github.com/HoshiriAki/HoshiLink/actions/workflows/windows.yml)** · [使用向导](docs/guides/zh-CN.md) · [GitHub Releases](https://github.com/HoshiriAki/HoshiLink/releases)
 
-退出旧版托盘进程。用 MSI 安装到当前用户，或完整解压 ZIP 后运行 HoshiLink.exe。驱动另装。
+退出旧版，卸载旧的按用户安装版。使用 MSI 安装到系统，或完整解压 ZIP 并启动 HoshiLink.exe。虚拟音频驱动另装。
+
+**MSI** · 摄像头 → 注册虚拟摄像头 / 移除虚拟摄像头 · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
 
 ## 设备与概览 · USB / Wi-Fi
 
@@ -19,7 +21,7 @@ USB 连接前请解锁 Android 并核对授权指纹。没有弹窗时重试授�
 ## 麦克风 + 摄像头 + 扬声器
 
 1. **麦克风** · 先看电平，再停止采集并选择 Steam 或 VB-CABLE。在游戏里选择对应的录音设备。
-2. **摄像头** · 扫描镜头，先试 1280 × 720、30 fps。首次使用虚拟摄像头时，以管理员身份运行 Drivers/01-Register.cmd，再在 OBS 中选择 scrcpy MF 5.2。
+2. **摄像头** · 摄像头 → 注册虚拟摄像头 (UAC) → OBS / VTube Studio → scrcpy MF 5.2 · 1280 × 720 / 30 fps
 3. **扬声器** · 先调低音量。仅远端输出会暂时静音电脑。三路并发时用虚拟麦克风，关闭本地监听。
 
 ## 回声消除 · WebRTC AEC3

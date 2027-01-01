@@ -4,9 +4,11 @@ Windows 11 x64
 
 透過 USB 或 Wi-Fi，在 Windows 上使用 Android 裝置的麥克風、相機和揚聲器。
 
-MSI · %LOCALAPPDATA%\Programs\HoshiLink  /  ZIP · HoshiLink.exe
+MSI · `%ProgramFiles%\HoshiLink` / ZIP · `HoshiLink.exe`
 
-先從系統匣結束舊版。用 MSI 為目前使用者安裝，或完整解壓縮 ZIP 後執行 HoshiLink.exe。驅動程式另裝。
+結束舊版，解除安裝舊的個人版。使用 MSI 安裝至系統，或完整解壓縮 ZIP 後執行 HoshiLink.exe。虛擬音訊驅動程式另裝。
+
+**MSI** · 相機 → 註冊虛擬相機 / 移除虛擬相機 · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
 
 ## 裝置與概覽 · USB / Wi-Fi
 
@@ -19,7 +21,7 @@ MSI · %LOCALAPPDATA%\Programs\HoshiLink  /  ZIP · HoshiLink.exe
 ## 麥克風 + 相機 + 揚聲器
 
 1. **麥克風** · 先確認音量表有反應，再停止擷取並選擇 Steam 或 VB-CABLE。在遊戲中選取對應的錄音裝置。
-2. **相機** · 掃描鏡頭，先試 1280 × 720、30 fps。首次使用虛擬相機時，以系統管理員身分執行 Drivers/01-Register.cmd，再於 OBS 選擇 scrcpy MF 5.2。
+2. **相機** · 相機 → 註冊虛擬相機 (UAC) → OBS / VTube Studio → scrcpy MF 5.2 · 1280 × 720 / 30 fps
 3. **揚聲器** · 先調低音量。僅遠端輸出會暫時將電腦靜音。三路並行時請使用虛擬麥克風並關閉本機監聽。
 
 ## 回聲消除 · WebRTC AEC3

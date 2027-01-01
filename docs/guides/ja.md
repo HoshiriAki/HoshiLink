@@ -4,9 +4,11 @@ Windows 11 x64
 
 USBまたはWi-Fi経由でWindowsであなたのAndroidのマイク、カメラ、スピーカーを使用します。
 
-MSI · %LOCALAPPDATA%\Programs\HoshiLink  /  ZIP · HoshiLink.exe
+MSI · `%ProgramFiles%\HoshiLink` / ZIP · `HoshiLink.exe`
 
-旧版をタスクトレイから終了します。MSI で現在のユーザーにインストールするか、ZIP をすべて展開して HoshiLink.exe を実行します。ドライバーは別途必要です。
+旧版を終了し、ユーザー単位の旧版を削除します。MSI でシステム全体にインストールするか、ZIP をすべて展開して HoshiLink.exe を実行します。仮想オーディオドライバーは別途必要です。
+
+**MSI** · カメラ → 仮想カメラを登録 / 仮想カメラを削除 · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
 
 ## デバイスと概要 · USB / Wi-Fi
 
@@ -19,7 +21,7 @@ Android のロックを解除し、USB デバッグの指紋を確認します�
 ## マイク + カメラ + スピーカー
 
 1. **マイク** · レベルを確認して録音を停止し、Steam または VB-CABLE を選びます。ゲーム側で対応する録音デバイスを指定します。
-2. **カメラ** · レンズを検索し、1280 × 720、30 fps で試します。初回は Drivers/01-Register.cmd を管理者として実行し、OBS で scrcpy MF 5.2 を選択します。
+2. **カメラ** · カメラ → 仮想カメラを登録 (UAC) → OBS / VTube Studio → scrcpy MF 5.2 · 1280 × 720 / 30 fps
 3. **スピーカー** · 先に音量を下げます。リモート出力のみの場合、PC は一時的にミュートされます。3 系統の同時利用時はモニターを切り、仮想マイクを使います。
 
 ## エコー除去 · WebRTC AEC3

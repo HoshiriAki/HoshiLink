@@ -6,7 +6,9 @@ USBまたはWi-Fi経由でWindowsであなたのAndroidのマイク、カメラ�
 
 **[Windows 11 x64 · MSI / ZIP · GitHub Actions](https://github.com/HoshiriAki/HoshiLink/actions/workflows/windows.yml)** · [使い方](../../docs/guides/ja.md) · [GitHub Releases](https://github.com/HoshiriAki/HoshiLink/releases)
 
-旧版をタスクトレイから終了します。MSI で現在のユーザーにインストールするか、ZIP をすべて展開して HoshiLink.exe を実行します。ドライバーは別途必要です。
+旧版を終了し、ユーザー単位の旧版を削除します。MSI でシステム全体にインストールするか、ZIP をすべて展開して HoshiLink.exe を実行します。仮想オーディオドライバーは別途必要です。
+
+**MSI** · カメラ → 仮想カメラを登録 / 仮想カメラを削除 · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
 
 ## デバイスと概要 · USB / Wi-Fi
 
@@ -19,7 +21,7 @@ Android のロックを解除し、USB デバッグの指紋を確認します�
 ## マイク + カメラ + スピーカー
 
 1. **マイク** · レベルを確認して録音を停止し、Steam または VB-CABLE を選びます。ゲーム側で対応する録音デバイスを指定します。
-2. **カメラ** · レンズを検索し、1280 × 720、30 fps で試します。初回は Drivers/01-Register.cmd を管理者として実行し、OBS で scrcpy MF 5.2 を選択します。
+2. **カメラ** · カメラ → 仮想カメラを登録 (UAC) → OBS / VTube Studio → scrcpy MF 5.2 · 1280 × 720 / 30 fps
 3. **スピーカー** · 先に音量を下げます。リモート出力のみの場合、PC は一時的にミュートされます。3 系統の同時利用時はモニターを切り、仮想マイクを使います。
 
 ## エコー除去 · WebRTC AEC3
@@ -57,16 +59,6 @@ PC の音楽を流すときは同じ接続で再生と録音を行い、音声�
 
 同じ文を繰り返すことで異なるプリセットをテストします。 リミッターが頻繁に作動する場合のゲインを減らして下さい。
 
-## カメラ
-
-初回のみ管理者として登録スクリプトを実行します。0.3.3 と 0.3.4 の場合は先に旧版の登録を解除してください。0.3.5 からの再登録は不要です。
-
-- 0.3.3 / 0.3.4 → `Drivers/99-Unregister.cmd` → `Drivers/01-Register.cmd`
-- カメラ → `Drivers/01-Register.cmd`
-
-アプリは通常権限で起動し、カメラを検索して解像度とフレームレートを選びます。プレビューを確認してから、受信側で下記のカメラを選んでください。
-
-**OBS / VTube Studio** → `scrcpy MF 5.2`
 
 ## スピーカー
 

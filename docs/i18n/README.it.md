@@ -6,7 +6,9 @@ Utilizzare il microfono, la fotocamera e l'altoparlante Android su Windows trami
 
 **[Windows 11 x64 · MSI / ZIP · GitHub Actions](https://github.com/HoshiriAki/HoshiLink/actions/workflows/windows.yml)** · [Guida rapida](../../docs/guides/it.md) · [GitHub Releases](https://github.com/HoshiriAki/HoshiLink/releases)
 
-Chiudi la versione precedente dall’area di notifica. Installa il pacchetto MSI per il tuo account o estrai l’intero ZIP e avvia HoshiLink.exe. I driver sono separati.
+Chiudi la versione precedente e disinstalla il vecchio MSI per utente. Installa il nuovo MSI per tutti o estrai tutto lo ZIP e avvia HoshiLink.exe. I driver audio virtuali sono separati.
+
+**MSI** · Fotocamera → Registra videocamera virtuale / Rimuovi videocamera virtuale · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
 
 ## Dispositivi e riepilogo · USB / Wi-Fi
 
@@ -19,7 +21,7 @@ La ricerca si interrompe alla selezione di un dispositivo. Alla riconnessione ha
 ## Microfono + Fotocamera + Altoparlante
 
 1. **Microfono** · Verifica il livello, ferma la registrazione e scegli Steam o VB-CABLE. Seleziona l’ingresso corrispondente nel gioco.
-2. **Fotocamera** · Cerca gli obiettivi e prova 1280 × 720 a 30 fps. Esegui una volta Drivers/01-Register.cmd come amministratore e seleziona scrcpy MF 5.2 in OBS.
+2. **Fotocamera** · Fotocamera → Registra videocamera virtuale (UAC) → OBS / VTube Studio → scrcpy MF 5.2 · 1280 × 720 / 30 fps
 3. **Altoparlante** · Abbassa il volume. La sola uscita remota silenzia temporaneamente il PC. Per i tre flussi simultanei, disattiva l’ascolto locale e usa un microfono virtuale.
 
 ## Cancellazione eco · WebRTC AEC3
@@ -57,16 +59,6 @@ Monitoraggio in tempo reale → Mic.Aec / Clock / Power · Diagnostica Android �
 
 Prova diverse preset ripetendo la stessa frase. Ridurre il guadagno se il limitatore si attiva frequentemente.
 
-## Fotocamera
-
-Esegui lo script di registrazione una sola volta come amministratore. Per le versioni 0.3.3 e 0.3.4 annulla prima la vecchia registrazione. Mantieni quella della 0.3.5.
-
-- 0.3.3 / 0.3.4 → `Drivers/99-Unregister.cmd` → `Drivers/01-Register.cmd`
-- Fotocamera → `Drivers/01-Register.cmd`
-
-Apri l’app senza privilegi amministrativi, cerca le fotocamere, scegli risoluzione e frequenza dei fotogrammi e controlla l’anteprima. Seleziona la fotocamera indicata sotto.
-
-**OBS / VTube Studio** → `scrcpy MF 5.2`
 
 ## Altoparlante
 

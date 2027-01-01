@@ -186,7 +186,7 @@ sealed partial class PanelApp {
         mode.IsEnabled=!runningCam&&!command;orient.IsEnabled=!command&&!runningCam&&!pattern;
         ((TextBlock)mic.Content).Text=runningMic?Loc.T("停止麦克风"):Loc.T("开启麦克风");
         ((TextBlock)cam.Content).Text=runningCam?Loc.T("停止相机"):pattern?Loc.T("测试彩条"):Loc.T("开启相机");
-        mic.IsEnabled=!linking&&!command&&online&&(runningMic||Ready);cam.IsEnabled=!linking&&!command&&online&&(runningCam||pattern||Ready&&CameraId!=""&&resolution.SelectedIndex>=0&&rate.SelectedIndex>=0);
+        mic.IsEnabled=!linking&&!command&&online&&(runningMic||Ready);CameraButtons();cam.IsEnabled=!cameraChanging&&!linking&&!command&&online&&(runningCam||pattern||Ready&&CameraId!=""&&resolution.SelectedIndex>=0&&rate.SelectedIndex>=0);
         this.output.IsEnabled=solo.IsEnabled=latency.IsEnabled=!runningSpeaker&&!command;
         ((TextBlock)play.Content).Text=runningSpeaker?Loc.T("停止扬声器"):Loc.T("开启扬声器");
         play.IsEnabled=!linking&&!command&&online&&(runningSpeaker||Ready&&this.output.SelectedIndex>=0);

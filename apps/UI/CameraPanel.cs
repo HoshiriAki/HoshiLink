@@ -105,7 +105,7 @@ sealed partial class PanelApp {
             if(!showPreview.IsOn)Preview(null);
         };
         detect.VerticalAlignment=VerticalAlignment.Bottom;
-        return Stack(showPreview,area,Row(mode,detect),Tiles(2,168,resolution,rate),orient,policy,fixedOutput,policyHint);
+        return Stack(RegistrationPanel(),showPreview,area,Row(mode,detect),Tiles(2,168,resolution,rate),orient,policy,fixedOutput,policyHint);
     }
     void Preview(string? name){
         if(name!=null&&!showPreview.IsOn)return;

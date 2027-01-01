@@ -159,7 +159,7 @@
  "先选「仅看电平」并开麦，确认说话时电平有变化。停止后选择 Steam 或 VB-CABLE，在游戏里选相应录音设备。使用外放时可将「回声消除」设为自动，配合同一设备上的扬声器使用。": "Vérifiez le niveau, arrêtez la capture et sélectionnez Steam ou VB-CABLE. Choisissez l’entrée correspondante dans le jeu.",
  "设置麦克风": "Microphone",
  "03   设置摄像头": "03   Caméra",
- "扫描镜头，先试 1280 × 720、30 fps。开启相机后检查预览，在 OBS 或 VTube Studio 中选择 scrcpy MF 5.2。看不到虚拟相机时请检查便携包里的驱动安装说明。": "Recherchez les objectifs et essayez 1280 × 720 à 30 fps. Exécutez une fois Drivers/01-Register.cmd en tant qu’administrateur, puis sélectionnez scrcpy MF 5.2 dans OBS.",
+ "扫描镜头，先试 1280 × 720、30 fps。开启相机后检查预览，在 OBS 或 VTube Studio 中选择 scrcpy MF 5.2。看不到虚拟相机时请检查便携包里的驱动安装说明。": "Caméra → Enregistrer la caméra virtuelle (UAC) → OBS / VTube Studio → scrcpy MF 5.2 · 1280 × 720 / 30 fps",
  "设置摄像头": "Caméra",
  "04   回传电脑声音": "04   Haut-parleur",
  "先降低音量再开启扬声器。「仅远端输出」会暂时静音电脑播放设备。麦克风监听和回传不能同时开启，多路使用时请选择虚拟麦克风。": "Baissez le volume. La sortie distante seule coupe temporairement le son du PC. Pour les trois flux simultanés, désactivez l’écoute locale et utilisez un micro virtuel.",
@@ -482,5 +482,14 @@
  "等待 MF 取帧或反馈不可用": "En attente d'un cadre MF ou d'une rétroaction non disponible",
  "MF {0} · 已交付 {1} · 占位 {2}": "MF {0} · délivré {1} · Titulaire du lieu {2}",
  " · 已回退转换": " · Renversement de la conversion",
- " · 协商中": " · Négociations"
+ " · 协商中": " · Négociations",
+ "注册虚拟摄像头": "Enregistrer la caméra virtuelle",
+ "移除虚拟摄像头": "Retirer la caméra virtuelle",
+ "已由其他安装管理": "Gérée par une autre installation",
+ "注册不完整": "Enregistrement incomplet",
+ "已注册": "Enregistrée",
+ "未注册": "Non enregistrée",
+ "读取失败": "Échec de lecture",
+ "需要重新启动 Windows": "Redémarrez Windows",
+ "操作未完成": "Opération inachevée"
 }

@@ -4,9 +4,11 @@ Windows 11 x64
 
 Dùng micrô, camera và loa của thiết bị Android trên Windows qua USB hoặc Wi-Fi.
 
-MSI · %LOCALAPPDATA%\Programs\HoshiLink  /  ZIP · HoshiLink.exe
+MSI · `%ProgramFiles%\HoshiLink` / ZIP · `HoshiLink.exe`
 
-Thoát phiên bản cũ từ khay hệ thống. Cài MSI cho tài khoản hiện tại hoặc giải nén toàn bộ ZIP rồi chạy HoshiLink.exe. Cài trình điều khiển riêng.
+Đóng bản cũ và gỡ MSI theo tài khoản. Cài MSI cho mọi người dùng hoặc giải nén ZIP và chạy HoshiLink.exe. Trình điều khiển âm thanh ảo được cài riêng.
+
+**MSI** · Camera → Đăng ký camera ảo / Gỡ camera ảo · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
 
 ## Thiết bị và tổng quan · USB / Wi-Fi
 
@@ -19,7 +21,7 @@ Tạm dừng tìm kiếm khi chọn thiết bị. Ưu tiên thiết bị gần n
 ## Micrô + Camera + Loa
 
 1. **Micrô** · Kiểm tra mức âm, dừng thu rồi chọn Steam hoặc VB-CABLE. Chọn đầu vào tương ứng trong trò chơi.
-2. **Camera** · Quét ống kính và thử 1280 × 720 ở 30 fps. Chạy Drivers/01-Register.cmd một lần với quyền quản trị rồi chọn scrcpy MF 5.2 trong OBS.
+2. **Camera** · Camera → Đăng ký camera ảo (UAC) → OBS / VTube Studio → scrcpy MF 5.2 · 1280 × 720 / 30 fps
 3. **Loa** · Giảm âm lượng trước. Chỉ phát từ xa sẽ tạm tắt tiếng PC. Để chạy cả ba luồng, tắt nghe trực tiếp và dùng micrô ảo.
 
 ## Khử tiếng vọng · WebRTC AEC3

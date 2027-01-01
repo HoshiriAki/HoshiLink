@@ -4,9 +4,11 @@ Windows 11 x64
 
 Użyj swojego mikrofonu, kamery i głośnika z systemem Android w systemie Windows za pośrednictwem USB lub Wi-Fi.
 
-MSI · %LOCALAPPDATA%\Programs\HoshiLink  /  ZIP · HoshiLink.exe
+MSI · `%ProgramFiles%\HoshiLink` / ZIP · `HoshiLink.exe`
 
-Zamknij poprzednią wersję w zasobniku. Zainstaluj MSI dla swojego konta lub rozpakuj całe archiwum ZIP i uruchom HoshiLink.exe. Sterowniki instaluje się osobno.
+Zamknij starą wersję i usuń poprzedni MSI użytkownika. Zainstaluj MSI dla wszystkich lub rozpakuj cały ZIP i uruchom HoshiLink.exe. Wirtualne sterowniki dźwięku instaluje się osobno.
+
+**MSI** · Kamera → Zarejestruj wirtualną kamerę / Usuń wirtualną kamerę · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
 
 ## Urządzenia i przegląd · USB / Wi-Fi
 
@@ -19,7 +21,7 @@ Po wyborze urządzenia wyszukiwanie zostaje wstrzymane. Przy ponownym łączeniu
 ## Mikrofon + Kamera + Głośnik
 
 1. **Mikrofon** · Sprawdź poziom, zatrzymaj nagrywanie i wybierz Steam lub VB-CABLE. W grze ustaw odpowiednie wejście.
-2. **Kamera** · Wyszukaj obiektywy i wypróbuj 1280 × 720 przy 30 fps. Uruchom raz Drivers/01-Register.cmd jako administrator i wybierz scrcpy MF 5.2 w OBS.
+2. **Kamera** · Kamera → Zarejestruj wirtualną kamerę (UAC) → OBS / VTube Studio → scrcpy MF 5.2 · 1280 × 720 / 30 fps
 3. **Głośnik** · Zmniejsz głośność. Wyjście tylko zdalne tymczasowo wycisza komputer. Aby używać trzech strumieni, wyłącz lokalny odsłuch i użyj wirtualnego mikrofonu.
 
 ## Usuwanie echa · WebRTC AEC3

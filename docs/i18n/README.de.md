@@ -6,7 +6,9 @@ Verwenden Sie Ihr Android-Mikrofon, Ihre Kamera und Ihren Lautsprecher unter Win
 
 **[Windows 11 x64 · MSI / ZIP · GitHub Actions](https://github.com/HoshiriAki/HoshiLink/actions/workflows/windows.yml)** · [Kurzanleitung](../../docs/guides/de.md) · [GitHub Releases](https://github.com/HoshiriAki/HoshiLink/releases)
 
-Beenden Sie die alte Version im Infobereich. Installieren Sie die MSI für Ihr Konto oder entpacken Sie die ZIP vollständig und starten Sie HoshiLink.exe. Treiber sind separat erhältlich.
+Beenden Sie die alte Version und entfernen Sie die benutzerbezogene MSI. Installieren Sie die MSI systemweit oder entpacken Sie die ZIP vollständig und starten Sie HoshiLink.exe. Virtuelle Audiotreiber sind separat.
+
+**MSI** · Kamera → Virtuelle Kamera registrieren / Virtuelle Kamera entfernen · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
 
 ## Geräte und Übersicht · USB / Wi-Fi
 
@@ -19,7 +21,7 @@ Die Suche pausiert nach der Gerätewahl. Bei erneuter Verbindung hat das letzte 
 ## Mikrofon + Kamera + Lautsprecher
 
 1. **Mikrofon** · Prüfen Sie den Pegel, stoppen Sie die Aufnahme und wählen Sie Steam oder VB-CABLE. Stellen Sie im Spiel den passenden Eingang ein.
-2. **Kamera** · Suchen Sie nach Objektiven und testen Sie 1280 × 720 bei 30 fps. Führen Sie einmal Drivers/01-Register.cmd als Administrator aus und wählen Sie scrcpy MF 5.2 in OBS.
+2. **Kamera** · Kamera → Virtuelle Kamera registrieren (UAC) → OBS / VTube Studio → scrcpy MF 5.2 · 1280 × 720 / 30 fps
 3. **Lautsprecher** · Senken Sie die Lautstärke. Reine Fernausgabe schaltet den PC vorübergehend stumm. Für drei parallele Streams deaktivieren Sie das Mithören und nutzen ein virtuelles Mikrofon.
 
 ## Echounterdrückung · WebRTC AEC3
@@ -57,16 +59,6 @@ Echtzeitmonitor → Mic.Aec / Clock / Power · Android Diagnostik → `Dependenc
 
 Testen Sie verschiedene Presets, indem Sie denselben Satz wiederholen. Reduzieren Sie den Gewinn, wenn der Begrenzer häufig aktiviert wird.
 
-## Kamera
-
-Führe das Registrierungsskript einmal als Administrator aus. Entferne bei 0.3.3 oder 0.3.4 zuerst die alte Registrierung. Die Registrierung von 0.3.5 bleibt gültig.
-
-- 0.3.3 / 0.3.4 → `Drivers/99-Unregister.cmd` → `Drivers/01-Register.cmd`
-- Kamera → `Drivers/01-Register.cmd`
-
-Starte die App ohne Administratorrechte, suche die Kameras und wähle Auflösung und Bildrate. Prüfe die Vorschau und wähle anschließend die unten genannte Kamera.
-
-**OBS / VTube Studio** → `scrcpy MF 5.2`
 
 ## Lautsprecher
 

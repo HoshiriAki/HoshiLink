@@ -6,7 +6,9 @@ Use seu microfone Android, câmera e alto-falante no Windows via USB ou Wi-Fi.
 
 **[Windows 11 x64 · MSI / ZIP · GitHub Actions](https://github.com/HoshiriAki/HoshiLink/actions/workflows/windows.yml)** · [Guia rápido](../../docs/guides/pt-BR.md) · [GitHub Releases](https://github.com/HoshiriAki/HoshiLink/releases)
 
-Encerre a versão anterior pela bandeja do sistema. Instale o MSI para sua conta ou extraia todo o ZIP e execute HoshiLink.exe. Os drivers são instalados à parte.
+Feche a versão antiga e desinstale o MSI por usuário. Instale o MSI para todos ou extraia o ZIP inteiro e execute HoshiLink.exe. Os drivers de áudio virtual são separados.
+
+**MSI** · Câmera → Registrar câmera virtual / Remover câmera virtual · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
 
 ## Dispositivos e visão geral · USB / Wi-Fi
 
@@ -19,7 +21,7 @@ A busca é pausada ao selecionar um dispositivo. O último dispositivo tem prior
 ## Microfone + Câmera + Alto-falante
 
 1. **Microfone** · Confira o nível, pare a captura e escolha Steam ou VB-CABLE. Selecione a entrada correspondente no jogo.
-2. **Câmera** · Busque as lentes e teste 1280 × 720 a 30 fps. Execute Drivers/01-Register.cmd uma vez como administrador e escolha scrcpy MF 5.2 no OBS.
+2. **Câmera** · Câmera → Registrar câmera virtual (UAC) → OBS / VTube Studio → scrcpy MF 5.2 · 1280 × 720 / 30 fps
 3. **Alto-falante** · Abaixe o volume. A saída somente remota silencia o PC temporariamente. Para usar os três canais juntos, desligue o monitoramento local e use um microfone virtual.
 
 ## Cancelamento de eco · WebRTC AEC3
@@ -57,16 +59,6 @@ Monitor em tempo real → Mic.Aec / Clock / Power · Diagnósticos Android → `
 
 Teste diferentes predefinições repetindo a mesma frase. Reduza o ganho se o limitador ativar com frequência.
 
-## Câmera
-
-Execute o script de registro uma vez como administrador. Nas versões 0.3.3 e 0.3.4, remova primeiro o registro antigo. Mantenha o registro da versão 0.3.5.
-
-- 0.3.3 / 0.3.4 → `Drivers/99-Unregister.cmd` → `Drivers/01-Register.cmd`
-- Câmera → `Drivers/01-Register.cmd`
-
-Abra o aplicativo como usuário comum, procure as câmeras, escolha a resolução e a taxa de quadros e confira a prévia. Selecione a câmera indicada abaixo.
-
-**OBS / VTube Studio** → `scrcpy MF 5.2`
 
 ## Alto-falante
 

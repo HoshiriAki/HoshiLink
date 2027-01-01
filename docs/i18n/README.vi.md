@@ -6,7 +6,9 @@ Dùng micrô, camera và loa của thiết bị Android trên Windows qua USB ho
 
 **[Windows 11 x64 · MSI / ZIP · GitHub Actions](https://github.com/HoshiriAki/HoshiLink/actions/workflows/windows.yml)** · [Hướng dẫn](../../docs/guides/vi.md) · [GitHub Releases](https://github.com/HoshiriAki/HoshiLink/releases)
 
-Thoát phiên bản cũ từ khay hệ thống. Cài MSI cho tài khoản hiện tại hoặc giải nén toàn bộ ZIP rồi chạy HoshiLink.exe. Cài trình điều khiển riêng.
+Đóng bản cũ và gỡ MSI theo tài khoản. Cài MSI cho mọi người dùng hoặc giải nén ZIP và chạy HoshiLink.exe. Trình điều khiển âm thanh ảo được cài riêng.
+
+**MSI** · Camera → Đăng ký camera ảo / Gỡ camera ảo · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
 
 ## Thiết bị và tổng quan · USB / Wi-Fi
 
@@ -19,7 +21,7 @@ Tạm dừng tìm kiếm khi chọn thiết bị. Ưu tiên thiết bị gần n
 ## Micrô + Camera + Loa
 
 1. **Micrô** · Kiểm tra mức âm, dừng thu rồi chọn Steam hoặc VB-CABLE. Chọn đầu vào tương ứng trong trò chơi.
-2. **Camera** · Quét ống kính và thử 1280 × 720 ở 30 fps. Chạy Drivers/01-Register.cmd một lần với quyền quản trị rồi chọn scrcpy MF 5.2 trong OBS.
+2. **Camera** · Camera → Đăng ký camera ảo (UAC) → OBS / VTube Studio → scrcpy MF 5.2 · 1280 × 720 / 30 fps
 3. **Loa** · Giảm âm lượng trước. Chỉ phát từ xa sẽ tạm tắt tiếng PC. Để chạy cả ba luồng, tắt nghe trực tiếp và dùng micrô ảo.
 
 ## Khử tiếng vọng · WebRTC AEC3
@@ -57,16 +59,6 @@ Theo dõi trực tiếp → Mic.Aec / Clock / Power · Chẩn đoán Android →
 
 Kiểm tra định sẵn bằng cách lặp lại cùng một câu. Giảm tối đa nếu máy giới hạn hoạt động thường xuyên.
 
-## Camera
-
-Chạy tập lệnh đăng ký một lần với quyền quản trị viên. Với bản 0.3.3 hoặc 0.3.4, hãy hủy đăng ký cũ trước. Giữ nguyên đăng ký của bản 0.3.5.
-
-- 0.3.3 / 0.3.4 → `Drivers/99-Unregister.cmd` → `Drivers/01-Register.cmd`
-- Camera → `Drivers/01-Register.cmd`
-
-Mở ứng dụng với quyền người dùng thông thường, tìm camera, chọn độ phân giải và tốc độ khung hình. Kiểm tra bản xem trước và chọn camera bên dưới.
-
-**OBS / VTube Studio** → `scrcpy MF 5.2`
 
 ## Loa
 

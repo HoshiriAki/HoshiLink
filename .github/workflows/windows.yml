@@ -83,7 +83,7 @@ jobs:
       - name: Native dual session tests
         # Test directory substitutes only device-side processes and the MF broker.
         if: always() && !cancelled() && hashFiles('work/host/LinkHost.exe') != ''
-        timeout-minutes: 10
+        timeout-minutes: 15
         env:
           HOSHILINK_UI_TEST: '1'
           HOSHILINK_TEST_LANG: zh-CN
@@ -101,10 +101,6 @@ jobs:
             if ($s.State -ne 'Idle') { throw 'Named pipe startup failed' }
           } finally { .\LinkHost.exe quit }
           Set-Location ..
-      - name: Hosted MF capability probe
-        timeout-minutes: 2
-        continue-on-error: true
-        run: ./tools/mf-check.ps1
       - name: Require native window
         if: steps.window.outcome != 'success'
         run: throw 'WinUI startup or shutdown failed'
@@ -142,14 +138,21 @@ jobs:
         run: ./tools/layout-test.ps1
       - name: Assemble and verify portable release
         run: python tools/release.py
-      - name: Build and test per-user MSI
-        timeout-minutes: 10
+      - name: Install, upgrade, repair, probe and uninstall optional camera
+        timeout-minutes: 15
         run: |
           dotnet tool install wix --tool-path work/wix --version 4.0.6
           if ($LASTEXITCODE) { exit 1 }
           python tools/installer.py $env:GITHUB_RUN_NUMBER work/wix/wix.exe
           if ($LASTEXITCODE) { exit 1 }
           ./tools/install-test.ps1
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: camera-diagnostics-${{ github.run_number }}
+          path: camera-result.json
+          if-no-files-found: warn
+          retention-days: 14
       - uses: actions/upload-artifact@v6
         with:
           name: HoshiLink-W11-x64-${{ github.run_number }}

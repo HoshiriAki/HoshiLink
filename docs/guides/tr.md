@@ -4,9 +4,11 @@ Windows 11 x64
 
 Android cihazınızın mikrofonunu, kamerasını ve hoparlörünü USB veya Wi-Fi üzerinden Windows’ta kullanın.
 
-MSI · %LOCALAPPDATA%\Programs\HoshiLink  /  ZIP · HoshiLink.exe
+MSI · `%ProgramFiles%\HoshiLink` / ZIP · `HoshiLink.exe`
 
-Önceki sürümü sistem tepsisinden kapatın. MSI ile kendi hesabınıza kurun veya ZIP dosyasını tamamen açıp HoshiLink.exe dosyasını çalıştırın. Sürücüler ayrı kurulur.
+Eski sürümü kapatın ve kullanıcıya özel MSI kurulumunu kaldırın. MSI ile tüm kullanıcılara kurun veya ZIP dosyasını açıp HoshiLink.exe dosyasını çalıştırın. Sanal ses sürücüleri ayrıdır.
+
+**MSI** · Kamera → Sanal kamerayı kaydet / Sanal kamerayı kaldır · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
 
 ## Cihazlar ve genel bakış · USB / Wi-Fi
 
@@ -19,7 +21,7 @@ Cihaz seçildiğinde arama duraklar. Yeniden bağlanırken son cihaza öncelik v
 ## Mikrofon + Kamera + Hoparlör
 
 1. **Mikrofon** · Seviyeyi kontrol edin, kaydı durdurup Steam veya VB-CABLE seçin. Oyunda ilgili giriş aygıtını seçin.
-2. **Kamera** · Kameraları tarayın ve 1280 × 720, 30 fps deneyin. Drivers/01-Register.cmd dosyasını bir kez yönetici olarak çalıştırın ve OBS içinde scrcpy MF 5.2 seçin.
+2. **Kamera** · Kamera → Sanal kamerayı kaydet (UAC) → OBS / VTube Studio → scrcpy MF 5.2 · 1280 × 720 / 30 fps
 3. **Hoparlör** · Önce sesi kısın. Yalnızca uzak çıkış bilgisayarı geçici olarak sessize alır. Üç akış için yerel dinlemeyi kapatıp sanal mikrofon kullanın.
 
 ## Yankı giderme · WebRTC AEC3

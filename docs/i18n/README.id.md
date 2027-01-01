@@ -6,7 +6,9 @@ Gunakan mikrofon, kamera, dan speaker Android di Windows melalui USB atau Wi-Fi.
 
 **[Windows 11 x64 · MSI / ZIP · GitHub Actions](https://github.com/HoshiriAki/HoshiLink/actions/workflows/windows.yml)** · [Panduan awal](../../docs/guides/id.md) · [GitHub Releases](https://github.com/HoshiriAki/HoshiLink/releases)
 
-Tutup versi lama dari baki sistem. Pasang MSI untuk akun Anda atau ekstrak seluruh ZIP dan jalankan HoshiLink.exe. Driver dipasang terpisah.
+Tutup versi lama dan hapus MSI per pengguna. Pasang MSI untuk semua pengguna atau ekstrak ZIP lalu jalankan HoshiLink.exe. Driver audio virtual dipasang terpisah.
+
+**MSI** · Kamera → Daftarkan kamera virtual / Hapus kamera virtual · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
 
 ## Perangkat dan ringkasan · USB / Wi-Fi
 
@@ -19,7 +21,7 @@ Pencarian dijeda saat perangkat dipilih. Perangkat terakhir diprioritaskan saat 
 ## Mikrofon + Kamera + Speaker
 
 1. **Mikrofon** · Periksa level, hentikan perekaman dan pilih Steam atau VB-CABLE. Pilih masukan yang sesuai di gim.
-2. **Kamera** · Pindai lensa dan coba 1280 × 720 pada 30 fps. Jalankan Drivers/01-Register.cmd sekali sebagai administrator, lalu pilih scrcpy MF 5.2 di OBS.
+2. **Kamera** · Kamera → Daftarkan kamera virtual (UAC) → OBS / VTube Studio → scrcpy MF 5.2 · 1280 × 720 / 30 fps
 3. **Speaker** · Kecilkan volume. Keluaran jarak jauh saja akan membisukan PC untuk sementara. Untuk tiga aliran sekaligus, matikan pemantauan lokal dan gunakan mikrofon virtual.
 
 ## Peredam gema · WebRTC AEC3
@@ -57,16 +59,6 @@ Pemantauan langsung → Mic.Aec / Clock / Power · Diagnosa Android → `Depende
 
 Uji preset yang berbeda dengan mengulang kalimat yang sama. Mengurangi keuntungan jika limiter mengaktifkan sering.
 
-## Kamera
-
-Jalankan skrip pendaftaran sekali sebagai administrator. Untuk versi 0.3.3 atau 0.3.4, batalkan pendaftaran lama terlebih dahulu. Pendaftaran versi 0.3.5 tetap berlaku.
-
-- 0.3.3 / 0.3.4 → `Drivers/99-Unregister.cmd` → `Drivers/01-Register.cmd`
-- Kamera → `Drivers/01-Register.cmd`
-
-Jalankan aplikasi sebagai pengguna biasa, cari kamera, pilih resolusi dan laju bingkai, lalu periksa pratinjau. Pilih kamera di bawah ini.
-
-**OBS / VTube Studio** → `scrcpy MF 5.2`
 
 ## Speaker
 

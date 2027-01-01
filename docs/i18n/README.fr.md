@@ -6,7 +6,9 @@ Utilisez votre microphone, appareil photo et haut-parleur Android sur Windows vi
 
 **[Windows 11 x64 · MSI / ZIP · GitHub Actions](https://github.com/HoshiriAki/HoshiLink/actions/workflows/windows.yml)** · [Guide rapide](../../docs/guides/fr.md) · [GitHub Releases](https://github.com/HoshiriAki/HoshiLink/releases)
 
-Quittez l’ancienne version depuis la zone de notification. Installez le MSI pour votre compte ou extrayez tout le ZIP et lancez HoshiLink.exe. Les pilotes sont séparés.
+Quittez l’ancienne version et désinstallez le MSI par utilisateur. Installez le MSI pour tous ou extrayez le ZIP et lancez HoshiLink.exe. Les pilotes audio virtuels sont distincts.
+
+**MSI** · Caméra → Enregistrer la caméra virtuelle / Retirer la caméra virtuelle · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
 
 ## Appareils et aperçu · USB / Wi-Fi
 
@@ -19,7 +21,7 @@ La recherche s’arrête à la sélection d’un appareil. Le dernier appareil e
 ## Microphone + Caméra + Haut-parleur
 
 1. **Microphone** · Vérifiez le niveau, arrêtez la capture et sélectionnez Steam ou VB-CABLE. Choisissez l’entrée correspondante dans le jeu.
-2. **Caméra** · Recherchez les objectifs et essayez 1280 × 720 à 30 fps. Exécutez une fois Drivers/01-Register.cmd en tant qu’administrateur, puis sélectionnez scrcpy MF 5.2 dans OBS.
+2. **Caméra** · Caméra → Enregistrer la caméra virtuelle (UAC) → OBS / VTube Studio → scrcpy MF 5.2 · 1280 × 720 / 30 fps
 3. **Haut-parleur** · Baissez le volume. La sortie distante seule coupe temporairement le son du PC. Pour les trois flux simultanés, désactivez l’écoute locale et utilisez un micro virtuel.
 
 ## Annulation d’écho · WebRTC AEC3
@@ -57,16 +59,6 @@ Suivi en direct → Mic.Aec / Clock / Power · Diagnostics Android → `Dependen
 
 Testez différents préréglages en répétant la même phrase. Réduire le gain si le limiteur s'active fréquemment.
 
-## Caméra
-
-Exécutez le script d’enregistrement une fois en tant qu’administrateur. Pour les versions 0.3.3 et 0.3.4, désinscrivez d’abord l’ancienne caméra. Gardez l’enregistrement de la version 0.3.5.
-
-- 0.3.3 / 0.3.4 → `Drivers/99-Unregister.cmd` → `Drivers/01-Register.cmd`
-- Caméra → `Drivers/01-Register.cmd`
-
-Lancez l’application sans droits administrateur, détectez les caméras, choisissez la résolution et la cadence, puis vérifiez l’aperçu. Sélectionnez ensuite la caméra ci-dessous.
-
-**OBS / VTube Studio** → `scrcpy MF 5.2`
 
 ## Haut-parleur
 

@@ -4,9 +4,11 @@ Windows 11 x64
 
 Gunakan mikrofon, kamera, dan speaker Android di Windows melalui USB atau Wi-Fi.
 
-MSI · %LOCALAPPDATA%\Programs\HoshiLink  /  ZIP · HoshiLink.exe
+MSI · `%ProgramFiles%\HoshiLink` / ZIP · `HoshiLink.exe`
 
-Tutup versi lama dari baki sistem. Pasang MSI untuk akun Anda atau ekstrak seluruh ZIP dan jalankan HoshiLink.exe. Driver dipasang terpisah.
+Tutup versi lama dan hapus MSI per pengguna. Pasang MSI untuk semua pengguna atau ekstrak ZIP lalu jalankan HoshiLink.exe. Driver audio virtual dipasang terpisah.
+
+**MSI** · Kamera → Daftarkan kamera virtual / Hapus kamera virtual · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
 
 ## Perangkat dan ringkasan · USB / Wi-Fi
 
@@ -19,7 +21,7 @@ Pencarian dijeda saat perangkat dipilih. Perangkat terakhir diprioritaskan saat 
 ## Mikrofon + Kamera + Speaker
 
 1. **Mikrofon** · Periksa level, hentikan perekaman dan pilih Steam atau VB-CABLE. Pilih masukan yang sesuai di gim.
-2. **Kamera** · Pindai lensa dan coba 1280 × 720 pada 30 fps. Jalankan Drivers/01-Register.cmd sekali sebagai administrator, lalu pilih scrcpy MF 5.2 di OBS.
+2. **Kamera** · Kamera → Daftarkan kamera virtual (UAC) → OBS / VTube Studio → scrcpy MF 5.2 · 1280 × 720 / 30 fps
 3. **Speaker** · Kecilkan volume. Keluaran jarak jauh saja akan membisukan PC untuk sementara. Untuk tiga aliran sekaligus, matikan pemantauan lokal dan gunakan mikrofon virtual.
 
 ## Peredam gema · WebRTC AEC3

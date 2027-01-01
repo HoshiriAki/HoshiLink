@@ -6,7 +6,9 @@ Android cihazınızın mikrofonunu, kamerasını ve hoparlörünü USB veya Wi-F
 
 **[Windows 11 x64 · MSI / ZIP · GitHub Actions](https://github.com/HoshiriAki/HoshiLink/actions/workflows/windows.yml)** · [Hızlı başlangıç](../../docs/guides/tr.md) · [GitHub Releases](https://github.com/HoshiriAki/HoshiLink/releases)
 
-Önceki sürümü sistem tepsisinden kapatın. MSI ile kendi hesabınıza kurun veya ZIP dosyasını tamamen açıp HoshiLink.exe dosyasını çalıştırın. Sürücüler ayrı kurulur.
+Eski sürümü kapatın ve kullanıcıya özel MSI kurulumunu kaldırın. MSI ile tüm kullanıcılara kurun veya ZIP dosyasını açıp HoshiLink.exe dosyasını çalıştırın. Sanal ses sürücüleri ayrıdır.
+
+**MSI** · Kamera → Sanal kamerayı kaydet / Sanal kamerayı kaldır · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
 
 ## Cihazlar ve genel bakış · USB / Wi-Fi
 
@@ -19,7 +21,7 @@ Cihaz seçildiğinde arama duraklar. Yeniden bağlanırken son cihaza öncelik v
 ## Mikrofon + Kamera + Hoparlör
 
 1. **Mikrofon** · Seviyeyi kontrol edin, kaydı durdurup Steam veya VB-CABLE seçin. Oyunda ilgili giriş aygıtını seçin.
-2. **Kamera** · Kameraları tarayın ve 1280 × 720, 30 fps deneyin. Drivers/01-Register.cmd dosyasını bir kez yönetici olarak çalıştırın ve OBS içinde scrcpy MF 5.2 seçin.
+2. **Kamera** · Kamera → Sanal kamerayı kaydet (UAC) → OBS / VTube Studio → scrcpy MF 5.2 · 1280 × 720 / 30 fps
 3. **Hoparlör** · Önce sesi kısın. Yalnızca uzak çıkış bilgisayarı geçici olarak sessize alır. Üç akış için yerel dinlemeyi kapatıp sanal mikrofon kullanın.
 
 ## Yankı giderme · WebRTC AEC3
@@ -57,16 +59,6 @@ Canlı izleme → Mic.Aec / Clock / Power · Android tanıları → `Dependencie
 
 Aynı cümleyi tekrarlayarak farklı başlangıçları test edin. Limiter sık etkinleştirirse kazancı azaltın.
 
-## Kamera
-
-Kayıt betiğini bir kez yönetici olarak çalıştırın. 0.3.3 veya 0.3.4 kullanıyorsanız önce eski kaydı kaldırın. 0.3.5 kaydını koruyabilirsiniz.
-
-- 0.3.3 / 0.3.4 → `Drivers/99-Unregister.cmd` → `Drivers/01-Register.cmd`
-- Kamera → `Drivers/01-Register.cmd`
-
-Uygulamayı normal kullanıcı olarak açın, kameraları tarayın, çözünürlüğü ve kare hızını seçin. Önizlemeyi kontrol edip aşağıdaki kamerayı seçin.
-
-**OBS / VTube Studio** → `scrcpy MF 5.2`
 
 ## Hoparlör
 

@@ -6,7 +6,9 @@ Use your Android microphone, camera and speaker on Windows via USB or Wi-Fi.
 
 **[Windows 11 x64 · MSI / ZIP · GitHub Actions](https://github.com/HoshiriAki/HoshiLink/actions/workflows/windows.yml)** · [Quick start](docs/guides/en.md) · [GitHub Releases](https://github.com/HoshiriAki/HoshiLink/releases)
 
-Quit the previous tray session. Install the MSI for your account or extract the entire ZIP and run HoshiLink.exe. Drivers are separate.
+Quit the previous version and uninstall any earlier per-user MSI. Install the system-wide MSI or extract the entire ZIP and run HoshiLink.exe. Virtual audio drivers are separate.
+
+**MSI** · Camera → Register virtual camera / Remove virtual camera · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
 
 ## Devices and overview · USB / Wi-Fi
 
@@ -19,7 +21,7 @@ Discovery pauses when a device is selected. The last device has priority on reco
 ## Microphone + Camera + Speaker
 
 1. **Microphone** · Check the meter, stop capture and select Steam or VB-CABLE. Choose the matching recording device in your game.
-2. **Camera** · Scan lenses and try 1280 × 720 at 30 fps. To register the virtual camera, run Drivers/01-Register.cmd as administrator once, then select scrcpy MF 5.2 in OBS.
+2. **Camera** · Camera → Register virtual camera (UAC) → OBS / VTube Studio → scrcpy MF 5.2 · 1280 × 720 / 30 fps
 3. **Speaker** · Lower the volume first. Remote-only output temporarily mutes the PC. To run all three streams, use a virtual microphone and turn off local monitoring.
 
 ## Echo cancellation · WebRTC AEC3

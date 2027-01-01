@@ -6,7 +6,9 @@ Użyj swojego mikrofonu, kamery i głośnika z systemem Android w systemie Windo
 
 **[Windows 11 x64 · MSI / ZIP · GitHub Actions](https://github.com/HoshiriAki/HoshiLink/actions/workflows/windows.yml)** · [Przewodnik](../../docs/guides/pl.md) · [GitHub Releases](https://github.com/HoshiriAki/HoshiLink/releases)
 
-Zamknij poprzednią wersję w zasobniku. Zainstaluj MSI dla swojego konta lub rozpakuj całe archiwum ZIP i uruchom HoshiLink.exe. Sterowniki instaluje się osobno.
+Zamknij starą wersję i usuń poprzedni MSI użytkownika. Zainstaluj MSI dla wszystkich lub rozpakuj cały ZIP i uruchom HoshiLink.exe. Wirtualne sterowniki dźwięku instaluje się osobno.
+
+**MSI** · Kamera → Zarejestruj wirtualną kamerę / Usuń wirtualną kamerę · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
 
 ## Urządzenia i przegląd · USB / Wi-Fi
 
@@ -19,7 +21,7 @@ Po wyborze urządzenia wyszukiwanie zostaje wstrzymane. Przy ponownym łączeniu
 ## Mikrofon + Kamera + Głośnik
 
 1. **Mikrofon** · Sprawdź poziom, zatrzymaj nagrywanie i wybierz Steam lub VB-CABLE. W grze ustaw odpowiednie wejście.
-2. **Kamera** · Wyszukaj obiektywy i wypróbuj 1280 × 720 przy 30 fps. Uruchom raz Drivers/01-Register.cmd jako administrator i wybierz scrcpy MF 5.2 w OBS.
+2. **Kamera** · Kamera → Zarejestruj wirtualną kamerę (UAC) → OBS / VTube Studio → scrcpy MF 5.2 · 1280 × 720 / 30 fps
 3. **Głośnik** · Zmniejsz głośność. Wyjście tylko zdalne tymczasowo wycisza komputer. Aby używać trzech strumieni, wyłącz lokalny odsłuch i użyj wirtualnego mikrofonu.
 
 ## Usuwanie echa · WebRTC AEC3
@@ -57,16 +59,6 @@ Monitorowanie → Mic.Aec / Clock / Power · Diagnostyka systemu Android → `De
 
 Sprawdzić różne założenia powtarzając to samo zdanie. Zmniejszyć przyrost, jeśli ogranicznik aktywuje się często.
 
-## Kamera
-
-Uruchom skrypt rejestracji jako administrator tylko raz. W przypadku 0.3.3 lub 0.3.4 najpierw wyrejestruj starą kamerę. Zachowaj rejestrację z 0.3.5.
-
-- 0.3.3 / 0.3.4 → `Drivers/99-Unregister.cmd` → `Drivers/01-Register.cmd`
-- Kamera → `Drivers/01-Register.cmd`
-
-Uruchom aplikację bez uprawnień administratora, wyszukaj kamery, wybierz rozdzielczość i liczbę klatek. Sprawdź podgląd i wybierz poniższą kamerę.
-
-**OBS / VTube Studio** → `scrcpy MF 5.2`
 
 ## Głośnik
 
