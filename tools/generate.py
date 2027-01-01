@@ -9,7 +9,7 @@ profiles=json.loads((base/'contracts/backends.json').read_text())
 ids=[b['id'] for b in profiles]
 assert ids and len(set(ids))==len(ids) and all(i.isascii() and i.isalpha() for i in ids)
 assert not set(ids).intersection(['auto',*s['routes']])
-s['routes']=['auto',*ids,*s['routes']]
+s['routes']=['auto',*ids,*s['routes'],'hoshi']
 s['backends']=ids
 s['labels']=[b['label'] for b in profiles]
 def emit(p,text):

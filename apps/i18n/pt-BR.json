@@ -491,5 +491,8 @@
  "未注册": "Não registrada",
  "读取失败": "Erro de leitura",
  "需要重新启动 Windows": "Reinicie o Windows",
- "操作未完成": "Operação incompleta"
+ "操作未完成": "Operação incompleta",
+ "安装驱动": "Instalar driver",
+ "移除驱动": "Remover driver",
+ "未附带驱动包": "Pacote de driver não incluído"
 }

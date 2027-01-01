@@ -35,7 +35,8 @@ with tempfile.TemporaryDirectory() as temp,socket.socket() as sock:
     probe=subprocess.check_output([dist/'scrcpy-mf.exe','--hl-audio-probe'],env=dict(env))
     for key in (b'steam',b'cable'):assert b'HLPAIR '+key+b' 0 0 ' in probe,probe
     print('PASS standalone endpoint probe without device or Host')
-    for route in ['auto','steam','cable']:
+    assert b'HLPAIR hoshi 0 0 ' in probe
+    for route in ['auto','steam','cable','hoshi']:
         env.update(HOSHI_MIC=route)
         proc=subprocess.Popen(proc.args,cwd=tmp,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE)
         try:
@@ -44,7 +45,7 @@ with tempfile.TemporaryDirectory() as temp,socket.socket() as sock:
                 conn.sendall(b'\0'+b'Tablet'.ljust(64,b'\0')+b'\0raw'+struct.pack('>QI',0,len(chunk))+chunk)
                 time.sleep(1)
             out,_=proc.communicate(timeout=12)
-            assert b'HLERR endpoint unavailable' in out and b'HLPCM' not in out,out
+            assert (b'HLERR WaveRT' if route=='hoshi' else b'HLERR endpoint unavailable') in out and b'HLPCM' not in out,out
             print('PASS missing endpoint, no speaker fallback',route)
         finally:
             if proc.poll() is None:proc.kill();proc.wait()

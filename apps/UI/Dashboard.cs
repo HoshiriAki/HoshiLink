@@ -98,14 +98,14 @@ sealed partial class PanelApp {
             "mic-voice-recognition"=>Loc.T("语音识别"),_=>Loc.T("通话")}));
         source.SelectedIndex=Array.IndexOf(Contract.Sources,"mic");
         route=Choice(Loc.T("输出到"),Contract.Routes.Select(x=>x switch{
-            "auto"=>Loc.T("自动 · Steam 优先，VB-CABLE 备选"),"steam"=>Loc.T("仅 Steam Streaming Microphone"),
+            "hoshi"=>"HoshiLink Microphone · WaveRT","auto"=>Loc.T("自动 · Steam 优先，VB-CABLE 备选"),"steam"=>Loc.T("仅 Steam Streaming Microphone"),
             "cable"=>Loc.T("仅 VB-CABLE"),"meter"=>Loc.T("仅看电平"),"listen"=>Loc.T("监听 · 耳机 / MIXLINE"),_=>Loc.T("保存 10 秒原音 WAV")}));
         buffer=Choice(Loc.T("目标缓冲"),Contract.Buffers.Select(x=>x+" ms"+(x==33?Loc.T("   推荐"):x==24?Loc.T("   实验"):"")));
         availability=Text(Loc.T("正在检测虚拟麦克风…"),13,.82);audio=Text(Loc.T("待机"),15);hint=Text("",13,.82);
         detail=Text("",12,.78);detail.IsTextSelectionEnabled=true;
 
         mic=ActionButton(Loc.T("开启麦克风"),()=>_=Run(runningMic?"stop mic":"mic"),true);
-        var sound=Card(Stack(Row(Text(Loc.T("输入与处理"),20),mic),audio,VoicePanel(),route,buffer,hint,availability,
+        var sound=Card(Stack(Row(Text(Loc.T("输入与处理"),20),mic),audio,VoicePanel(),route,buffer,hint,availability,WaveSetup(),
             new Expander{CornerRadius=new(InnerRadius),Header=Loc.T("音频详情"),Content=detail,HorizontalAlignment=HorizontalAlignment.Stretch}));
         mode=Choice(Loc.T("镜头"),Contract.Modes.Select(x=>x=="pattern"?Loc.T("动态彩条 · 无需平板"):Loc.T("摄像头 ID ")+x));
         orient=Choice(Loc.T("画面方向"),Contract.Orientations.Select(x=>x switch{
@@ -159,9 +159,10 @@ sealed partial class PanelApp {
         if(!runningCam&&scanned!=null&&(!Ready||scanned!=selected))ResetCatalog();
         bool pattern=CameraId=="pattern";
         string output=route.SelectedIndex<0?"":Contract.Routes[route.SelectedIndex];
-        bool pair=output=="auto"||Contract.Backends.Contains(output);
+        bool pair=output is "auto" or "hoshi"||Contract.Backends.Contains(output);
         availability.Visibility=pair?Visibility.Visible:Visibility.Collapsed;
         hint.Text=output switch{
+            "hoshi"=>"WaveRT · 48 kHz / PCM16 / 1ch",
             "listen"=>Loc.T("请戴耳机，避免外放回授。"),"meter"=>Loc.T("只显示电平，不播放或保存。"),
             "sample"=>Loc.T("保存至本机 Samples 目录，10 秒后自动停止。"),
             _=>Loc.T("48 kHz · PCM16 双声道输入。虚拟线两端请统一采样率和位深。")};
@@ -171,6 +172,7 @@ sealed partial class PanelApp {
         bool busy=runningSpeaker||runningMic||runningCam&&!pattern;
         automatic.IsEnabled=devices.IsEnabled=!busy&&!command&&!linking&&!lost;
         EchoOptions();
+        waveAction.IsEnabled=!waveChanging&&!runningMic&&!command;
         route.IsEnabled=reader.IsEnabled=!runningMic&&!command;
         buffer.IsEnabled=!runningMic&&!command&&(pair||output=="listen");
         source.IsEnabled=direction.IsEnabled=!runningMic&&!command&&reader.SelectedIndex!=1;
@@ -200,6 +202,7 @@ sealed partial class PanelApp {
             var pairs=await Endpoint.Scan();
             if(closed)return;
             availability.Text=string.Join("\n",pairs.Select(x=>{
+                if(x.Id=="hoshi")return "HoshiLink Microphone   ·   "+(x.Recording?"WaveRT · 48 kHz / PCM16":Loc.T("未注册"));
                 string label=x.Id=="steam"?"Steam":"VB-CABLE";
                 if(!x.Playback||!x.Recording)return label+"   ·   "+(!x.Playback&&!x.Recording?Loc.T("未找到唯一设备对"):x.Playback?Loc.T("缺少录音端"):Loc.T("缺少播放端"));
                 bool ok=x.RenderHz==Contract.PcmHz&&x.CaptureHz==Contract.PcmHz&&x.RenderChannels==2&&x.CaptureChannels==2&&x.RenderBits>0&&x.RenderBits==x.CaptureBits;
@@ -243,7 +246,7 @@ sealed partial class PanelApp {
         detail.Text=m.Detail;
         audio.Text=State(m);
         if(m.Meter is {} level){
-            var name=level.Route switch{"steam"=>"Steam","cable"=>"VB-CABLE","listen"=>Loc.T("监听"),"meter"=>Loc.T("电平"),"sample"=>Loc.T("录制"),_=>level.Route};
+            var name=level.Route switch{"hoshi"=>"HoshiLink Microphone","steam"=>"Steam","cable"=>"VB-CABLE","listen"=>Loc.T("监听"),"meter"=>Loc.T("电平"),"sample"=>Loc.T("录制"),_=>level.Route};
             audio.Text+=$"   ·   {name}   ·   {level.Peak:F1} dBFS";
             if(m.Detail.Contains(Loc.T(" · 突发保护 ")))audio.Text+=Loc.F($" · 突发保护 {Contract.BurstMs} ms");
             else if(m.Detail.Contains(Loc.T(" · 恢复低延迟")))audio.Text+=Loc.T(" · 恢复低延迟");

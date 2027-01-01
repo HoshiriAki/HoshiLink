@@ -491,5 +491,8 @@
  "未注册": "Belum terdaftar",
  "读取失败": "Gagal membaca",
  "需要重新启动 Windows": "Mulai ulang Windows",
- "操作未完成": "Operasi belum selesai"
+ "操作未完成": "Operasi belum selesai",
+ "安装驱动": "Pasang driver",
+ "移除驱动": "Hapus driver",
+ "未附带驱动包": "Paket driver tidak disertakan"
 }

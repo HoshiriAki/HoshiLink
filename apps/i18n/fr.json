@@ -491,5 +491,8 @@
  "未注册": "Non enregistrée",
  "读取失败": "Échec de lecture",
  "需要重新启动 Windows": "Redémarrez Windows",
- "操作未完成": "Opération inachevée"
+ "操作未完成": "Opération inachevée",
+ "安装驱动": "Installer le pilote",
+ "移除驱动": "Retirer le pilote",
+ "未附带驱动包": "Pilote non fourni"
 }

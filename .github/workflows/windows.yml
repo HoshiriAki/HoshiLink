@@ -1,7 +1,7 @@
 name: Windows native
 on:
   push:
-    branches: [main]
+    branches: [main, w12-mic]
   workflow_dispatch:
 permissions:
   contents: read
@@ -155,7 +155,7 @@ jobs:
           retention-days: 14
       - uses: actions/upload-artifact@v6
         with:
-          name: HoshiLink-W11-x64-${{ github.run_number }}
+          name: HoshiLink-W12-x64-${{ github.run_number }}
           path: release/*
           if-no-files-found: error
           retention-days: 14

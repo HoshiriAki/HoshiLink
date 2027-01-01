@@ -491,5 +491,8 @@
  "未注册": "Chưa đăng ký",
  "读取失败": "Lỗi đọc",
  "需要重新启动 Windows": "Khởi động lại Windows",
- "操作未完成": "Thao tác chưa hoàn tất"
+ "操作未完成": "Thao tác chưa hoàn tất",
+ "安装驱动": "Cài trình điều khiển",
+ "移除驱动": "Gỡ trình điều khiển",
+ "未附带驱动包": "Không kèm gói trình điều khiển"
 }

@@ -48,7 +48,11 @@ def author(root,version,file):
     for name in ('CameraRegistration','FrameStore'):E(camera,'ComponentRef',Id=name)
     E(pkg,'Binary',Id='Guard',SourceFile='work/guard.dll')
     E(pkg,'CustomAction',Id='CheckCamera',BinaryRef='Guard',DllEntry='CheckCamera',Execute='immediate',Return='check')
-    E(E(pkg,'InstallExecuteSequence'),'Custom',Action='CheckCamera',Before='InstallInitialize')
+    seq=E(pkg,'InstallExecuteSequence')
+    E(seq,'Custom',Action='CheckCamera',Before='InstallInitialize')
+    E(pkg,'Binary',Id='MicSetup',SourceFile='dist/MicSetup.exe')
+    E(pkg,'CustomAction',Id='RemoveOwnedMic',BinaryRef='MicSetup',ExeCommand='remove',Execute='deferred',Impersonate='no',Return='check')
+    E(seq,'Custom',Action='RemoveOwnedMic',Before='RemoveFiles',Condition='REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE')
     ET.indent(wix)
     ET.ElementTree(wix).write(file,encoding='utf-8',xml_declaration=True)
 

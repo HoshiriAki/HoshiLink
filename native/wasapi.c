@@ -358,13 +358,14 @@ done:
     if(l){release_list(l);free(l);}
     DROP(IMMDeviceEnumerator,en);CoUninitialize();return ok;
 }
+#include "wave_feed.h"
 static DWORD WINAPI run_output(void *arg){
     struct engine *e=arg;
-    int ok=execute(e,0);
+    int ok=!strcmp(e->mode,"hoshi")?wave_run(e):execute(e,0);
     InterlockedExchange(&e->dead,1);SetEvent(e->ready);
     return !ok;
 }
-int hl_probe(void){struct engine e={.mode="auto"};return execute(&e,1)?0:1;}
+int hl_probe(void){HANDLE f=wave_open();printf("HLPAIR hoshi 0 %d 0 0 48000 1 0 16\n",!!f);if(f)CloseHandle(f);struct engine e={.mode="auto"};return execute(&e,1)?0:1;}
 void hl_stop(void){
     struct engine *e=&worker;
     if(e->thread){SetEvent(e->stop);WaitForSingleObject(e->thread,INFINITE);CloseHandle(e->thread);}

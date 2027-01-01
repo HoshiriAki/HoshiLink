@@ -21,7 +21,7 @@ internal static class Contract
     public const int PollMs = 250;
     public static readonly string[] Sources = ["mic-unprocessed", "mic", "mic-voice-recognition", "mic-voice-communication"];
     public static readonly int[] Buffers = [33, 24, 36, 60];
-    public static readonly string[] Routes = ["auto", "steam", "cable", "meter", "listen", "sample"];
+    public static readonly string[] Routes = ["auto", "steam", "cable", "meter", "listen", "sample", "hoshi"];
     public const int OutputMs = 5;
     public static readonly string[] Channels = ["camera", "mic", "speaker"];
     public static readonly string[] DevicePaths = ["/data/local/tmp/hoshilink-p03b-camera.jar", "/data/local/tmp/hoshilink-p03b-mic.jar", "/data/local/tmp/hoshilink-p04-speaker.jar"];

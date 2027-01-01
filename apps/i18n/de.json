@@ -491,5 +491,8 @@
  "未注册": "Nicht registriert",
  "读取失败": "Lesefehler",
  "需要重新启动 Windows": "Windows neu starten",
- "操作未完成": "Vorgang nicht abgeschlossen"
+ "操作未完成": "Vorgang nicht abgeschlossen",
+ "安装驱动": "Treiber installieren",
+ "移除驱动": "Treiber entfernen",
+ "未附带驱动包": "Treiberpaket nicht enthalten"
 }

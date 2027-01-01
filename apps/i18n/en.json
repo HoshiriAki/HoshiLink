@@ -491,5 +491,8 @@
  "未注册": "Not registered",
  "读取失败": "Read failed",
  "需要重新启动 Windows": "Restart Windows",
- "操作未完成": "Operation incomplete"
+ "操作未完成": "Operation incomplete",
+ "安装驱动": "Install driver",
+ "移除驱动": "Remove driver",
+ "未附带驱动包": "Driver package not included"
 }

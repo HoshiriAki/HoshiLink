@@ -109,7 +109,7 @@ record Endpoint(string Id,bool Playback,bool Recording,int RenderHz,int RenderCh
             if(line.Trim().Split(' ') is ["HLPAIR",var id,var play,var rec,var hz,var ch,var rhz,var rch,var bits,var rbits])
                 found.Add(new(id,play=="1",rec=="1",int.Parse(hz),int.Parse(ch),int.Parse(rhz),int.Parse(rch),int.Parse(bits),int.Parse(rbits)));
         }
-        if(!found.Select(x=>x.Id).SequenceEqual(Contract.Backends))throw new IOException("Backend contract");
+        if(!found.Select(x=>x.Id).SequenceEqual(Contract.Backends.Prepend("hoshi")))throw new IOException("Backend contract");
         return found.ToArray();
     }
 }

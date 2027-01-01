@@ -44,6 +44,7 @@ for f in [*libs,win/'adb.exe',*win.glob('Adb*.dll'),win/'scrcpy-server',*win.glo
 for dest,src,flags in spec['targets']:
     extra=['-std=c++17','-nostdlib++','-fno-exceptions','-fno-rtti'] if src.endswith('cpp') else inc+[win/'SDL3.dll']
     run(*zig,*extra,'-s',src,'-o',out/dest,*flags.split())
+run(*zig,'-s','-municode','../driver/setup.c','-lsetupapi','-lnewdev','-ladvapi32','-o',out/'MicSetup.exe')
 app=P('scrcpy-5.2/app')
 sources=[model/x for x in rn['files'] if x.endswith('.c')]+[app/x for x in re.findall("'(src/[^']*\\.c)'",app.joinpath('meson.build').read_text().split('windows.compile_resources',1)[0])]+[P('sink.c'),P('wasapi.c')]
 P('obj').mkdir(exist_ok=True)
@@ -52,7 +53,7 @@ def build(f):
     run(*zig,'-DNDEBUG','-D_GNU_SOURCE',*inc,'-c',f,'-o',o)
     return o
 with concurrent.futures.ThreadPoolExecutor(3) as pool:objects=list(pool.map(build,sources))
-run(*zig,'-s',*objects,*libs,'-lws2_32','-lshell32','-lole32','-lmfplat','-lavrt','-luuid','-o',out/'scrcpy-mf.exe')
+run(*zig,'-s',*objects,*libs,'-lws2_32','-lshell32','-lole32','-lmfplat','-lavrt','-lsetupapi','-luuid','-o',out/'scrcpy-mf.exe')
 run(sys.executable,'test.py')
 print('PASS native targets',len(objects),'objects')
 run(*zig,'-I.','-std=c++17','-nostdlib++','-fno-exceptions','-fno-rtti','-s',
