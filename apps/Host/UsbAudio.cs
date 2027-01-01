@@ -34,7 +34,7 @@ sealed class UsbAudio {
             case (128,6):return value switch{
                 256=>Device,512=>Configuration,768=>[4,3,9,4],
                 769=>String("HoshiLink"),770=>String("HoshiLink USB Microphone"),
-                771=>String("HOSHIW13MIC01"),1536=>[10,6,0,2,0,0,0,64,1,0],
+                771=>String(UsbLease.Serial),1536=>[10,6,0,2,0,0,0,64,1,0],
                 1792=>OtherSpeed(),_=>null};
             case (128 or 129 or 130,0):return [0,0];
             case (2,1) when value==0:return [];

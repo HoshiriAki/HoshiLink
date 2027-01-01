@@ -5,6 +5,39 @@ using static System.Buffers.Binary.BinaryPrimitives;
 static void Check(bool pass){if(!pass)throw new Exception("USB contract");}
 static void Put(byte[] b,int i,int n)=>WriteInt32BigEndian(b.AsSpan(i),n);
 static int Get(byte[] b,int i)=>ReadInt32BigEndian(b.AsSpan(i));
+if(args is ["relay"]){
+    using var source=new UsbSource(_=>{});
+    Console.WriteLine(source.Name);
+    if(Console.ReadLine()!="start")throw new Exception();
+    var pcm=new short[384];
+    int received=0,nonzero=0;
+    var watch=Stopwatch.StartNew();
+    for(int i=1;i<=120;i++){
+        if(source.Fill(pcm)){
+            received++;
+            if(pcm.Any(x=>Math.Abs((int)x)>100))nonzero++;
+        }
+        int wait=8*i-(int)watch.ElapsedMilliseconds;
+        if(wait>0)Thread.Sleep(wait);
+    }
+    Console.WriteLine($"USB PCM acknowledgements={received} nonzero={nonzero}");
+    Check(received>60&&nonzero>20);
+    source.Reset();
+    Thread.Sleep(100);
+    for(int i=0;i<10;i++){
+        if(!source.Fill(pcm))continue;
+        Check(pcm.All(x=>x==0));
+        Console.WriteLine("PASS W13 native DSP, mono IPC, reset and clean restart");
+        return;
+    }
+    throw new Exception("reset failed");
+}
+var id="usbip://127.0.0.1:51800/13-ABCDEF0123456789ABCDEF01";
+var listing=$"Port 04: device in use at high speed\r\n -> {id}\r\n -> remote bus/dev: 013/001\r\n -> serial: {UsbLease.Serial}\r\n";
+Check(UsbLease.Find(listing,id)==4&&UsbLease.Find(listing,id+"A")==0);
+Check(UsbLease.Find(listing.Replace("013/001","013/002"),id)==0);
+Check(UsbLease.Find(listing.Replace(UsbLease.Serial,"OTHER"),id)==0);
+Check(UsbLease.Find(listing.Replace("51800","51801"),id)==0);
 foreach(bool invalid in new[]{true,false}){
     var feed=new Feed();
     using var bus=new UsbBus(feed);
@@ -52,6 +85,10 @@ foreach(bool invalid in new[]{true,false}){
         Control(33,1,256,512,1,1);Iso(11,4);Check(Read(496).AsSpan(48,384).IndexOfAnyExcept((byte)0)<0);
         Control(33,1,256,512,1,0);Control(33,1,512,512,2,0,250);
         Iso(12,4);Check(ReadInt16LittleEndian(Read(496).AsSpan(48)) is >5900 and <6100);
+        var shortIso=new byte[80];Put(shortIso,0,1);Put(shortIso,4,19);Put(shortIso,12,1);Put(shortIso,16,1);
+        Put(shortIso,24,103);Put(shortIso,32,2);Put(shortIso,52,5);Put(shortIso,64,5);Put(shortIso,68,98);
+        stream.Write(shortIso);var packed=Read(180);
+        Check(Get(packed,24)==100&&Get(packed,156)==4&&Get(packed,172)==96);
         Iso(13,128);
         byte[] cancel=new byte[48];Put(cancel,0,2);Put(cancel,4,14);Put(cancel,20,13);
         stream.Write(cancel);Check(Get(Read(48),20)==-104);

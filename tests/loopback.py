@@ -31,6 +31,39 @@ with tempfile.TemporaryDirectory() as temp,socket.socket() as sock:
     finally:
         if proc.poll() is None:proc.kill();proc.wait()
 
+    # Drive the production Host MMF client and the production decoder together.
+    relay=subprocess.Popen(['dotnet',root/'lab/UsbTest/bin/Release/net10.0/UsbTest.dll','relay'],
+        stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+    try:
+        key=relay.stdout.readline().strip()
+        assert key.startswith('Local\\HoshiUSB-'),key
+        trace=tempfile.TemporaryFile()
+        worker=subprocess.Popen(proc.args,cwd=tmp,env=dict(env,HOSHI_USB=key,HOSHI_MIC='usbmic'),
+            stdin=subprocess.PIPE,stdout=trace)
+        try:
+            conn,_=sock.accept()
+            with conn:
+                conn.sendall(b'\0'+b'Tablet'.ljust(64,b'\0')+b'\0raw')
+                import math
+                block=b''.join(struct.pack('<hh',v,v) for v in
+                    (int(6000*math.sin(i*math.pi/24)) for i in range(480)))
+                clock=time.monotonic()
+                for i in range(150):
+                    conn.sendall(struct.pack('>QI',i*10000,len(block))+block)
+                    if i==20:
+                        relay.stdin.write('start\n');relay.stdin.flush()
+                    time.sleep(max(0,clock+(i+1)*.01-time.monotonic()))
+                report=relay.communicate(timeout=5)[0]
+                print(report,flush=True)
+                assert relay.returncode==0 and 'PASS W13' in report
+                worker.communicate(b'quit\n',timeout=8);trace.seek(0);output=trace.read()
+                assert b'HLBOUND usbmic 48000 1' in output and b'HLPCM' in output,output
+        finally:
+            if worker.poll() is None:worker.kill();worker.wait()
+            trace.close()
+    finally:
+        if relay.poll() is None:relay.kill();relay.wait()
+
     # Hosted Windows runner has no Steam or VB endpoints. Never feed a real device in CI.
     probe=subprocess.check_output([dist/'scrcpy-mf.exe','--hl-audio-probe'],env=dict(env))
     for key in (b'steam',b'cable'):assert b'HLPAIR '+key+b' 0 0 ' in probe,probe

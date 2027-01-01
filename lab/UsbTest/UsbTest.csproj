@@ -9,5 +9,7 @@
   <ItemGroup>
     <Compile Include="../../apps/Host/UsbAudio.cs"/>
     <Compile Include="../../apps/Host/UsbBus.cs"/>
+    <Compile Include="../../apps/Host/UsbLease.cs"/>
+    <Compile Include="../../apps/Host/UsbSource.cs"/>
   </ItemGroup>
 </Project>

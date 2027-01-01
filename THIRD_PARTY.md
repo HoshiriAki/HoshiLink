@@ -31,3 +31,8 @@ Both the Windows microphone worker and the standalone Mic Lab engine compile the
 - QRCoder 1.6.0 generates wireless pairing codes offline. [MIT notice](packaging/notices/QRCoder.txt).
 - WebRTC AEC3 and the stereo bridge build from [bundled sources](native/aec3.zip). [Attribution and license](packaging/notices/WebRTC-AEC3.txt).
 - WiX is a build tool. The MSI does not install WiX or virtual audio drivers.
+
+## W13 · Optional USB microphone
+
+- [usbip-win2 v.0.9.8.1](https://github.com/vadimgrn/usbip-win2/releases/tag/v.0.9.8.1), BSD-2-Clause. The private Windows kit carries the original x64 installer with its own installation, notices and uninstall lifecycle. See Notices/usbip-win2.txt and Docs/W13.md. The HoshiLink program communicates via the installed CLI and USB/IP.
+- [Foundation Sunshine](https://github.com/AlkaidLab/foundation-sunshine/tree/9a0d031057af9fb08e48ed6a71e7f3c5f4b7d83e) was studied for interoperability and scheduling. No Sunshine sources, identifiers or binaries are packaged.

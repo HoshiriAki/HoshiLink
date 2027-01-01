@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using System.IO.MemoryMappedFiles;
-using System.Text.RegularExpressions;
 
 sealed class UsbBridge:IUsbSamples,IAsyncDisposable {
     readonly object gate=new();
@@ -23,10 +21,12 @@ sealed class UsbBridge:IUsbSamples,IAsyncDisposable {
     public static async Task<UsbBridge> Open(CancellationToken token){
         var link=new UsbBridge(UsbComponent.Cli()??throw new FileNotFoundException("usbip-win2"));
         try{
+            if(UsbLease.Previous() is {} old)await link.Detach(old,token);
             link.pump=link.bus.Start();
             string service=link.bus.Port.ToString();
             link.address="usbip://127.0.0.1:"+service+"/"+link.bus.Id;
-            string output=await link.Command(token,10000,"--tcp-port",service,"attach","-r","127.0.0.1","-b",link.bus.Id,"--once","--terse","--receive-mode","low-latency");
+            UsbLease.Remember(link.address);
+            string output=await link.Command(token,10000,"--tcp-port",service,"attach","-r","127.0.0.1","-b",link.bus.Id,"--serial",UsbLease.Serial,"--once","--terse","--receive-mode","low-latency");
             if(!int.TryParse(output.Trim(),out link.port)||link.port<=0)throw new IOException("USB/IP port");
             await link.bus.Connected.WaitAsync(TimeSpan.FromSeconds(3),token);
             return link;
@@ -48,17 +48,22 @@ sealed class UsbBridge:IUsbSamples,IAsyncDisposable {
         }catch(OperationCanceledException) when(!token.IsCancellationRequested){throw new TimeoutException();}
         finally{if(!p.HasExited)try{p.Kill(true);}catch{}}
     }
+    async Task Detach(string id,CancellationToken token){
+        int n=UsbLease.Find(await Command(token,1800,"port"),id);
+        if(n!=0){
+            if(id==address&&port>0&&n!=port)throw new IOException("USB/IP owner changed");
+            await Command(token,2500,"detach","-p",n.ToString());
+            for(int i=0;i<4;i++){
+                await Task.Delay(125,token);
+                if(UsbLease.Find(await Command(token,1500,"port"),id)==0)break;
+                if(i==3)throw new IOException("USB/IP removal pending");
+            }
+        }
+        UsbLease.Forget();
+    }
     public async ValueTask DisposeAsync(){
         try{
-            if(port>0&&!Offline){
-                string ports=await Command(default,1500,"port");
-                foreach(var section in Regex.Split(ports,@"(?m)^Port ")){
-                    if(int.TryParse(section.Split(':')[0],out int number)&&number==port&&
-                        section.Split('\n').Any(line=>line.Trim()=="-> "+address)){
-                        await Command(default,2000,"detach","-p",port.ToString());break;
-                    }
-                }
-            }
+            if(address.Length!=0)await Detach(address,default);
         }catch{Log.Event("USB/IP detach via socket close");}
         finally{
             bus.Dispose();
@@ -67,7 +72,7 @@ sealed class UsbBridge:IUsbSamples,IAsyncDisposable {
         }
     }
     public UsbSource Bind(){
-        lock(gate){source=new UsbSource(this);return source;}
+        lock(gate){source=new UsbSource(Remove);return source;}
     }
     public void Remove(UsbSource input){lock(gate)if(input==source)source=null;}
     public void Stream(bool active){
@@ -82,49 +87,5 @@ sealed class UsbBridge:IUsbSamples,IAsyncDisposable {
     }
     public DeviceSignal Stats(long now){
         lock(gate)return new(now,[source?.Depth??0,silence,late,streaming?1:0]);
-    }
-}
-
-// One producer per Android attempt. The bus survives attempts, the PCM mapping never does.
-sealed class UsbSource:IDisposable {
-    public readonly string Name=@"Local\HoshiUSB-"+Guid.NewGuid().ToString("N");
-    readonly MemoryMappedFile map;
-    readonly MemoryMappedViewAccessor view;
-    readonly EventWaitHandle ask,done;
-    readonly UsbBridge bridge;
-    readonly short[] pcm=new short[6144];
-    int serial;
-    bool reset=true;
-    public int Depth {get;private set;}
-    public UsbSource(UsbBridge parent){
-        bridge=parent;
-        map=MemoryMappedFile.CreateNew(Name,16+pcm.Length*2);
-        view=map.CreateViewAccessor();
-        ask=new(false,EventResetMode.AutoReset,Name+"-ask");
-        done=new(false,EventResetMode.AutoReset,Name+"-done");
-    }
-    public void Dispose(){
-        bridge.Remove(this);done.Dispose();ask.Dispose();view.Dispose();map.Dispose();
-    }
-    bool Request(int frames){
-        if(view.ReadInt32(8)!=serial)return false;
-        done.Reset();
-        view.Write(4,frames);view.Write(0,++serial);ask.Set();
-        long end=Environment.TickCount64+6;
-        do{
-            if(view.ReadInt32(8)==serial)return true;
-            int remaining=(int)(end-Environment.TickCount64);
-            if(remaining<=0)return false;
-            done.WaitOne(remaining);
-        }while(true);
-    }
-    public void Reset(){reset=true;Depth=0;Request(0);}
-    public bool Fill(Span<short> target){
-        if(reset){if(!Request(0))return false;reset=false;}
-        if(!Request(target.Length))return false;
-        Thread.MemoryBarrier();
-        Depth=view.ReadInt32(12);
-        view.ReadArray(16,pcm,0,target.Length);
-        pcm.AsSpan(0,target.Length).CopyTo(target);return true;
     }
 }

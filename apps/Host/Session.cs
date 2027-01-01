@@ -147,6 +147,7 @@ sealed partial class Session {
             string map="Local\\HoshiLink-"+Guid.NewGuid().ToString("N");
             preview=map;
             using var broker=mic!=null||speaker!=null?null:Devices.Spawn("Broker.exe",[],new(){["HOSHI_MAP"]=map,["HOSHI_MODES"]=offer,["HOSHI_CAPACITY"]=capacity,["HOSHI_PROFILE"]=format.Profile.ToString()});
+            UsbBridge? usbMic=null;
             try{
                 if(broker!=null){
                     var failure=await Handshake(broker,token);
@@ -155,9 +156,19 @@ sealed partial class Session {
                     }
                     Log.Event("broker ready modes="+choices.Length+" bytes="+capacity);
                 }
-                await using var usbMic=mic?.Route=="usbmic"?await UsbBridge.Open(token):null;
                 for(int n=0;;n++){
                     token.ThrowIfCancellationRequested();
+                    if(mic?.Route=="usbmic"&&(usbMic==null||usbMic.Offline)){
+                        if(usbMic!=null){await usbMic.DisposeAsync();usbMic=null;}
+                        State="Starting";Detail="USB/IP · usbip-win2";
+                        for(int retry=0;;retry++){
+                            try{usbMic=await UsbBridge.Open(token);break;}
+                            catch(Exception ex) when(retry<2&&(ex is TimeoutException||ex is IOException and not FileNotFoundException)){
+                                Log.Event("USB/IP attach retry "+(retry+1));
+                                await Task.Delay(500*(retry+1),token);
+                            }
+                        }
+                    }
                     await Reconcile();
                     firstSample=0;audioClock=null;echoReport=null;Attempt++;State="Starting";Detail=$"{mic?.Source??(speaker!=null?"Speaker":"Camera "+mode)} · attempt {Attempt}";
                     string reason;
@@ -192,7 +203,7 @@ sealed partial class Session {
                     State="Retry";Detail=reason+" · "+Contract.RetrySeconds[n]+"s";
                     await Task.Delay(TimeSpan.FromSeconds(Contract.RetrySeconds[n]),token);
                 }
-            }finally{if(broker!=null)await Close(broker,true);}
+            }finally{if(usbMic!=null)await usbMic.DisposeAsync();if(broker!=null)await Close(broker,true);}
         }catch(OperationCanceledException){State="Idle";Detail="Stopped";}
         catch(Exception ex) when(mic?.Route=="usbmic"){State="Failed";Detail="USB/IP · "+Loc.T("操作未完成")+" · "+ex.GetType().Name+" · Steam / VB-CABLE";Log.Event(Detail);}
         catch(Exception ex){Log.Event($"worker failure={ex.GetType().Name} hr={ex.HResult:X8} method={ex.TargetSite?.Name}");State="Failed";Detail=(speaker!=null?"Speaker · ":mic==null?"Check registration and files · ":"Microphone failed · ")+ex.GetType().Name;}

@@ -59,7 +59,7 @@ sealed partial class Session {
                     await Task.WhenAny(line,Task.Delay(Contract.PollMs,token));
                     token.ThrowIfCancellationRequested();
                     long now=Environment.TickCount64;
-                    if(usbMic?.Offline==true)return "PCM error · USB/IP";
+                    if(usbMic?.Offline==true)return "USB/IP disconnected";
                     if(applied!=voice){applied=voice;control?.Write(0,applied);}
                     if(now-last>(frames==0?Contract.StartupMs:Contract.StallMs)){
                         if(aa)nativeFailed=true;
@@ -169,7 +169,7 @@ sealed partial class Session {
                 }
                 if(virtualMic && frames==0)return active+Loc.T(" · 音频输出启动失败");
                 return p.ExitCode switch{0 when frames>0=>"ended",1 or 0=>"startup error",2=>"disconnected",_=>"worker crash"};
-            }finally{await Close(p,false);}
+            }finally{if(inputUsb!=null)usbMic!.Remove(inputUsb);await Close(p,false);}
         }finally{
             try{await Devices.Release(lease,Generation);}
             catch{pending.Add(lease);}

@@ -36,7 +36,7 @@ sealed class UsbBus(IUsbSamples samples):IDisposable {
     void Run(){
         try{
             using var s=listener.AcceptSocket();
-            using var registration=stop.Token.Register(s.Dispose);
+            using var registration=stop.Token.Register(()=>{try{s.Shutdown(SocketShutdown.Both);}catch(SocketException){}s.Dispose();});
             listener.Stop();
             s.NoDelay=true;s.ReceiveTimeout=3000;s.SendTimeout=2000;
             byte[] req=new byte[40],reply=new byte[320];
@@ -59,7 +59,7 @@ sealed class UsbBus(IUsbSamples samples):IDisposable {
     }
     sealed class Transfer {
         public readonly byte[] Reply=new byte[48+128*112];
-        public int Seq,Count;
+        public int Seq,Count,Bytes;
         public long Due;
     }
     readonly List<Transfer> pending=new(32);
@@ -83,7 +83,16 @@ sealed class UsbBus(IUsbSamples samples):IDisposable {
                 if(left<=0){
                     var pcm=MemoryMarshal.Cast<byte,short>(t.Reply.AsSpan(48,t.Count*96));
                     samples.Read(pcm);audio.Apply(pcm);
-                    Send(s,t.Reply.AsSpan(0,48+t.Count*112));
+                    if(t.Bytes!=t.Count*96){
+                        int cursor=48;
+                        for(int i=0;i<t.Count;i++){
+                            int n=Get(t.Reply,48+t.Count*96+i*16+8);
+                            t.Reply.AsSpan(48+i*96,n).CopyTo(t.Reply.AsSpan(cursor));
+                            cursor+=n;
+                        }
+                        t.Reply.AsSpan(48+t.Count*96,t.Count*16).CopyTo(t.Reply.AsSpan(cursor));
+                    }
+                    Send(s,t.Reply.AsSpan(0,48+t.Bytes+t.Count*16));
                     pending.RemoveAt(0);pool.Push(t);continue;
                 }
                 if(!s.Poll((int)Math.Clamp(left*1000000/Stopwatch.Frequency,1,200000),SelectMode.SelectRead))continue;
@@ -91,7 +100,8 @@ sealed class UsbBus(IUsbSamples samples):IDisposable {
             Receive(s,h);
             int type=Get(h,0),seq=Get(h,4),dir=Get(h,12),ep=Get(h,16);
             if(type==2){
-                int target=Get(h,20),i=pending.FindIndex(x=>x.Seq==target);
+                int target=Get(h,20),i=pending.Count-1;
+                while(i>=0&&pending[i].Seq!=target)i--;
                 if(i>=0){
                     var t=pending[i];pending.RemoveAt(i);pool.Push(t);
                     for(int j=i;j<pending.Count;j++)pending[j].Due-=t.Count*tick;
@@ -121,13 +131,15 @@ sealed class UsbBus(IUsbSamples samples):IDisposable {
             Header(b,3,seq);Put(b,24,count*96);Put(b,28,Get(h,28));Put(b,32,count);
             var iso=b.AsSpan(48+count*96,count*16);
             Receive(s,iso);
-            int end=0;
+            int end=0;item.Bytes=0;
             for(int i=0;i<iso.Length;i+=16){
                 int offset=Get(iso,i),length=Get(iso,i+4);
-                if(offset<end||length<96||offset>size-length)throw new InvalidDataException();
+                if(offset<end||length<0||length>size||offset>size-length)throw new InvalidDataException();
                 end=offset+length;
-                Put(iso,i+8,96);Put(iso,i+12,0);
+                int actual=Math.Min(96,length)&~1;item.Bytes+=actual;
+                Put(iso,i+8,actual);Put(iso,i+12,0);
             }
+            Put(b,24,item.Bytes);
             if(!audio.Active){Header(b,3,seq,-32);Send(s,b.AsSpan(0,48));pool.Push(item);continue;}
             long now=Stopwatch.GetTimestamp();
             if(tail<now-2*tick)tail=now;

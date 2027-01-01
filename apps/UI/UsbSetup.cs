@@ -31,7 +31,7 @@ sealed partial class PanelApp {
             }
             var warning=new ContentDialog{XamlRoot=usbAction.XamlRoot,RequestedTheme=usbAction.ActualTheme,
                 Title="usbip-win2 · 0.9.8.1",PrimaryButtonText=Loc.T("安装驱动"),CloseButtonText=Loc.T("取消"),
-                DefaultButton=ContentDialogButton.Close,Content=Text(Loc.T("安装会重启 USB 集线器。请先停止传输并创建还原点。卸载本应用会保留共享驱动。"))};
+                DefaultButton=ContentDialogButton.Close,Content=Text(Loc.T("安装会重启 USB 集线器。请先停止传输并创建还原点。卸载本应用会保留共享驱动。")+"\n"+Loc.T("需要重新启动 Windows"))};
             if(await warning.ShowAsync()!=ContentDialogResult.Primary||closed||runningMic||runningCam||runningSpeaker||command)return;
             using var file=File.OpenRead(PackagePath);
             if(!Convert.ToHexString(await SHA256.HashDataAsync(file)).Equals(UsbComponent.Digest,StringComparison.OrdinalIgnoreCase))
@@ -39,7 +39,8 @@ sealed partial class PanelApp {
             using var p=Process.Start(new ProcessStartInfo(PackagePath){WorkingDirectory=Environment.SystemDirectory,
                 UseShellExecute=true,Verb="runas"})??throw new IOException();
             await p.WaitForExitAsync();
-            if(p.ExitCode!=0)result=Loc.T("操作未完成")+" · "+p.ExitCode;
+            if(p.ExitCode==0)result=Loc.T("需要重新启动 Windows");
+            else result=Loc.T("操作未完成")+" · "+p.ExitCode;
         }catch(Exception ex){result=Loc.T("操作未完成")+" · "+ex.HResult.ToString("X8");}
         finally{usbChanging=false;if(!closed){UsbState(result);Update();}}
     }
