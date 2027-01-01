@@ -1,5 +1,4 @@
 // Included once by minwavert.cpp. No allocation, user pointers or waiting in DMA.
-static const GUID feedSet=HL_FEED_GUID;
 static KSPIN_LOCK feedLock; // zero-initialized, single adapter
 static hl_ring ring;
 static ULONG writer;
