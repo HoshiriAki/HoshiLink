@@ -38,9 +38,9 @@ try {
         }
         $log
         if ($Root -eq "$env:ProgramFiles\HoshiLink") {
-            $expected=Test-Path 'HKLM:\SOFTWARE\HoshiriAki\HoshiLink'
-            $registered=$null -ne (Get-ItemPropertyValue 'HKLM:\SOFTWARE\HoshiriAki\HoshiLink' CameraPath -ErrorAction SilentlyContinue)
-            if (!$expected -or !$log.Contains("Camera setup MSI=True owned=$registered foreign=False broken=False")) { throw 'Wrong installed camera UI state' }
+            $install=Get-Item 'HKLM:\SOFTWARE\HoshiriAki\HoshiLink'
+            $registered=$null -ne $install.GetValue('CameraPath',$null)
+            if (!$log.Contains("Camera setup MSI=True owned=$registered foreign=False broken=False")) { throw 'Wrong installed camera UI state' }
         }
         if(!$log.Contains('PMv2=True')){throw 'DPI awareness'}
         if(!(Test-Path en-US/Microsoft.ui.xaml.dll.mui)){throw 'Language not found'}
