@@ -1,4 +1,4 @@
-# HoshiLink · W11
+# HoshiLink · W12
 
 [简体中文](../../README.md) · [繁體中文](../../docs/i18n/README.zh-TW.md) · [English](../../README.en.md) · [日本語](../../docs/i18n/README.ja.md) · **한국어** · [Français](../../docs/i18n/README.fr.md) · [Deutsch](../../docs/i18n/README.de.md) · [Español](../../docs/i18n/README.es.md) · [Português (Brasil)](../../docs/i18n/README.pt-BR.md) · [Italiano](../../docs/i18n/README.it.md) · [Русский](../../docs/i18n/README.ru.md) · [Polski](../../docs/i18n/README.pl.md) · [Türkçe](../../docs/i18n/README.tr.md) · [Bahasa Indonesia](../../docs/i18n/README.id.md) · [Tiếng Việt](../../docs/i18n/README.vi.md) · [ไทย](../../docs/i18n/README.th.md)
 
@@ -9,6 +9,8 @@ USB 또는 Wi-Fi를 통해 Windows에서 Android 마이크, 카메라 및 스피
 이전 버전을 종료하고 기존 사용자별 MSI를 제거하세요. 시스템 전체에 MSI를 설치하거나 ZIP을 모두 풀고 HoshiLink.exe를 실행하세요. 가상 오디오 드라이버는 별도로 설치합니다.
 
 **MSI** · 카메라 → 가상 카메라 등록 / 가상 카메라 제거 · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
+
+**HoshiLink Microphone · WaveRT** — 격리된 환경에서만 테스트하세요. MSI 및 ZIP에는 서명되지 않은 드라이버가 포함되지 않습니다. 평소에는 Steam 또는 VB-CABLE을 사용하세요.
 
 ## 기기 및 개요 · USB / Wi-Fi
 
@@ -46,7 +48,7 @@ PC 음악을 재생할 때는 같은 연결에서 스피커와 마이크를 켜�
 
 실시간 모니터링 → Mic.Aec / Clock / Power · Android 진단 → `Dependencies/LinkHost.exe android` · `HoshiLink.android.v1`
 
-[W09](../../packaging/W09.md) · [W10](../../packaging/W10.md) · [W11](../../packaging/W11.md) · [MicLab](../../lab/GUIDE.md) · [CI](../../.github/workflows/windows.yml)
+[W09](../../packaging/W09.md) · [W10](../../packaging/W10.md) · [W11](../../packaging/W11.md) · [W12](../../packaging/W12.md) · [MicLab](../../lab/GUIDE.md) · [CI](../../.github/workflows/windows.yml)
 
 ## 음성 프리셋
 

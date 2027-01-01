@@ -1,4 +1,4 @@
-# HoshiLink · W11
+# HoshiLink · W12
 
 [简体中文](../../README.md) · [繁體中文](../../docs/i18n/README.zh-TW.md) · [English](../../README.en.md) · [日本語](../../docs/i18n/README.ja.md) · [한국어](../../docs/i18n/README.ko.md) · [Français](../../docs/i18n/README.fr.md) · [Deutsch](../../docs/i18n/README.de.md) · [Español](../../docs/i18n/README.es.md) · [Português (Brasil)](../../docs/i18n/README.pt-BR.md) · [Italiano](../../docs/i18n/README.it.md) · [Русский](../../docs/i18n/README.ru.md) · [Polski](../../docs/i18n/README.pl.md) · [Türkçe](../../docs/i18n/README.tr.md) · **Bahasa Indonesia** · [Tiếng Việt](../../docs/i18n/README.vi.md) · [ไทย](../../docs/i18n/README.th.md)
 
@@ -9,6 +9,8 @@ Gunakan mikrofon, kamera, dan speaker Android di Windows melalui USB atau Wi-Fi.
 Tutup versi lama dan hapus MSI per pengguna. Pasang MSI untuk semua pengguna atau ekstrak ZIP lalu jalankan HoshiLink.exe. Driver audio virtual dipasang terpisah.
 
 **MSI** · Kamera → Daftarkan kamera virtual / Hapus kamera virtual · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
+
+**HoshiLink Microphone · WaveRT** — Hanya untuk pengujian di lingkungan terisolasi. MSI dan ZIP tidak menyertakan driver tanpa tanda tangan. Gunakan Steam atau VB-CABLE untuk pemakaian sehari-hari.
 
 ## Perangkat dan ringkasan · USB / Wi-Fi
 
@@ -46,7 +48,7 @@ Pulihkan jendela dari baki sistem. Setelah koneksi putus, perangkat terakhir dip
 
 Pemantauan langsung → Mic.Aec / Clock / Power · Diagnosa Android → `Dependencies/LinkHost.exe android` · `HoshiLink.android.v1`
 
-[W09](../../packaging/W09.md) · [W10](../../packaging/W10.md) · [W11](../../packaging/W11.md) · [MicLab](../../lab/GUIDE.md) · [CI](../../.github/workflows/windows.yml)
+[W09](../../packaging/W09.md) · [W10](../../packaging/W10.md) · [W11](../../packaging/W11.md) · [W12](../../packaging/W12.md) · [MicLab](../../lab/GUIDE.md) · [CI](../../.github/workflows/windows.yml)
 
 ## Profil suara
 

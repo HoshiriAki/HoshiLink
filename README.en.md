@@ -1,4 +1,4 @@
-# HoshiLink · W11
+# HoshiLink · W12
 
 [简体中文](README.md) · [繁體中文](docs/i18n/README.zh-TW.md) · **English** · [日本語](docs/i18n/README.ja.md) · [한국어](docs/i18n/README.ko.md) · [Français](docs/i18n/README.fr.md) · [Deutsch](docs/i18n/README.de.md) · [Español](docs/i18n/README.es.md) · [Português (Brasil)](docs/i18n/README.pt-BR.md) · [Italiano](docs/i18n/README.it.md) · [Русский](docs/i18n/README.ru.md) · [Polski](docs/i18n/README.pl.md) · [Türkçe](docs/i18n/README.tr.md) · [Bahasa Indonesia](docs/i18n/README.id.md) · [Tiếng Việt](docs/i18n/README.vi.md) · [ไทย](docs/i18n/README.th.md)
 
@@ -9,6 +9,8 @@ Use your Android microphone, camera and speaker on Windows via USB or Wi-Fi.
 Quit the previous version and uninstall any earlier per-user MSI. Install the system-wide MSI or extract the entire ZIP and run HoshiLink.exe. Virtual audio drivers are separate.
 
 **MSI** · Camera → Register virtual camera / Remove virtual camera · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
+
+**HoshiLink Microphone · WaveRT** — For isolated testing only. MSI and ZIP exclude the unsigned driver. Use Steam or VB-CABLE for everyday use.
 
 ## Devices and overview · USB / Wi-Fi
 
@@ -46,7 +48,7 @@ Restore the window from the tray. After a disconnect, the last device takes prio
 
 Live monitoring → Mic.Aec / Clock / Power · Android diagnostics → `Dependencies/LinkHost.exe android` · `HoshiLink.android.v1`
 
-[W09](packaging/W09.md) · [W10](packaging/W10.md) · [W11](packaging/W11.md) · [MicLab](lab/GUIDE.md) · [CI](.github/workflows/windows.yml)
+[W09](packaging/W09.md) · [W10](packaging/W10.md) · [W11](packaging/W11.md) · [W12](packaging/W12.md) · [MicLab](lab/GUIDE.md) · [CI](.github/workflows/windows.yml)
 
 ## Pick a voice preset
 

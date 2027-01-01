@@ -1,4 +1,4 @@
-# HoshiLink · W11
+# HoshiLink · W12
 
 Windows 11 x64
 
@@ -7,6 +7,8 @@ Windows 11 x64
 MSI · `%ProgramFiles%\HoshiLink` / ZIP · `HoshiLink.exe`
 
 退出旧版，卸载旧的按用户安装版。使用 MSI 安装到系统，或完整解压 ZIP 并启动 HoshiLink.exe。虚拟音频驱动另装。
+
+HoshiLink Microphone 仅供隔离测试，MSI 和 ZIP 不含未签名驱动。日常使用请选择 Steam 或 VB-CABLE。
 
 **MSI** · 摄像头 → 注册虚拟摄像头 / 移除虚拟摄像头 · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
 

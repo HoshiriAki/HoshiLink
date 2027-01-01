@@ -1,4 +1,4 @@
-# HoshiLink · W11
+# HoshiLink · W12
 
 **简体中文** · [繁體中文](docs/i18n/README.zh-TW.md) · [English](README.en.md) · [日本語](docs/i18n/README.ja.md) · [한국어](docs/i18n/README.ko.md) · [Français](docs/i18n/README.fr.md) · [Deutsch](docs/i18n/README.de.md) · [Español](docs/i18n/README.es.md) · [Português (Brasil)](docs/i18n/README.pt-BR.md) · [Italiano](docs/i18n/README.it.md) · [Русский](docs/i18n/README.ru.md) · [Polski](docs/i18n/README.pl.md) · [Türkçe](docs/i18n/README.tr.md) · [Bahasa Indonesia](docs/i18n/README.id.md) · [Tiếng Việt](docs/i18n/README.vi.md) · [ไทย](docs/i18n/README.th.md)
 
@@ -9,6 +9,8 @@
 退出旧版，卸载旧的按用户安装版。使用 MSI 安装到系统，或完整解压 ZIP 并启动 HoshiLink.exe。虚拟音频驱动另装。
 
 **MSI** · 摄像头 → 注册虚拟摄像头 / 移除虚拟摄像头 · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
+
+**HoshiLink Microphone · WaveRT** — 仅供隔离测试。MSI 和 ZIP 不含未签名驱动。日常使用请选择 Steam 或 VB-CABLE。
 
 ## 设备与概览 · USB / Wi-Fi
 
@@ -46,7 +48,7 @@ USB 连接前请解锁 Android 并核对授权指纹。没有弹窗时重试授�
 
 实时监控 → Mic.Aec / Clock / Power · Android 诊断 → `Dependencies/LinkHost.exe android` · `HoshiLink.android.v1`
 
-[W09](packaging/W09.md) · [W10](packaging/W10.md) · [W11](packaging/W11.md) · [MicLab](lab/GUIDE.md) · [CI](.github/workflows/windows.yml)
+[W09](packaging/W09.md) · [W10](packaging/W10.md) · [W11](packaging/W11.md) · [W12](packaging/W12.md) · [MicLab](lab/GUIDE.md) · [CI](.github/workflows/windows.yml)
 
 ## 选一个适合房间的声音
 

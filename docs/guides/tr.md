@@ -1,4 +1,4 @@
-# HoshiLink · W11
+# HoshiLink · W12
 
 Windows 11 x64
 
@@ -9,6 +9,8 @@ MSI · `%ProgramFiles%\HoshiLink` / ZIP · `HoshiLink.exe`
 Eski sürümü kapatın ve kullanıcıya özel MSI kurulumunu kaldırın. MSI ile tüm kullanıcılara kurun veya ZIP dosyasını açıp HoshiLink.exe dosyasını çalıştırın. Sanal ses sürücüleri ayrıdır.
 
 **MSI** · Kamera → Sanal kamerayı kaydet / Sanal kamerayı kaldır · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
+
+**HoshiLink Microphone · WaveRT** — Yalnızca yalıtılmış ortamlarda test içindir. MSI ve ZIP imzasız sürücüyü içermez. Günlük kullanım için Steam veya VB-CABLE seçin.
 
 ## Cihazlar ve genel bakış · USB / Wi-Fi
 

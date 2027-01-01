@@ -7,4 +7,4 @@ compile(){
 }
 export -f compile
 (sed -n '1,90p' $APP/meson.build|grep -o "src/[^']*\.c'"|tr -d "'"|sed "s!^!$APP/!";echo sink.c;echo wasapi.c) | xargs -P5 -n1 bash -c 'compile "$1"' _
-zig cc -target x86_64-windows-gnu -O2 -s obj/*.o scrcpy-win64-v5.2/{av*,SDL*,swres*}.dll -lws2_32 -lshell32 -lole32 -lmfplat -lavrt -luuid -o scrcpy-mf.exe
+zig cc -target x86_64-windows-gnu -O2 -s obj/*.o scrcpy-win64-v5.2/{av*,SDL*,swres*}.dll -lws2_32 -lshell32 -lole32 -lmfplat -lavrt -lsetupapi -luuid -o scrcpy-mf.exe

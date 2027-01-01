@@ -1,4 +1,4 @@
-# HoshiLink · W11
+# HoshiLink · W12
 
 [简体中文](../../README.md) · [繁體中文](../../docs/i18n/README.zh-TW.md) · [English](../../README.en.md) · [日本語](../../docs/i18n/README.ja.md) · [한국어](../../docs/i18n/README.ko.md) · **Français** · [Deutsch](../../docs/i18n/README.de.md) · [Español](../../docs/i18n/README.es.md) · [Português (Brasil)](../../docs/i18n/README.pt-BR.md) · [Italiano](../../docs/i18n/README.it.md) · [Русский](../../docs/i18n/README.ru.md) · [Polski](../../docs/i18n/README.pl.md) · [Türkçe](../../docs/i18n/README.tr.md) · [Bahasa Indonesia](../../docs/i18n/README.id.md) · [Tiếng Việt](../../docs/i18n/README.vi.md) · [ไทย](../../docs/i18n/README.th.md)
 
@@ -9,6 +9,8 @@ Utilisez votre microphone, appareil photo et haut-parleur Android sur Windows vi
 Quittez l’ancienne version et désinstallez le MSI par utilisateur. Installez le MSI pour tous ou extrayez le ZIP et lancez HoshiLink.exe. Les pilotes audio virtuels sont distincts.
 
 **MSI** · Caméra → Enregistrer la caméra virtuelle / Retirer la caméra virtuelle · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
+
+**HoshiLink Microphone · WaveRT** — Réservé aux tests en environnement isolé. Le pilote non signé est exclu des paquets MSI et ZIP. Utilisez Steam ou VB-CABLE au quotidien.
 
 ## Appareils et aperçu · USB / Wi-Fi
 
@@ -46,7 +48,7 @@ Restaurez la fenêtre depuis la zone de notification. Après une coupure, le der
 
 Suivi en direct → Mic.Aec / Clock / Power · Diagnostics Android → `Dependencies/LinkHost.exe android` · `HoshiLink.android.v1`
 
-[W09](../../packaging/W09.md) · [W10](../../packaging/W10.md) · [W11](../../packaging/W11.md) · [MicLab](../../lab/GUIDE.md) · [CI](../../.github/workflows/windows.yml)
+[W09](../../packaging/W09.md) · [W10](../../packaging/W10.md) · [W11](../../packaging/W11.md) · [W12](../../packaging/W12.md) · [MicLab](../../lab/GUIDE.md) · [CI](../../.github/workflows/windows.yml)
 
 ## Préréglage vocal
 

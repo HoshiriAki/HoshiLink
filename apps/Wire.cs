@@ -60,7 +60,7 @@ static class Selection {
 }
 record Snapshot(string State,long Generation,string Detail,Device[] Devices,ChannelState? Camera=null,ChannelState? Mic=null,ChannelState? Speaker=null,Lens[]? Lenses=null);
 static class Wire {
-    public const string BuildLabel="0.5.0-w11";
+    public const string BuildLabel="0.5.0-w12";
     public static string LogDir=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HoshiLink","Logs");
     [System.Runtime.InteropServices.DllImport("kernel32.dll")]
     static extern IntPtr GetStdHandle(int code);

@@ -42,6 +42,16 @@ static DWORD clean(HDEVINFO list,SP_DEVINFO_DATA *dev,BOOL exists){
 int wmain(int argc,WCHAR **argv){
     if(argc!=2)return ERROR_INVALID_PARAMETER;
     if(!wcscmp(argv[1],L"remove")&&RegGetValueW(HKEY_LOCAL_MACHINE,OWNER,L"Package",RRF_RT_REG_SZ,NULL,NULL,NULL)==ERROR_FILE_NOT_FOUND)return 0;
+    WCHAR path[MAX_PATH],dest[MAX_PATH],*name=NULL;
+    if(!wcscmp(argv[1],L"install")){
+        DWORD len=GetModuleFileNameW(NULL,path,MAX_PATH);
+        if(!len||len>=MAX_PATH-32||!wcsrchr(path,'\\'))return ERROR_INVALID_NAME;
+        wcscpy(wcsrchr(path,'\\'),L"\\WaveRT\\HoshiLinkMic.inf");
+        if(GetFileAttributesW(path)==INVALID_FILE_ATTRIBUTES)return ERROR_FILE_NOT_FOUND;
+        GUID cls;
+        WCHAR className[64];
+        if(!SetupDiGetINFClassW(path,&cls,className,64,NULL)||!IsEqualGUID(&cls,&media))return ERROR_INVALID_DATA;
+    }
     HDEVINFO list=SetupDiCreateDeviceInfoList(&media,NULL);
     SP_DEVINFO_DATA dev={.cbSize=sizeof(dev)};
     if(list==INVALID_HANDLE_VALUE)return fail();
@@ -50,11 +60,6 @@ int wmain(int argc,WCHAR **argv){
     if(!wcscmp(argv[1],L"remove"))return clean(list,&dev,exists);
     if(wcscmp(argv[1],L"install"))return ERROR_INVALID_PARAMETER;
     if(exists||RegGetValueW(HKEY_LOCAL_MACHINE,OWNER,L"Package",RRF_RT_REG_SZ,NULL,NULL,NULL)!=ERROR_FILE_NOT_FOUND)return ERROR_ALREADY_EXISTS;
-    WCHAR path[MAX_PATH],dest[MAX_PATH],*name=NULL;
-    DWORD len=GetModuleFileNameW(NULL,path,MAX_PATH);
-    if(!len||len>=MAX_PATH-32||!wcsrchr(path,'\\'))return ERROR_INVALID_NAME;
-    wcscpy(wcsrchr(path,'\\'),L"\\WaveRT\\HoshiLinkMic.inf");
-    if(GetFileAttributesW(path)==INVALID_FILE_ATTRIBUTES)return ERROR_FILE_NOT_FOUND;
     if(!SetupCopyOEMInfW(path,NULL,SPOST_PATH,SP_COPY_NOOVERWRITE,dest,MAX_PATH,NULL,&name))return fail();
     if(!name)return ERROR_INVALID_DATA;
     LONG e=RegSetKeyValueW(HKEY_LOCAL_MACHINE,OWNER,L"Package",REG_SZ,name,(DWORD)((wcslen(name)+1)*sizeof(WCHAR)));

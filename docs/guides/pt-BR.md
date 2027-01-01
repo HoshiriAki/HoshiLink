@@ -1,4 +1,4 @@
-# HoshiLink · W11
+# HoshiLink · W12
 
 Windows 11 x64
 
@@ -9,6 +9,8 @@ MSI · `%ProgramFiles%\HoshiLink` / ZIP · `HoshiLink.exe`
 Feche a versão antiga e desinstale o MSI por usuário. Instale o MSI para todos ou extraia o ZIP inteiro e execute HoshiLink.exe. Os drivers de áudio virtual são separados.
 
 **MSI** · Câmera → Registrar câmera virtual / Remover câmera virtual · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
+
+**HoshiLink Microphone · WaveRT** — Somente para testes em ambiente isolado. O MSI e o ZIP não incluem o driver sem assinatura. No dia a dia, use Steam ou VB-CABLE.
 
 ## Dispositivos e visão geral · USB / Wi-Fi
 

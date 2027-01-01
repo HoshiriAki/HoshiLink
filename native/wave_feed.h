@@ -1,7 +1,7 @@
 // Explicit HoshiLink route only. Never write to a default render endpoint.
 #include <setupapi.h>
 #include <winioctl.h>
-#include "mic_ring.h"
+#include "wave_mix.h"
 static const GUID wave_capture={0x65e8773d,0x8f56,0x11d0,{0xa3,0xb9,0,0xa0,0xc9,0x22,0x31,0x96}};
 static int wave_property(HANDLE file,int write,void *value,DWORD size){
     struct {GUID set;DWORD id,flags;} prop={HL_FEED_GUID,1,write?2u:1u};
@@ -73,10 +73,7 @@ static int wave_run(struct engine *e){
                 continue;
             }
             p.frames=HL_QUANTUM;
-            for(unsigned i=0;i<HL_QUANTUM;i++){
-                float a=(pair[2*i]+pair[2*i+1])*16384.f;
-                p.pcm[i]=(short)(a>32767?32767:a< -32768?-32768:a);
-            }
+            feed_mix(&p,pair);
             if(!wave_property(file,1,&p,sizeof(p)))goto end;
         }
     }

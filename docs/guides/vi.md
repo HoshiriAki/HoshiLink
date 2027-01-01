@@ -1,4 +1,4 @@
-# HoshiLink · W11
+# HoshiLink · W12
 
 Windows 11 x64
 
@@ -9,6 +9,8 @@ MSI · `%ProgramFiles%\HoshiLink` / ZIP · `HoshiLink.exe`
 Đóng bản cũ và gỡ MSI theo tài khoản. Cài MSI cho mọi người dùng hoặc giải nén ZIP và chạy HoshiLink.exe. Trình điều khiển âm thanh ảo được cài riêng.
 
 **MSI** · Camera → Đăng ký camera ảo / Gỡ camera ảo · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
+
+**HoshiLink Microphone · WaveRT** — Chỉ thử nghiệm trong môi trường cách ly. MSI và ZIP không chứa trình điều khiển chưa ký. Hãy dùng Steam hoặc VB-CABLE hằng ngày.
 
 ## Thiết bị và tổng quan · USB / Wi-Fi
 

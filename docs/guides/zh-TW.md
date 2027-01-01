@@ -1,4 +1,4 @@
-# HoshiLink · W11
+# HoshiLink · W12
 
 Windows 11 x64
 
@@ -9,6 +9,8 @@ MSI · `%ProgramFiles%\HoshiLink` / ZIP · `HoshiLink.exe`
 結束舊版，解除安裝舊的個人版。使用 MSI 安裝至系統，或完整解壓縮 ZIP 後執行 HoshiLink.exe。虛擬音訊驅動程式另裝。
 
 **MSI** · 相機 → 註冊虛擬相機 / 移除虛擬相機 · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
+
+**HoshiLink Microphone · WaveRT** — 僅供隔離測試。MSI 和 ZIP 不含未簽署的驅動程式。平時請使用 Steam 或 VB-CABLE。
 
 ## 裝置與概覽 · USB / Wi-Fi
 

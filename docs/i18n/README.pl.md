@@ -1,4 +1,4 @@
-# HoshiLink · W11
+# HoshiLink · W12
 
 [简体中文](../../README.md) · [繁體中文](../../docs/i18n/README.zh-TW.md) · [English](../../README.en.md) · [日本語](../../docs/i18n/README.ja.md) · [한국어](../../docs/i18n/README.ko.md) · [Français](../../docs/i18n/README.fr.md) · [Deutsch](../../docs/i18n/README.de.md) · [Español](../../docs/i18n/README.es.md) · [Português (Brasil)](../../docs/i18n/README.pt-BR.md) · [Italiano](../../docs/i18n/README.it.md) · [Русский](../../docs/i18n/README.ru.md) · **Polski** · [Türkçe](../../docs/i18n/README.tr.md) · [Bahasa Indonesia](../../docs/i18n/README.id.md) · [Tiếng Việt](../../docs/i18n/README.vi.md) · [ไทย](../../docs/i18n/README.th.md)
 
@@ -9,6 +9,8 @@ Użyj swojego mikrofonu, kamery i głośnika z systemem Android w systemie Windo
 Zamknij starą wersję i usuń poprzedni MSI użytkownika. Zainstaluj MSI dla wszystkich lub rozpakuj cały ZIP i uruchom HoshiLink.exe. Wirtualne sterowniki dźwięku instaluje się osobno.
 
 **MSI** · Kamera → Zarejestruj wirtualną kamerę / Usuń wirtualną kamerę · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
+
+**HoshiLink Microphone · WaveRT** — Tylko do testów w odizolowanym środowisku. Pakiety MSI i ZIP nie zawierają niepodpisanego sterownika. Na co dzień używaj Steam lub VB-CABLE.
 
 ## Urządzenia i przegląd · USB / Wi-Fi
 
@@ -46,7 +48,7 @@ Przywróć okno z zasobnika. Po rozłączeniu pierwszeństwo ma ostatnie urządz
 
 Monitorowanie → Mic.Aec / Clock / Power · Diagnostyka systemu Android → `Dependencies/LinkHost.exe android` · `HoshiLink.android.v1`
 
-[W09](../../packaging/W09.md) · [W10](../../packaging/W10.md) · [W11](../../packaging/W11.md) · [MicLab](../../lab/GUIDE.md) · [CI](../../.github/workflows/windows.yml)
+[W09](../../packaging/W09.md) · [W10](../../packaging/W10.md) · [W11](../../packaging/W11.md) · [W12](../../packaging/W12.md) · [MicLab](../../lab/GUIDE.md) · [CI](../../.github/workflows/windows.yml)
 
 ## Profil głosu
 

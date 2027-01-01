@@ -1,4 +1,4 @@
-# HoshiLink · W11
+# HoshiLink · W12
 
 [简体中文](../../README.md) · [繁體中文](../../docs/i18n/README.zh-TW.md) · [English](../../README.en.md) · **日本語** · [한국어](../../docs/i18n/README.ko.md) · [Français](../../docs/i18n/README.fr.md) · [Deutsch](../../docs/i18n/README.de.md) · [Español](../../docs/i18n/README.es.md) · [Português (Brasil)](../../docs/i18n/README.pt-BR.md) · [Italiano](../../docs/i18n/README.it.md) · [Русский](../../docs/i18n/README.ru.md) · [Polski](../../docs/i18n/README.pl.md) · [Türkçe](../../docs/i18n/README.tr.md) · [Bahasa Indonesia](../../docs/i18n/README.id.md) · [Tiếng Việt](../../docs/i18n/README.vi.md) · [ไทย](../../docs/i18n/README.th.md)
 
@@ -9,6 +9,8 @@ USBまたはWi-Fi経由でWindowsであなたのAndroidのマイク、カメラ�
 旧版を終了し、ユーザー単位の旧版を削除します。MSI でシステム全体にインストールするか、ZIP をすべて展開して HoshiLink.exe を実行します。仮想オーディオドライバーは別途必要です。
 
 **MSI** · カメラ → 仮想カメラを登録 / 仮想カメラを削除 · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
+
+**HoshiLink Microphone · WaveRT** — 隔離環境でのテスト用です。MSI と ZIP に未署名ドライバーは含まれません。通常は Steam または VB-CABLE を使用してください。
 
 ## デバイスと概要 · USB / Wi-Fi
 
@@ -46,7 +48,7 @@ PC の音楽を流すときは同じ接続で再生と録音を行い、音声�
 
 リアルタイム監視 → Mic.Aec / Clock / Power · Android 診断 → `Dependencies/LinkHost.exe android` · `HoshiLink.android.v1`
 
-[W09](../../packaging/W09.md) · [W10](../../packaging/W10.md) · [W11](../../packaging/W11.md) · [MicLab](../../lab/GUIDE.md) · [CI](../../.github/workflows/windows.yml)
+[W09](../../packaging/W09.md) · [W10](../../packaging/W10.md) · [W11](../../packaging/W11.md) · [W12](../../packaging/W12.md) · [MicLab](../../lab/GUIDE.md) · [CI](../../.github/workflows/windows.yml)
 
 ## 音声プリセット
 

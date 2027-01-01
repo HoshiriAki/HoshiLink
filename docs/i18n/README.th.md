@@ -1,4 +1,4 @@
-# HoshiLink · W11
+# HoshiLink · W12
 
 [简体中文](../../README.md) · [繁體中文](../../docs/i18n/README.zh-TW.md) · [English](../../README.en.md) · [日本語](../../docs/i18n/README.ja.md) · [한국어](../../docs/i18n/README.ko.md) · [Français](../../docs/i18n/README.fr.md) · [Deutsch](../../docs/i18n/README.de.md) · [Español](../../docs/i18n/README.es.md) · [Português (Brasil)](../../docs/i18n/README.pt-BR.md) · [Italiano](../../docs/i18n/README.it.md) · [Русский](../../docs/i18n/README.ru.md) · [Polski](../../docs/i18n/README.pl.md) · [Türkçe](../../docs/i18n/README.tr.md) · [Bahasa Indonesia](../../docs/i18n/README.id.md) · [Tiếng Việt](../../docs/i18n/README.vi.md) · **ไทย**
 
@@ -9,6 +9,8 @@
 ปิดรุ่นเดิมและถอนการติดตั้ง MSI แบบรายผู้ใช้ ติดตั้ง MSI สำหรับผู้ใช้ทุกคนหรือแตกไฟล์ ZIP ทั้งหมดแล้วเปิด HoshiLink.exe ติดตั้งไดรเวอร์เสียงเสมือนแยกต่างหาก
 
 **MSI** · กล้อง → ลงทะเบียนกล้องเสมือน / นำกล้องเสมือนออก · **ZIP** · `Drivers/01-Register.cmd` / `Drivers/99-Unregister.cmd`
+
+**HoshiLink Microphone · WaveRT** — สำหรับการทดสอบในสภาพแวดล้อมแยกเท่านั้น ไฟล์ MSI และ ZIP ไม่รวมไดรเวอร์ที่ยังไม่ได้ลงนาม สำหรับการใช้งานทั่วไปให้เลือก Steam หรือ VB-CABLE
 
 ## อุปกรณ์และภาพรวม · USB / Wi-Fi
 
@@ -46,7 +48,7 @@
 
 ตรวจสอบแบบเรียลไทม์ → Mic.Aec / Clock / Power · การวินิจฉัย Android → `Dependencies/LinkHost.exe android` · `HoshiLink.android.v1`
 
-[W09](../../packaging/W09.md) · [W10](../../packaging/W10.md) · [W11](../../packaging/W11.md) · [MicLab](../../lab/GUIDE.md) · [CI](../../.github/workflows/windows.yml)
+[W09](../../packaging/W09.md) · [W10](../../packaging/W10.md) · [W11](../../packaging/W11.md) · [W12](../../packaging/W12.md) · [MicLab](../../lab/GUIDE.md) · [CI](../../.github/workflows/windows.yml)
 
 ## โปรไฟล์เสียง
 
