@@ -6,7 +6,7 @@ static ULONGLONG lease;
 NTSTATUS FeedProperty(PPCPROPERTY_REQUEST req){
     if(!req->Irp || !req->Value)return STATUS_INVALID_PARAMETER;
     PFILE_OBJECT file=IoGetCurrentIrpStackLocation(req->Irp)->FileObject;
-    ULONG_PTR pid=(ULONG_PTR)file;
+    ULONG_PTR handleId=(ULONG_PTR)file;
     ULONGLONG now=KeQueryInterruptTime()/10000;
     KIRQL old;
     NTSTATUS status=STATUS_INVALID_PARAMETER;
@@ -19,15 +19,15 @@ NTSTATUS FeedProperty(PPCPROPERTY_REQUEST req){
         RtlCopyMemory(req->Value,&info,sizeof(info));
         return STATUS_SUCCESS;
     }
-    if(req->Verb!=KSPROPERTY_TYPE_SET || req->ValueSize!=sizeof(hl_packet) || !pid || !file->WriteAccess)return status;
+    if(req->Verb!=KSPROPERTY_TYPE_SET || req->ValueSize!=sizeof(hl_packet) || !handleId || !file->WriteAccess)return status;
     hl_packet p;
     RtlCopyMemory(&p,req->Value,sizeof(p));
-    if(p.abi!=HL_ABI || p.frames>HL_QUANTUM)return status;
+    if(p.abi!=HL_ABI || p.frames>HL_QUANTUM || p.release>1 || (p.release && p.frames))return status;
     KeAcquireSpinLock(&feedLock,&old);
-    if(writer && pid!=writer && now<lease)status=STATUS_DEVICE_BUSY;
+    if(writer && handleId!=writer && now<lease)status=STATUS_DEVICE_BUSY;
     else {
-        if(writer!=pid)feed_clear(&ring);
-        writer=p.frames?pid:0;lease=now+250;
+        if(writer!=handleId)feed_clear(&ring);
+        writer=p.release?0:handleId;lease=now+250;
         feed_write(&ring,&p,now);status=STATUS_SUCCESS;
     }
     KeReleaseSpinLock(&feedLock,old);

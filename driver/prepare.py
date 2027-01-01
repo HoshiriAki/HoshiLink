@@ -41,6 +41,11 @@ SIMPLEAUDIOSAMPLE_PROPERTY_ITEM PropertiesMicArrayWaveFilter[] =
     { { &hoshiProperty, 1, KSPROPERTY_TYPE_GET | KSPROPERTY_TYPE_SET, FeedProperty },
       0,0,NULL,NULL,NULL,NULL,0 },''')
 edit('Filters/micarray1toptable.h','&KSNODETYPE_MICROPHONE_ARRAY,','&KSNODETYPE_MICROPHONE,')
+# The endpoint has neither an array geometry nor measured analog sensitivity.
+top=root/'Filters/micarray1toptable.h'
+table=top.read_text(encoding='latin1')
+i=table.index('    {\n        &KSPROPSETID_Audio,\n        KSPROPERTY_AUDIO_MIC_ARRAY_GEOMETRY')
+top.write_bytes((table[:i]+table[table.index('};',i):]).encode('latin1'))
 inf=(root/'Main/SimpleAudioSample.inx').read_text(encoding='utf-16')
 inf=re.sub(r'(?ms)^\[SignatureAttributes\].*?(?=^\[Manufacturer\])|^\[SIMPLEAUDIOSAMPLE.I.WaveSpeaker\].*?(?=^\[SIMPLEAUDIOSAMPLE_SA.NT\])','',inf)
 inf='\n'.join(l for l in inf.splitlines() if 'speaker' not in l.lower())

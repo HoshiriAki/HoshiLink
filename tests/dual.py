@@ -234,7 +234,8 @@ with scratch() as temp:
         send('volume 100');speaker('Playing')
         for fault in ('switch.output','speaker.fail'):
             drop(fault);speaker('Retry');resume(fault);speaker('Playing')
-        live=both(dict(start,mic="mic mic-unprocessed 33 hoshi"))
+        start["mic"]="mic mic-unprocessed 33 hoshi"
+        live=both(start)
         assert live['Mic']['Meter']['Route']=='hoshi' and live['Mic']['Meter']['Wave']['Data']==[240,2,3,1],live
         print('PASS WaveRT route and monitor in simulated triple session')
         assert live['State']=='Triple'  and live['Speaker']['State']=='Playing'

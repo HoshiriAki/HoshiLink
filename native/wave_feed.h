@@ -46,7 +46,7 @@ static int wave_run(struct engine *e){
     e->period=HL_QUANTUM;
     hl_line("HLBOUND hoshi 48000 1\n");SetEvent(e->ready);
     HANDLE waits[]={e->stop,timer};
-    ULONGLONG stamp=0;
+    ULONGLONG stamp=0,heartbeat=0;
     unsigned baseline=0,dropped=0;
     int first=1;
     while(WaitForMultipleObjects(2,waits,FALSE,1000)==WAIT_OBJECT_0+1){
@@ -59,12 +59,19 @@ static int wave_run(struct engine *e){
             stamp=now;
         }
         // Follow the consumption clock. With no reader, drain at wall rate and keep only fresh PCM.
-        unsigned batches=s.active?(s.queued>=480?0:s.queued>=240?1:2):1;
+        unsigned batches=feed_batches(s.queued,s.active);
         while(batches--){
             float pair[HL_QUANTUM*2];
             EnterCriticalSection(&e->lock);
             pull(&e->queue,pair,HL_QUANTUM);
             LeaveCriticalSection(&e->lock);
+            if(!s.active){
+                if(now-heartbeat>=100){
+                    p.frames=0;heartbeat=now;
+                    if(!wave_property(file,1,&p,sizeof(p)))goto end;
+                }
+                continue;
+            }
             p.frames=HL_QUANTUM;
             for(unsigned i=0;i<HL_QUANTUM;i++){
                 float a=(pair[2*i]+pair[2*i+1])*16384.f;
@@ -76,7 +83,7 @@ static int wave_run(struct engine *e){
 end:
     if(mm)AvRevertMmThreadCharacteristics(mm);
     if(timer)CloseHandle(timer);
-    if(file){p.frames=0;wave_property(file,1,&p,sizeof(p));CloseHandle(file);}
+    if(file){p.frames=0;p.release=1;wave_property(file,1,&p,sizeof(p));CloseHandle(file);}
     if(WaitForSingleObject(e->stop,0)!=WAIT_OBJECT_0)hl_line("HLERR WaveRT\n");
     return 0;
 }
