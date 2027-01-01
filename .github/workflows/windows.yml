@@ -78,7 +78,7 @@ jobs:
           if ((Get-Service Audiosrv).Status -ne 'Running') { Start-Service Audiosrv }
           python -u tests/loopback.py
       - name: Native test diagnostics
-        if: failure()
+        if: failure() && hashFiles('dist/*.exe') != ''
         run: Get-ChildItem dist/*.exe
       - name: Native dual session tests
         # Test directory substitutes only device-side processes and the MF broker.
@@ -107,7 +107,7 @@ jobs:
       - name: Hash first-party binaries
         run: |
           Set-Location dist
-          $files = 'HoshiAEC.dll','QRCoder.dll','Launch.exe','HoshiLink.exe','HoshiLink.dll','LinkHost.exe','LinkHost.dll','Probe.exe','Formats.exe','Broker.exe','Pattern.exe','ScrcpySource.dll','scrcpy-mf.exe','Speaker.exe','hoshilink-speaker.jar','hl-aaudio','LinkHost.deps.json','HoshiLink.deps.json','LinkHost.runtimeconfig.json','HoshiLink.runtimeconfig.json'
+          $files = 'HoshiAEC.dll','QRCoder.dll','Launch.exe','MicSetup.exe','HoshiLink.exe','HoshiLink.dll','LinkHost.exe','LinkHost.dll','Probe.exe','Formats.exe','Broker.exe','Pattern.exe','ScrcpySource.dll','scrcpy-mf.exe','Speaker.exe','hoshilink-speaker.jar','hl-aaudio','LinkHost.deps.json','HoshiLink.deps.json','LinkHost.runtimeconfig.json','HoshiLink.runtimeconfig.json'
           $files | ForEach-Object { "$((Get-FileHash $_).Hash.ToLower())  $_" } | Set-Content SHA256SUMS -Encoding ascii
           Get-Content SHA256SUMS
       - uses: actions/upload-artifact@v6
@@ -115,6 +115,7 @@ jobs:
           name: HoshiLink-native-test-${{ github.sha }}
           path: |
             dist/SHA256SUMS
+            dist/MicSetup.exe
             dist/Launch.exe
             dist/LinkHost.deps.json
             dist/HoshiLink.deps.json

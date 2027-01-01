@@ -1,5 +1,6 @@
 // Explicit HoshiLink route only. Never write to a default render endpoint.
 #include <setupapi.h>
+#include <winioctl.h>
 #include "mic_ring.h"
 static const GUID wave_capture={0x65e8773d,0x8f56,0x11d0,{0xa3,0xb9,0,0xa0,0xc9,0x22,0x31,0x96}};
 static int wave_property(HANDLE file,int write,void *value,DWORD size){

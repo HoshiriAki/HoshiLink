@@ -203,6 +203,11 @@ int main(int argc,char **argv){
     const char *route=getenv("HOSHI_MIC");
     if(mic&&(strtoul(id,NULL,16)&(1u<<30)))
         puts(exists("no.aec")?"HLAEC unavailable":"HLAEC enabled");
+    if(mic&&!strcmp(route,"hoshi")){
+        puts("HLBOUND hoshi 48000 1");
+        puts("HLWAVE 961 0 0 1");
+        puts("HLWAVE 240 2 3 1");
+    }
     int automatic=mic&&!strcmp(route,"auto");
     int steam=mic&&(automatic||!strcmp(route,"steam"))&&!exists("no.steam");
     if(mic&&(automatic||!strcmp(route,"steam"))){

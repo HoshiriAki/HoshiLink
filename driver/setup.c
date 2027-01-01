@@ -41,6 +41,7 @@ static DWORD clean(HDEVINFO list,SP_DEVINFO_DATA *dev,BOOL exists){
 }
 int wmain(int argc,WCHAR **argv){
     if(argc!=2)return ERROR_INVALID_PARAMETER;
+    if(!wcscmp(argv[1],L"remove")&&RegGetValueW(HKEY_LOCAL_MACHINE,OWNER,L"Package",RRF_RT_REG_SZ,NULL,NULL,NULL)==ERROR_FILE_NOT_FOUND)return 0;
     HDEVINFO list=SetupDiCreateDeviceInfoList(&media,NULL);
     SP_DEVINFO_DATA dev={.cbSize=sizeof(dev)};
     if(list==INVALID_HANDLE_VALUE)return fail();

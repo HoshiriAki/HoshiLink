@@ -69,7 +69,7 @@ static class Telemetry {
                 Log.Invalid(kind,parts.Length,i+1);return false;
             }
         }
-        bool good=kind is "HLAA" or "HLQUEUE" or "HLPLAY" or "HLREC" or "HLDEVICE" or "HLPC"?values[0]>=0:kind=="HLLEVEL"?values[2]>=0:values[0]>=0&&values[3]>=0&&values[4]>=0&&values[5]>=0&&values[6]>=0;
+        bool good=kind=="HLWAVE"?values is [>=0 and <=960,>=0,>=0,0 or 1]:kind is "HLAA" or "HLQUEUE" or "HLPLAY" or "HLREC" or "HLDEVICE" or "HLPC"?values[0]>=0:kind=="HLLEVEL"?values[2]>=0:values[0]>=0&&values[3]>=0&&values[4]>=0&&values[5]>=0&&values[6]>=0;
         if(!good)Log.Invalid(kind,parts.Length,0);
         return good;
     }

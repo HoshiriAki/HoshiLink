@@ -37,7 +37,7 @@ record Capture(string Size="1920x1080",int Fps=30,int Profile=0,string Policy="c
     }
 }
 record Settings(string? DeviceId,string Mode,string Orientation,string? Source,string? Route,int Buffer,Capture Camera,string Direction,bool Solo=false,string Reader="record",bool Echo=false,string EchoMode="off");
-record Levels(string Route,double Peak,long Silent,long Skipped,long Gaps,double Rms=-120,double Raw=-120,long Limited=0,double AutoDb=0,string Direction="",long Frames=0,bool Protected=false,bool PanelAccepted=false,string Reader="record",long[]? CaptureStats=null,long[]? QueueStats=null);
+record Levels(string Route,double Peak,long Silent,long Skipped,long Gaps,double Rms=-120,double Raw=-120,long Limited=0,double AutoDb=0,string Direction="",long Frames=0,bool Protected=false,bool PanelAccepted=false,string Reader="record",long[]? CaptureStats=null,long[]? QueueStats=null,DeviceSignal? Wave=null);
 record EchoReport(int State,int DelayMs,int JitterMs,double ErleDb,int Flags,int FilterDelayMs,int ProcessingUs,int Resets,bool FarActive);
 record ProbeSignal(long TimeMs,string State,long RoundTripMs);
 record DeviceSignal(long TimeMs,long[] Data);

@@ -33,6 +33,11 @@ function Test-Camera($present) {
 function Test-Payload {
     if (!(Test-Path $shortcut)) { throw 'Missing shortcut' }
     if ($Fixture) { return }
+    $manager="$root\Dependencies\MicSetup.exe"
+    if (!(Test-Path $manager) -or (Test-Path "$root\Dependencies\WaveRT\HoshiLinkMic.sys")) {throw 'Unexpected driver payload'}
+    if ((Start-Process $manager -ArgumentList install -PassThru -Wait).ExitCode -ne 2) {throw 'Absent driver should return file not found'}
+    if ((Start-Process $manager -ArgumentList remove -PassThru -Wait).ExitCode -ne 0) {throw 'Absent driver remove should be idempotent'}
+    Write-Host 'PASS missing driver and idempotent remove'
     foreach ($line in Get-Content work/installer/HoshiLink/Tools/SHA256SUMS -Encoding utf8) {
         $hash,$file = $line -split '  \./',2
         if ((Get-FileHash -LiteralPath (Join-Path $root $file)).Hash -ne $hash) { throw $file }

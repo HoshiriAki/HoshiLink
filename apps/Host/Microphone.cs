@@ -51,6 +51,7 @@ sealed partial class Session {
                 bool virtualMic=mic.Route is "auto" or "hoshi"||Contract.Backends.Contains(mic.Route);
                 string active=mic.Route,bound=mic.Route;
                 long last=Environment.TickCount64,report=last,previous=last,frames=0;
+                DeviceSignal? waveSignal=null;
                 string wave="",rejected="",protection="",calibration="";
                 var line=p.StandardOutput.ReadLineAsync(token).AsTask();
                 while(true){
@@ -118,7 +119,8 @@ sealed partial class Session {
                         }
                         if(data.StartsWith("HLREJECT ")){rejected+=data[9..]+" ";continue;}
                         if(data=="HLERR WaveRT")return "HoshiLink Microphone · "+Loc.T("端点检测失败，请检查 Windows 音频服务。");
-                        if(data.StartsWith("HLWAVE ")&&Telemetry.Parse(data,"HLWAVE",4,out var wv)){
+                        if(bound=="hoshi"&&data.StartsWith("HLWAVE ")&&Telemetry.Parse(data,"HLWAVE",4,out var wv)){
+                            waveSignal=new(now,wv);
                             wave=$"\nWaveRT · {wv[0]/48d:F1} ms · capture {wv[3]} · silence {wv[1]} · drop {wv[2]}";
                             continue;
                         }
@@ -140,7 +142,7 @@ sealed partial class Session {
                                 frames=v[0];last=now;
                                 var route=virtualMic||mic.Route=="listen"?$" · {mic.Buffer}+{(bound=="hoshi"?10:Contract.OutputMs)}ms target · output {v[8]}Hz/{v[9]}ch/{v[10]}f · silence {v[5]} skip {v[6]} drift {v[7]}":"";
                                 Detail=$"{mic.Source} · {active} · 48k S16LE ×2 · {frames/48000.0:F1}s · peak {v[1]/10.0:F1} RMS {v[2]/10.0:F1} dBFS · clips {v[3]} gaps {v[4]}{route}{protection} {calibration}{wave}";
-                                meter=new(bound,!haveOutput?v[1]/10.0:peak,v[5],v[6],v[4],rms,v[1]/10d,limited,automatic,(echo+" "+direction+" "+calibration+" "+watch?.PanelState).Trim(),frames,protection.Length!=0,watch?.PanelAccepted==true,reader,stats,queueStats);
+                                meter=new(bound,!haveOutput?v[1]/10.0:peak,v[5],v[6],v[4],rms,v[1]/10d,limited,automatic,(echo+" "+direction+" "+calibration+" "+watch?.PanelState).Trim(),frames,protection.Length!=0,watch?.PanelAccepted==true,reader,stats,queueStats,waveSignal);
                                 State="Audio";
                             }
                         }

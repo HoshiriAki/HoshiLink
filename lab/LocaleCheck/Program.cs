@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 var baseline=Loc.Load("zh-CN");
-if(baseline.Count!=493 || Loc.Names.Length!=16 || Loc.Codes.Length!=16)throw new Exception();
+if(baseline.Count!=496 || Loc.Names.Length!=16 || Loc.Codes.Length!=16)throw new Exception();
 foreach(var code in Loc.Codes){
  var items=Loc.Load(code);
  if(!items.Keys.ToHashSet().SetEquals(baseline.Keys))throw new Exception(code);
