@@ -1,0 +1,23 @@
+name: W12 WaveRT unsigned
+on:
+  push:
+    branches: [main, w12-mic]
+    paths: ['driver/**', 'native/mic_ring.h', 'tests/feed.c', '.github/workflows/microphone.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  wave:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: ./driver/build.ps1
+      - uses: actions/upload-artifact@v6
+        with:
+          name: W12-unsigned-WaveRT-x64
+          path: work/unsigned
+          retention-days: 7
+          if-no-files-found: error
