@@ -70,7 +70,7 @@ run(*zig,*inc,'-c','../tests/wire.c','-o',fake)
 run(*zig,'-s',*objects[:-1],fake,*libs,'-lws2_32','-lshell32','-lole32','-lmfplat','-o',root/'work/quality-wire.exe')
 run(*zig,*inc,'../tests/voice.c',*objects[:6],'-o','voice-test.exe')
 run(str(P('voice-test.exe').resolve()))
-run(*zig,*inc,'-s','speaker.c',win/'swresample-7.dll',win/'avutil-61.dll','-lavrt','-luuid','-lole32','-o',out/'Speaker.exe')
+run(*zig,*inc,'-s','speaker.c',win/'swresample-7.dll',win/'avutil-61.dll','-lavrt','-lsetupapi','-luuid','-lole32','-o',out/'Speaker.exe')
 run(*zig,'-I.','../tests/downlink.c','-o','downlink-test.exe')
 run(str(P('downlink-test.exe').resolve()))
 # Exercise soft compensation with the same DLLs that ship to end users.
