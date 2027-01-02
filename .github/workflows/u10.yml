@@ -1,0 +1,30 @@
+name: U10 acceptance tool checks
+on:
+  push:
+    branches: [w13-u10]
+    paths: ['tools/u10/**', '.github/workflows/u10.yml']
+permissions:
+  contents: read
+jobs:
+  tools:
+    runs-on: windows-2025
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --only-binary=:all: -r tools/u10/requirements.txt
+      - run: python -c "import sounddevice, psutil, numpy"
+      - run: python tools/u10/test_accept.py
+      - run: python tools/u10/check.py
+      - uses: actions/upload-artifact@v6
+        with:
+          name: HoshiLink-U10-Tools
+          path: |
+            tools/u10/*.py
+            tools/u10/*.txt
+            tools/u10/*.md
+          retention-days: 14
