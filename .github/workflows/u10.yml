@@ -16,7 +16,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: python -m pip install --only-binary=:all: -r tools/u10/requirements.txt
+      - run: |
+          python -m pip install --only-binary=:all: -r tools/u10/requirements.txt
       - run: python -c "import sounddevice, psutil, numpy"
       - run: python tools/u10/test_accept.py
       - run: python tools/u10/check.py
